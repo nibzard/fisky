@@ -203,10 +203,11 @@
       "title": "Business rule validation and send readiness checklist",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T18:16:11Z",
+      "updated_at": "2026-01-20T18:16:44Z",
       "files": [
         "src/internal/service/invoice.go",
-        "src/internal/service/invoice_test.go"
+        "src/internal/service/invoice_test.go",
+        "to-do.json"
       ]
     },
     {
@@ -219,7 +220,13 @@
       "id": "T017",
       "title": "AMS resolver library with DNS NAPTR algorithm",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T18:18:48Z",
+      "files": [
+        "src/pkg/ams/resolver.go",
+        "src/pkg/ams/resolver_test.go",
+        "src/pkg/errors/ams.go"
+      ]
     },
     {
       "id": "T018",
