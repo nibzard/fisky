@@ -63,12 +63,13 @@
       "title": "Immutable audit log for all material actions",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T18:30:00Z",
+      "updated_at": "2026-01-20T17:30:59Z",
       "files": [
         "src/internal/repo/audit.go",
         "src/internal/service/audit.go",
         "src/internal/service/audit_test.go",
-        "src/pkg/errors/audit.go"
+        "src/pkg/errors/audit.go",
+        "to-do.json"
       ]
     },
     {
@@ -81,7 +82,14 @@
       "id": "T006",
       "title": "Canonical invoice data model for outbound and inbound",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T17:34:42Z",
+      "files": [
+        "src/internal/models/invoice.go",
+        "src/pkg/errors/invoice.go",
+        "src/internal/service/invoice.go",
+        "src/internal/service/invoice_test.go"
+      ]
     },
     {
       "id": "T007",
