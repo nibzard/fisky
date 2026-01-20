@@ -1,7 +1,24 @@
-# Croatia UBL profile identifiers (Fiskalizacija 2.0)
+# Croatia eRačun format requirements (Fiskalizacija 2.0)
 
-This note captures the confirmed identifiers and namespaces for Croatia's
-CIUS 2025 profile and HR extensions so UBL generation uses the right values.
+This document captures the confirmed invoice format requirements for Croatia's
+eRačun system, including UBL and CII support, CustomizationID/ProfileID values,
+and HR extensions.
+
+## Supported invoice formats
+
+Croatia's eRačun system supports **both** of the following EN 16931-compliant
+XML formats (as specified by FINA technical specification):
+
+1. **UBL 2.1** (Universal Business Language) - Invoice and CreditNote
+2. **UN/CEFACT CII** (Cross Industry Invoice) - D16B standard
+
+The `XMLStandard` field in the FINA web service envelope accepts either "UBL"
+or "CII" as valid values. The choice of format does not affect the
+SpecificationIdentifier or CIUS compliance requirements.
+
+For implementation, UBL 2.1 is the primary format used and recommended by
+Croatian authorities. CII support is required for interoperability with
+European partners who may send invoices in CII format.
 
 ## CustomizationID
 

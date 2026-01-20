@@ -759,18 +759,24 @@
       "title": "Confirm Croatia profile requirements for CustomizationID and extensions",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T22:20:27Z",
+      "updated_at": "2026-01-20T22:21:23Z",
       "details": "Confirmed CIUS 2025 CustomizationID and ProfileID requirements plus HR extension namespace from FINA technical spec and Porezna CIUS/UBL bundles. Sources: https://www.fina.hr/digitalizacija-poslovanja/e-racun/tehnicka-specifikacija/tehnicka-specifikacija-slanje-racuna-web-servisom; https://porezna.gov.hr/fiskalizacija/api/dokumenti/164; https://porezna.gov.hr/fiskalizacija/api/dokumenti/96",
       "files": [
+        "docs/standards/croatia-ubl-profile.md",
         "src/pkg/ubl/profile.go",
-        "docs/standards/croatia-ubl-profile.md"
+        "to-do.json"
       ]
     },
     {
       "id": "T060",
       "title": "Confirm required invoice formats (UBL vs CII)",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T22:24:32Z",
+      "details": "Confirmed Croatia eRačun supports both UBL 2.1 and UN/CEFACT CII D16B formats per FINA technical specification. UBL is primary/recommended format; CII required for inbound interoperability. Both formats use same CustomizationID/ProfileID and CIUS 2025 extensions.",
+      "files": [
+        "docs/standards/croatia-ubl-profile.md"
+      ]
     },
     {
       "id": "T061",
