@@ -142,7 +142,16 @@
       "id": "T010",
       "title": "Customer directory with OIB validation",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T17:51:24Z",
+      "files": [
+        "src/internal/models/customer.go",
+        "src/internal/models/audit.go",
+        "src/pkg/errors/customer.go",
+        "src/internal/repo/customer.go",
+        "src/internal/service/customer.go",
+        "src/internal/service/customer_test.go"
+      ]
     },
     {
       "id": "T011",

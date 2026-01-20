@@ -83,6 +83,13 @@ const (
 	AuditActionCatalogUpdated AuditAction = "catalog.updated"
 	AuditActionCatalogDeleted AuditAction = "catalog.deleted"
 
+	// Customer actions
+	AuditActionCustomerCreated  AuditAction = "customer.created"
+	AuditActionCustomerUpdated  AuditAction = "customer.updated"
+	AuditActionCustomerDeleted  AuditAction = "customer.deleted"
+	AuditActionCustomerActivated AuditAction = "customer.activated"
+	AuditActionCustomerSuspended AuditAction = "customer.suspended"
+
 	// Configuration actions
 	AuditActionConfigUpdated AuditAction = "config.updated"
 	AuditActionCertificateRotated AuditAction = "certificate.rotated"
