@@ -572,14 +572,15 @@
       "title": "GDPR Article 32 documentation pack and incident response plan",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T23:30:00Z",
+      "updated_at": "2026-01-20T21:38:56Z",
       "details": "Implemented GDPR Article 32 documentation pack including: (1) Security measures documentation with technical and organizational controls, (2) Incident response plan with detection, containment, and recovery procedures, (3) Breach notification procedures for Articles 33 and 34 compliance, (4) Supporting policies for information security and backup. All documents include templates, decision trees, and integration with existing ISO27001 controls.",
       "files": [
         "docs/gdpr/article-32-security-measures.md",
-        "docs/security/incident-response-plan.md",
         "docs/gdpr/breach-notification.md",
-        "docs/policies/information-security-policy.md",
+        "docs/iso27001/control-mapping.yaml",
         "docs/policies/backup.md",
+        "docs/policies/information-security-policy.md",
+        "docs/security/incident-response-plan.md",
         "to-do.json"
       ]
     },
@@ -588,16 +589,25 @@
       "title": "Conformance portal access setup and runbook",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T21:41:08Z",
+      "updated_at": "2026-01-20T21:44:15Z",
       "files": [
-        "docs/operations/conformance/portal-runbook.md"
+        "docs/operations/conformance/portal-runbook.md",
+        "to-do.json"
       ]
     },
     {
       "id": "T045",
       "title": "Run optional conformance tests in demo environment",
       "priority": 1,
-      "status": "todo"
+      "status": "blocked",
+      "updated_at": "2026-01-20T21:45:02Z",
+      "blockers": [
+        "Requires Portal za testiranje sukladnosti access via ePorezna/NIAS",
+        "Requires eOvlastenja authorization for Admin and Tester roles",
+        "Requires demo test certificates from Porezna",
+        "Requires ISO27001 certificate and GDPR Article 32 documentation upload",
+        "Actual test execution must be done by authorized portal users"
+      ]
     },
     {
       "id": "T046",
@@ -681,7 +691,21 @@
       "id": "T057",
       "title": "Observability baseline for logs, metrics, and tracing",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T21:51:12Z",
+      "details": "Implemented observability baseline with structured logging, metrics collection, and distributed tracing.",
+      "files": [
+        "src/pkg/logging/logger.go",
+        "src/pkg/logging/job.go",
+        "src/pkg/logging/delivery.go",
+        "src/pkg/logging/fiscalization.go",
+        "src/pkg/logging/reporting.go",
+        "src/pkg/logging/scheduler.go",
+        "src/pkg/logging/logger_test.go",
+        "src/pkg/observability/metrics.go",
+        "src/pkg/observability/tracing.go",
+        "docs/operations/observability.md"
+      ]
     },
     {
       "id": "T058",
