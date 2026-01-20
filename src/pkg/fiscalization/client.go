@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"fisky/src/internal/models"
+	"fisky/src/pkg/compliance"
 	apperrors "fisky/src/pkg/errors"
 )
 
@@ -23,6 +24,7 @@ type Config struct {
 	MaxRetries    int
 	RetryDelay    time.Duration
 	MaxRetryDelay time.Duration
+	ResidencyPolicy *compliance.ResidencyPolicy
 }
 
 // DefaultConfig returns default configuration for production-like settings.
@@ -54,6 +56,7 @@ type Client struct {
 	maxRetries   int
 	retryDelay   time.Duration
 	retryMaxDelay time.Duration
+	residencyPolicy *compliance.ResidencyPolicy
 }
 
 // NewClient creates a new fiscalization client with the provided configuration.
@@ -63,6 +66,11 @@ func NewClient(cfg *Config) (*Client, error) {
 	}
 	if cfg.EndpointURL == "" {
 		return nil, fmt.Errorf("endpoint URL is required")
+	}
+	if cfg.ResidencyPolicy != nil {
+		if err := cfg.ResidencyPolicy.CheckEndpoint(cfg.EndpointURL); err != nil {
+			return nil, err
+		}
 	}
 
 	timeout := cfg.HTTPTimeout
@@ -93,6 +101,7 @@ func NewClient(cfg *Config) (*Client, error) {
 		maxRetries:   maxRetries,
 		retryDelay:   retryDelay,
 		retryMaxDelay: retryMaxDelay,
+		residencyPolicy: cfg.ResidencyPolicy,
 	}, nil
 }
 

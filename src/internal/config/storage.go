@@ -3,7 +3,11 @@ package config
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 	"time"
+
+	"fisky/src/pkg/compliance"
+	apperrors "fisky/src/pkg/errors"
 )
 
 // StorageBackendType represents the type of storage backend.
@@ -121,6 +125,9 @@ type GCSStorageConfig struct {
 
 	// Prefix is the object prefix for all stored artifacts.
 	Prefix string `json:"prefix,omitempty"`
+
+	// Location is the GCS bucket location (region or multi-region).
+	Location string `json:"location,omitempty"`
 }
 
 // AzureStorageConfig contains configuration for Azure Blob Storage.
@@ -136,6 +143,9 @@ type AzureStorageConfig struct {
 
 	// Prefix is the blob prefix for all stored artifacts.
 	Prefix string `json:"prefix,omitempty"`
+
+	// Region is the Azure region for the storage account.
+	Region string `json:"region,omitempty"`
 
 	// EndpointSuffix is the storage endpoint suffix (default: core.windows.net).
 	EndpointSuffix string `json:"endpoint_suffix,omitempty"`
@@ -238,6 +248,57 @@ func (c *StorageConfig) Validate() error {
 
 	default:
 		return fmt.Errorf("invalid storage backend: %s", c.Backend)
+	}
+
+	return nil
+}
+
+// ValidateDataResidency validates storage configuration against a residency policy.
+func (c *StorageConfig) ValidateDataResidency(policy *compliance.ResidencyPolicy) error {
+	if policy == nil || policy.Mode == compliance.ResidencyModeDisabled {
+		return nil
+	}
+
+	switch c.Backend {
+	case StorageBackendFilesystem:
+		return nil
+	case StorageBackendS3:
+		if c.S3 == nil {
+			return fmt.Errorf("s3 config required when backend is 's3'")
+		}
+		if c.S3.Region != "" && !policy.IsRegionAllowed(c.S3.Region) {
+			return apperrors.NewDataResidencyViolation("s3 region", fmt.Sprintf("region %q is not allowed", c.S3.Region))
+		}
+		if c.S3.Region == "" && c.S3.Endpoint == "" {
+			return apperrors.NewDataResidencyViolation("s3 region", "region or endpoint is required for residency enforcement")
+		}
+		if c.S3.Endpoint != "" {
+			if err := policy.CheckEndpoint(c.S3.Endpoint); err != nil {
+				return err
+			}
+		}
+	case StorageBackendGCS:
+		if c.GCS == nil {
+			return fmt.Errorf("gcs config required when backend is 'gcs'")
+		}
+		location := strings.TrimSpace(c.GCS.Location)
+		if location == "" {
+			return apperrors.NewDataResidencyViolation("gcs location", "location is required for residency enforcement")
+		}
+		if !policy.IsRegionAllowed(location) {
+			return apperrors.NewDataResidencyViolation("gcs location", fmt.Sprintf("location %q is not allowed", location))
+		}
+	case StorageBackendAzure:
+		if c.Azure == nil {
+			return fmt.Errorf("azure config required when backend is 'azure'")
+		}
+		region := strings.TrimSpace(c.Azure.Region)
+		if region == "" {
+			return apperrors.NewDataResidencyViolation("azure region", "region is required for residency enforcement")
+		}
+		if !policy.IsRegionAllowed(region) {
+			return apperrors.NewDataResidencyViolation("azure region", fmt.Sprintf("region %q is not allowed", region))
+		}
 	}
 
 	return nil

@@ -535,7 +535,19 @@
       "id": "T041",
       "title": "EU-only data residency enforcement controls",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T21:23:17Z",
+      "files": [
+        "src/pkg/errors/residency.go",
+        "src/pkg/compliance/residency.go",
+        "src/pkg/compliance/residency_test.go",
+        "src/pkg/as4/client.go",
+        "src/pkg/as4/residency_test.go",
+        "src/pkg/fiscalization/client.go",
+        "src/pkg/fiscalization/client_test.go",
+        "src/internal/config/storage.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T042",

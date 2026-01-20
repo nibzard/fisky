@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"fisky/src/internal/models"
+	"fisky/src/pkg/compliance"
 )
 
 // Client handles AS4 message submission to the Domibus gateway.
@@ -30,6 +31,7 @@ type Client struct {
 	maxRetries      int
 	retryBaseDelay  time.Duration
 	retryMaxDelay   time.Duration
+	residencyPolicy *compliance.ResidencyPolicy
 }
 
 // Config holds the AS4 client configuration
@@ -60,6 +62,9 @@ type Config struct {
 
 	// RetryMaxDelay caps the exponential backoff delay
 	RetryMaxDelay time.Duration
+
+	// ResidencyPolicy enforces EU-only endpoint checks when configured
+	ResidencyPolicy *compliance.ResidencyPolicy
 }
 
 // IdempotencyStore prevents duplicate AS4 message submissions
@@ -80,6 +85,11 @@ func NewClient(cfg *Config) (*Client, error) {
 	}
 	if cfg.GatewayOIB == "" {
 		return nil, fmt.Errorf("GatewayOIB is required")
+	}
+	if cfg.ResidencyPolicy != nil {
+		if err := cfg.ResidencyPolicy.CheckEndpoint(cfg.DomibusURL); err != nil {
+			return nil, err
+		}
 	}
 
 	timeout := cfg.RequestTimeout
@@ -118,6 +128,7 @@ func NewClient(cfg *Config) (*Client, error) {
 		maxRetries:      maxRetries,
 		retryBaseDelay:  retryBaseDelay,
 		retryMaxDelay:   retryMaxDelay,
+		residencyPolicy: cfg.ResidencyPolicy,
 	}, nil
 }
 
@@ -305,6 +316,11 @@ func (c *Client) validateSendRequest(req *SendRequest) error {
 	}
 	if len(req.Payload) == 0 {
 		return fmt.Errorf("payload is required")
+	}
+	if c.residencyPolicy != nil {
+		if err := c.residencyPolicy.CheckEndpoint(req.RecipientAS4Endpoint); err != nil {
+			return err
+		}
 	}
 	return nil
 }
