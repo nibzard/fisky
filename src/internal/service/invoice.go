@@ -260,7 +260,9 @@ func (s *InvoiceService) SetReadyToSend(invoice *models.Invoice) error {
 		return fmt.Errorf("validation failed: %v", validationErrors)
 	}
 
-	invoice.StatusDelivery = models.DeliveryStatusReadyToSend
+	if err := invoice.TransitionDeliveryStatus(models.DeliveryStatusReadyToSend); err != nil {
+		return err
+	}
 	invoice.UpdatedAt = time.Now()
 
 	return nil
@@ -631,7 +633,9 @@ func (s *InvoiceService) SaveDraft(ctx context.Context, invoice *models.Invoice,
 	}
 
 	// Ensure it's in draft status
-	invoice.StatusDelivery = models.DeliveryStatusDraft
+	if err := invoice.TransitionDeliveryStatus(models.DeliveryStatusDraft); err != nil {
+		return err
+	}
 	invoice.UpdatedAt = time.Now()
 	invoice.UpdatedBy = actorID
 

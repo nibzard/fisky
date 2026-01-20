@@ -163,7 +163,14 @@
       "id": "T012",
       "title": "Invoice delivery, fiscalization, and reporting state machines",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T17:58:22Z",
+      "files": [
+        "src/internal/models/invoice_state.go",
+        "src/internal/models/invoice_state_test.go",
+        "src/internal/service/invoice.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T013",
