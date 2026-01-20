@@ -743,7 +743,16 @@
       "id": "T058",
       "title": "Backups, restore, and disaster recovery tests",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T22:10:08Z",
+      "details": "Implemented backup and restore runbooks with comprehensive disaster recovery testing framework. Includes: (1) Database backup/restore procedures (full, PITR, tenant-level), (2) Artifact storage backup/restore, (3) Configuration backup, (4) Automated restore testing, (5) Complete disaster recovery drill framework, (6) RTO/RPO verification.",
+      "files": [
+        "docs/operations/backups/backup-runbook.md",
+        "docs/operations/backups/restore-runbook.md",
+        "src/internal/service/backup_restore_test.go",
+        "src/internal/service/disaster_recovery_test.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T059",
