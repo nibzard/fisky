@@ -643,7 +643,19 @@
       "id": "T051",
       "title": "AI data minimization and EU processing enforcement",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T21:58:01Z",
+      "details": "Implemented AI data minimization and EU processing enforcement. Includes: (1) DataMinimizer with strict/balanced/full levels, (2) AIResidencyEnforcer with audit/strict enforcement modes, (3) AIDataService combining both with full audit trail, (4) PII detection and hashing for GDPR compliance, (5) EU region and hostname validation, (6) Comprehensive unit tests.",
+      "files": [
+        "src/pkg/ai/minimization.go",
+        "src/pkg/ai/minimization_test.go",
+        "src/pkg/ai/residency.go",
+        "src/pkg/ai/residency_test.go",
+        "src/pkg/ai/service.go",
+        "src/pkg/ai/service_test.go",
+        "src/pkg/ai/errors.go",
+        "src/pkg/errors/residency.go"
+      ]
     },
     {
       "id": "T052",
@@ -692,19 +704,20 @@
       "title": "Observability baseline for logs, metrics, and tracing",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T21:51:12Z",
+      "updated_at": "2026-01-20T21:52:04Z",
       "details": "Implemented observability baseline with structured logging, metrics collection, and distributed tracing.",
       "files": [
-        "src/pkg/logging/logger.go",
-        "src/pkg/logging/job.go",
+        "docs/operations/observability.md",
         "src/pkg/logging/delivery.go",
         "src/pkg/logging/fiscalization.go",
+        "src/pkg/logging/job.go",
+        "src/pkg/logging/logger.go",
+        "src/pkg/logging/logger_test.go",
         "src/pkg/logging/reporting.go",
         "src/pkg/logging/scheduler.go",
-        "src/pkg/logging/logger_test.go",
         "src/pkg/observability/metrics.go",
         "src/pkg/observability/tracing.go",
-        "docs/operations/observability.md"
+        "to-do.json"
       ]
     },
     {

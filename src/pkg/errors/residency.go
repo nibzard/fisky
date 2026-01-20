@@ -19,3 +19,21 @@ func NewDataResidencyViolation(target, reason string) *ErrDataResidencyViolation
 		Reason: reason,
 	}
 }
+
+// ErrAIResidencyViolation is returned when an AI residency policy is violated.
+type ErrAIResidencyViolation struct {
+	Provider string
+	Reason   string
+}
+
+func (e *ErrAIResidencyViolation) Error() string {
+	return fmt.Sprintf("AI residency violation for provider '%s': %s", e.Provider, e.Reason)
+}
+
+// NewAIResidencyViolation creates an AI residency violation error.
+func NewAIResidencyViolation(provider, reason string) *ErrAIResidencyViolation {
+	return &ErrAIResidencyViolation{
+		Provider: provider,
+		Reason:   reason,
+	}
+}
