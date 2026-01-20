@@ -70,7 +70,8 @@
       "id": "T005",
       "title": "Admin settings and feature flags for demo vs prod",
       "priority": 2,
-      "status": "doing"
+      "status": "done",
+      "updated_at": "2026-01-20T20:37:27Z"
     },
     {
       "id": "T006",
