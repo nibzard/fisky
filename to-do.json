@@ -451,7 +451,7 @@
       "title": "Monthly rejection report generator and submission",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T20:29:29Z",
+      "updated_at": "2026-01-20T20:30:10Z",
       "files": [
         "src/internal/service/rejection_report.go",
         "src/internal/service/rejection_report_test.go",
@@ -462,7 +462,16 @@
       "id": "T036",
       "title": "Monthly payment report generator and submission",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T21:31:00Z",
+      "details": "Implemented monthly payment report generator and submission. Includes: (1) Payment model for tracking invoice payments, (2) PaymentRepository interface, (3) PaymentReportService with draft generation and submission, (4) Job queue integration for scheduled reports, (5) Audit logging, (6) Comprehensive tests.",
+      "files": [
+        "src/internal/models/payment.go",
+        "src/internal/repo/payment.go",
+        "src/pkg/errors/payment.go",
+        "src/internal/service/payment_report.go",
+        "src/internal/service/payment_report_test.go"
+      ]
     },
     {
       "id": "T037",
