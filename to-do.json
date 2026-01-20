@@ -801,8 +801,7 @@
         "ubl"
       ],
       "files": [],
-      "created_at": null,
-      "updated_at": "2026-01-20T22:45:48Z"
+      "updated_at": "2026-01-20T22:46:20Z"
     },
     {
       "id": "T063",
@@ -832,7 +831,12 @@
       "id": "T067",
       "title": "Security tests for tenant isolation and IDOR prevention",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T23:50:00Z",
+      "files": [
+        "src/internal/service/security_test.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T068",
