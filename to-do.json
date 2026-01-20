@@ -708,7 +708,13 @@
       "id": "T050",
       "title": "Validation error explanation assistant",
       "priority": 2,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T23:56:43Z",
+      "details": "Implemented validation error explanation assistant that converts validator errors into plain language with field pointers. Works offline without AI using predefined templates. Supports invoice validation errors, KPD errors, OIB errors, customer errors, and UBL validation errors. Includes field labels, suggestions, error codes, categories, and quick summaries.",
+      "files": [
+        "src/internal/service/validation_explanation.go",
+        "src/internal/service/validation_explanation_test.go"
+      ]
     },
     {
       "id": "T051",
