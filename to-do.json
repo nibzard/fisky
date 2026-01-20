@@ -478,7 +478,17 @@
       "id": "T037",
       "title": "Report submission evidence storage and audit trail",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T20:50:48Z",
+      "files": [
+        "src/internal/models/report_evidence.go",
+        "src/internal/repo/report_evidence.go",
+        "src/internal/service/rejection_report.go",
+        "src/internal/service/payment_report.go",
+        "src/internal/service/rejection_report_test.go",
+        "src/internal/service/payment_report_test.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T038",

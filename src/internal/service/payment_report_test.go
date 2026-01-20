@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"fisky/src/internal/models"
+	"fisky/src/internal/repo"
 )
 
 type mockPaymentReportRepo struct {
@@ -195,9 +196,10 @@ func TestPaymentReportServiceGenerateDraft(t *testing.T) {
 	}
 
 	storage := &mockPaymentReportStorage{}
+	evidenceRepo := &mockReportEvidenceRepo{}
 	auditLogger := &mockReportAuditLogger{}
 
-	service := NewPaymentReportService(paymentRepo, invoiceRepo, storage, nil, nil, auditLogger)
+	service := NewPaymentReportService(paymentRepo, invoiceRepo, storage, nil, nil, evidenceRepo, auditLogger)
 	service.now = func() time.Time { return now }
 
 	draft, err := service.GeneratePaymentReportDraft(ctx, "tenant-1", period, "user-1")
@@ -222,6 +224,25 @@ func TestPaymentReportServiceGenerateDraft(t *testing.T) {
 	}
 	if draft.Evidence.Location != "store://payment-report-tenant-1-2026-01-draft" {
 		t.Errorf("unexpected evidence location: %s", draft.Evidence.Location)
+	}
+	if len(evidenceRepo.entries) != 1 {
+		t.Fatalf("expected 1 evidence record, got %d", len(evidenceRepo.entries))
+	}
+	entry := evidenceRepo.entries[0]
+	if entry.ReportType != models.ReportTypePayment {
+		t.Errorf("expected report type %s, got %s", models.ReportTypePayment, entry.ReportType)
+	}
+	if entry.Kind != models.ReportEvidenceDraft {
+		t.Errorf("expected evidence kind %s, got %s", models.ReportEvidenceDraft, entry.Kind)
+	}
+	if entry.PayloadLocation != draft.Evidence.Location {
+		t.Errorf("expected payload location %s, got %s", draft.Evidence.Location, entry.PayloadLocation)
+	}
+	if entry.PayloadHash != draft.Evidence.Hash {
+		t.Errorf("expected payload hash to match draft evidence")
+	}
+	if entry.ResponseLocation != "" {
+		t.Errorf("expected empty response location for draft, got %s", entry.ResponseLocation)
 	}
 	if len(storage.stored) != 1 {
 		t.Fatalf("expected 1 stored payload, got %d", len(storage.stored))
@@ -286,9 +307,10 @@ func TestPaymentReportServiceSubmitPaymentReport(t *testing.T) {
 
 	storage := &mockPaymentReportStorage{}
 	submitter := &mockPaymentReportSubmitter{submissionID: "submission-456"}
+	evidenceRepo := &mockReportEvidenceRepo{}
 	auditLogger := &mockReportAuditLogger{}
 
-	service := NewPaymentReportService(paymentRepo, invoiceRepo, storage, submitter, nil, auditLogger)
+	service := NewPaymentReportService(paymentRepo, invoiceRepo, storage, submitter, nil, evidenceRepo, auditLogger)
 	service.now = func() time.Time { return now }
 
 	submission, err := service.SubmitPaymentReport(ctx, "tenant-1", period, "user-2")
@@ -305,8 +327,27 @@ func TestPaymentReportServiceSubmitPaymentReport(t *testing.T) {
 	if !paymentOne.Reported {
 		t.Error("expected payment to be marked reported")
 	}
-	if len(storage.stored) != 1 {
-		t.Fatalf("expected stored submission payload, got %d", len(storage.stored))
+	if len(storage.stored) != 2 {
+		t.Fatalf("expected stored submission payload and receipt, got %d", len(storage.stored))
+	}
+	if submission.Evidence.ResponseLocation == "" {
+		t.Fatal("expected response evidence location")
+	}
+	if len(evidenceRepo.entries) != 1 {
+		t.Fatalf("expected 1 evidence record, got %d", len(evidenceRepo.entries))
+	}
+	entry := evidenceRepo.entries[0]
+	if entry.Kind != models.ReportEvidenceSubmission {
+		t.Errorf("expected evidence kind %s, got %s", models.ReportEvidenceSubmission, entry.Kind)
+	}
+	if entry.SubmissionID != submission.SubmissionID {
+		t.Errorf("expected submission ID %s, got %s", submission.SubmissionID, entry.SubmissionID)
+	}
+	if entry.ResponseLocation != submission.Evidence.ResponseLocation {
+		t.Errorf("expected response location %s, got %s", submission.Evidence.ResponseLocation, entry.ResponseLocation)
+	}
+	if entry.ResponseHash != submission.Evidence.ResponseHash {
+		t.Errorf("expected response hash to match submission evidence")
 	}
 	if len(submitter.payload) == 0 {
 		t.Fatal("expected submitter payload to be captured")

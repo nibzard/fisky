@@ -31,6 +31,7 @@ type PaymentReportService struct {
 	storage      PaymentReportStorage
 	submitter    PaymentReportSubmitter
 	queue        *queue.Queue
+	evidenceRepo repo.ReportEvidenceRepository
 	auditLogger  AuditLogger
 	now          func() time.Time
 }
@@ -42,6 +43,7 @@ func NewPaymentReportService(
 	storage PaymentReportStorage,
 	submitter PaymentReportSubmitter,
 	q *queue.Queue,
+	evidenceRepo repo.ReportEvidenceRepository,
 	auditLogger AuditLogger,
 ) *PaymentReportService {
 	return &PaymentReportService{
@@ -50,6 +52,7 @@ func NewPaymentReportService(
 		storage:     storage,
 		submitter:   submitter,
 		queue:       q,
+		evidenceRepo: evidenceRepo,
 		auditLogger: auditLogger,
 		now:         time.Now,
 	}
@@ -60,6 +63,9 @@ type PaymentReportEvidence struct {
 	Location string
 	Hash     string
 	HashAlgo string
+	ResponseLocation string
+	ResponseHash     string
+	ResponseHashAlgo string
 	StoredAt time.Time
 }
 
@@ -136,7 +142,18 @@ func (s *PaymentReportService) GeneratePaymentReportDraft(
 	}
 
 	reportID := paymentReportID(tenantID, normalizedPeriod)
-	evidence, err := s.storeReport(ctx, reportID+"-draft", payloadBytes, now)
+	evidence, err := s.storeReport(
+		ctx,
+		tenantID,
+		reportID,
+		normalizedPeriod,
+		payload.GeneratedBy,
+		models.ReportEvidenceDraft,
+		payloadBytes,
+		nil,
+		"",
+		now,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +227,30 @@ func (s *PaymentReportService) SubmitPaymentReport(
 		}
 	}
 
-	evidence, err := s.storeReport(ctx, reportID+"-submission", payloadBytes, now)
+	receiptBytes, err := buildReportReceipt(
+		reportID,
+		tenantID,
+		normalizedPeriod,
+		models.ReportTypePayment,
+		submissionID,
+		now,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	evidence, err := s.storeReport(
+		ctx,
+		tenantID,
+		reportID,
+		normalizedPeriod,
+		payload.GeneratedBy,
+		models.ReportEvidenceSubmission,
+		payloadBytes,
+		receiptBytes,
+		submissionID,
+		now,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -260,6 +300,20 @@ func (s *PaymentReportService) SubmitPaymentReport(
 	}
 
 	if s.auditLogger != nil {
+		details := map[string]interface{}{
+			"period":         normalizedPeriod,
+			"total_payments": len(payments),
+			"total_amount":   totalAmount,
+			"submission_id":  submissionID,
+			"location":       evidence.Location,
+			"hash":           evidence.Hash,
+		}
+		if evidence.ResponseLocation != "" {
+			details["response_location"] = evidence.ResponseLocation
+		}
+		if evidence.ResponseHash != "" {
+			details["response_hash"] = evidence.ResponseHash
+		}
 		_ = s.auditLogger.Log(ctx, &models.AuditLog{
 			ActorID:    payload.GeneratedBy,
 			TenantID:   tenantID,
@@ -267,14 +321,7 @@ func (s *PaymentReportService) SubmitPaymentReport(
 			TargetType: "payment_report",
 			TargetID:   reportID,
 			Success:    true,
-			Details: map[string]interface{}{
-				"period":         normalizedPeriod,
-				"total_payments": len(payments),
-				"total_amount":   totalAmount,
-				"submission_id":  submissionID,
-				"location":       evidence.Location,
-				"hash":           evidence.Hash,
-			},
+			Details:    details,
 		})
 	}
 
@@ -469,8 +516,11 @@ func (s *PaymentReportService) buildPaymentReport(
 
 func (s *PaymentReportService) storeReport(
 	ctx context.Context,
-	reportID string,
+	tenantID, reportID, period, actorID string,
+	kind models.ReportEvidenceKind,
 	payload []byte,
+	response []byte,
+	submissionID string,
 	now time.Time,
 ) (PaymentReportEvidence, error) {
 	hash := sha256.Sum256(payload)
@@ -479,20 +529,61 @@ func (s *PaymentReportService) storeReport(
 		HashAlgo: "SHA-256",
 	}
 
-	if s.storage == nil {
-		return evidence, nil
+	storageID := fmt.Sprintf("%s-%s", reportID, kind)
+	if s.storage != nil {
+		location, storedHash, err := s.storage.StorePaymentReport(ctx, storageID, payload)
+		if err != nil {
+			return evidence, fmt.Errorf("failed to store report evidence: %w", err)
+		}
+
+		evidence.Location = location
+		if storedHash != "" {
+			evidence.Hash = storedHash
+		}
+		evidence.StoredAt = now
 	}
 
-	location, storedHash, err := s.storage.StorePaymentReport(ctx, reportID, payload)
-	if err != nil {
-		return evidence, fmt.Errorf("failed to store report evidence: %w", err)
+	if len(response) > 0 {
+		responseHash := sha256.Sum256(response)
+		evidence.ResponseHash = hex.EncodeToString(responseHash[:])
+		evidence.ResponseHashAlgo = "SHA-256"
+		if s.storage != nil {
+			responseID := storageID + "-response"
+			responseLocation, storedHash, err := s.storage.StorePaymentReport(ctx, responseID, response)
+			if err != nil {
+				return evidence, fmt.Errorf("failed to store report response evidence: %w", err)
+			}
+			evidence.ResponseLocation = responseLocation
+			if storedHash != "" {
+				evidence.ResponseHash = storedHash
+			}
+		}
 	}
 
-	evidence.Location = location
-	if storedHash != "" {
-		evidence.Hash = storedHash
+	if s.evidenceRepo != nil {
+		record := &models.ReportEvidence{
+			ID:               generateReportEvidenceID(now),
+			TenantID:         tenantID,
+			ReportID:         reportID,
+			ReportType:       models.ReportTypePayment,
+			Period:           period,
+			Kind:             kind,
+			ActorID:          coalesceActor(actorID),
+			SubmissionID:     submissionID,
+			PayloadLocation:  evidence.Location,
+			PayloadHash:      evidence.Hash,
+			PayloadHashAlgo:  evidence.HashAlgo,
+			ResponseLocation: evidence.ResponseLocation,
+			ResponseHash:     evidence.ResponseHash,
+			ResponseHashAlgo: evidence.ResponseHashAlgo,
+			CreatedAt:        now,
+			UpdatedAt:        now,
+		}
+
+		if err := s.evidenceRepo.Create(ctx, record); err != nil {
+			return evidence, fmt.Errorf("failed to persist report evidence: %w", err)
+		}
 	}
-	evidence.StoredAt = now
 
 	return evidence, nil
 }

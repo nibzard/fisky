@@ -160,6 +160,38 @@ func (m *mockReportAuditLogger) LogWithState(ctx context.Context, action models.
 	})
 }
 
+type mockReportEvidenceRepo struct {
+	entries []*models.ReportEvidence
+}
+
+func (m *mockReportEvidenceRepo) Create(ctx context.Context, evidence *models.ReportEvidence) error {
+	m.entries = append(m.entries, evidence)
+	return nil
+}
+
+func (m *mockReportEvidenceRepo) GetByID(ctx context.Context, id string) (*models.ReportEvidence, error) {
+	for _, entry := range m.entries {
+		if entry.ID == id {
+			return entry, nil
+		}
+	}
+	return nil, fmt.Errorf("evidence not found: %s", id)
+}
+
+func (m *mockReportEvidenceRepo) List(ctx context.Context, filter repo.ReportEvidenceFilter) ([]*models.ReportEvidence, error) {
+	return m.entries, nil
+}
+
+func (m *mockReportEvidenceRepo) ListByReportID(ctx context.Context, tenantID, reportID string) ([]*models.ReportEvidence, error) {
+	var matches []*models.ReportEvidence
+	for _, entry := range m.entries {
+		if entry.TenantID == tenantID && entry.ReportID == reportID {
+			matches = append(matches, entry)
+		}
+	}
+	return matches, nil
+}
+
 func TestRejectionReportServiceGenerateDraft(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 2, 5, 10, 0, 0, 0, time.UTC)
@@ -233,9 +265,10 @@ func TestRejectionReportServiceGenerateDraft(t *testing.T) {
 	}
 
 	storage := &mockReportStorage{}
+	evidenceRepo := &mockReportEvidenceRepo{}
 	auditLogger := &mockReportAuditLogger{}
 
-	service := NewRejectionReportService(rejectionRepo, invoiceRepo, storage, nil, nil, auditLogger)
+	service := NewRejectionReportService(rejectionRepo, invoiceRepo, storage, nil, nil, evidenceRepo, auditLogger)
 	service.now = func() time.Time { return now }
 
 	draft, err := service.GenerateRejectionReportDraft(ctx, "tenant-1", period, "user-1")
@@ -257,6 +290,34 @@ func TestRejectionReportServiceGenerateDraft(t *testing.T) {
 	}
 	if draft.Evidence.Location != "store://rejection-report-tenant-1-2026-01-draft" {
 		t.Errorf("unexpected evidence location: %s", draft.Evidence.Location)
+	}
+	if len(evidenceRepo.entries) != 1 {
+		t.Fatalf("expected 1 evidence record, got %d", len(evidenceRepo.entries))
+	}
+	entry := evidenceRepo.entries[0]
+	if entry.ReportID != draft.ReportID {
+		t.Errorf("expected report ID %s, got %s", draft.ReportID, entry.ReportID)
+	}
+	if entry.ReportType != models.ReportTypeRejection {
+		t.Errorf("expected report type %s, got %s", models.ReportTypeRejection, entry.ReportType)
+	}
+	if entry.Kind != models.ReportEvidenceDraft {
+		t.Errorf("expected evidence kind %s, got %s", models.ReportEvidenceDraft, entry.Kind)
+	}
+	if entry.PayloadLocation != draft.Evidence.Location {
+		t.Errorf("expected payload location %s, got %s", draft.Evidence.Location, entry.PayloadLocation)
+	}
+	if entry.PayloadHash != draft.Evidence.Hash {
+		t.Errorf("expected payload hash to match draft evidence")
+	}
+	if entry.PayloadHashAlgo != draft.Evidence.HashAlgo {
+		t.Errorf("expected payload hash algo %s, got %s", draft.Evidence.HashAlgo, entry.PayloadHashAlgo)
+	}
+	if entry.ResponseLocation != "" {
+		t.Errorf("expected empty response location for draft, got %s", entry.ResponseLocation)
+	}
+	if entry.SubmissionID != "" {
+		t.Errorf("expected empty submission ID for draft, got %s", entry.SubmissionID)
 	}
 	if len(storage.stored) != 1 {
 		t.Fatalf("expected 1 stored payload, got %d", len(storage.stored))
@@ -317,9 +378,10 @@ func TestRejectionReportServiceSubmitRejectionReport(t *testing.T) {
 
 	storage := &mockReportStorage{}
 	submitter := &mockReportSubmitter{submissionID: "submission-123"}
+	evidenceRepo := &mockReportEvidenceRepo{}
 	auditLogger := &mockReportAuditLogger{}
 
-	service := NewRejectionReportService(rejectionRepo, invoiceRepo, storage, submitter, nil, auditLogger)
+	service := NewRejectionReportService(rejectionRepo, invoiceRepo, storage, submitter, nil, evidenceRepo, auditLogger)
 	service.now = func() time.Time { return now }
 
 	submission, err := service.SubmitRejectionReport(ctx, "tenant-1", period, "user-2")
@@ -339,8 +401,27 @@ func TestRejectionReportServiceSubmitRejectionReport(t *testing.T) {
 	if invoice.StatusReporting != models.ReportingStatusReportedRejection {
 		t.Errorf("expected invoice reporting status reported_rejection, got %s", invoice.StatusReporting)
 	}
-	if len(storage.stored) != 1 {
-		t.Fatalf("expected stored submission payload, got %d", len(storage.stored))
+	if len(storage.stored) != 2 {
+		t.Fatalf("expected stored submission payload and receipt, got %d", len(storage.stored))
+	}
+	if submission.Evidence.ResponseLocation == "" {
+		t.Fatal("expected response evidence location")
+	}
+	if len(evidenceRepo.entries) != 1 {
+		t.Fatalf("expected 1 evidence record, got %d", len(evidenceRepo.entries))
+	}
+	entry := evidenceRepo.entries[0]
+	if entry.Kind != models.ReportEvidenceSubmission {
+		t.Errorf("expected evidence kind %s, got %s", models.ReportEvidenceSubmission, entry.Kind)
+	}
+	if entry.SubmissionID != submission.SubmissionID {
+		t.Errorf("expected submission ID %s, got %s", submission.SubmissionID, entry.SubmissionID)
+	}
+	if entry.ResponseLocation != submission.Evidence.ResponseLocation {
+		t.Errorf("expected response location %s, got %s", submission.Evidence.ResponseLocation, entry.ResponseLocation)
+	}
+	if entry.ResponseHash != submission.Evidence.ResponseHash {
+		t.Errorf("expected response hash to match submission evidence")
 	}
 	if len(submitter.payload) == 0 {
 		t.Fatal("expected submitter payload to be captured")
