@@ -461,30 +461,43 @@ func (s *InboundService) validateInboundMessage(msg *models.InboundMessage, pars
 }
 
 // processInboundMessage processes the validated inbound message and creates an invoice
+// It uses the UBL parser to convert the inbound UBL to the canonical model while preserving originals.
 func (s *InboundService) processInboundMessage(ctx context.Context, inboundMsg *models.InboundMessage, parsed *parsedAS4Message) (string, error) {
-	// Only handle Invoice messages for now
-	if parsed.MessageType != "Invoice" {
+	// Determine message type and use appropriate parser
+	switch parsed.MessageType {
+	case "Invoice":
+		return s.processInvoiceMessage(ctx, inboundMsg, parsed)
+	case "CreditNote":
+		return s.processCreditNoteMessage(ctx, inboundMsg, parsed)
+	default:
 		return "", fmt.Errorf("unsupported message type: %s", parsed.MessageType)
 	}
+}
 
-	// Parse UBL invoice
-	var ublInvoice ubl.UBLInvoice
-	if err := xml.Unmarshal(parsed.Payload, &ublInvoice); err != nil {
+// processInvoiceMessage processes an inbound UBL Invoice message.
+func (s *InboundService) processInvoiceMessage(ctx context.Context, inboundMsg *models.InboundMessage, parsed *parsedAS4Message) (string, error) {
+	// Use UBL parser to convert to canonical model (preserves original XML)
+	parser := ubl.NewParser()
+	parseResult, err := parser.ParseInvoice(parsed.Payload)
+	if err != nil {
 		return "", fmt.Errorf("failed to parse UBL invoice: %w", err)
 	}
 
-	// Convert to canonical invoice model
-	invoice := s.ublToCanonical(inboundMsg, &ublInvoice)
+	// Get the parsed canonical invoice
+	invoice := parseResult.Invoice
 	invoice.ID = generateInvoiceID()
+
+	// Set tracking identifier from AS4 metadata
+	invoice.TrackingIdentifier = inboundMsg.TrackingIdentifier
+
+	// Set initial status (overrides parser defaults)
+	invoice.StatusDelivery = models.DeliveryStatusReceived
+	invoice.StatusFiscalizationRecipient = models.FiscalizationStatusPending
 
 	// Determine tenant by recipient OIB
 	// In a real implementation, you'd look up the tenant by OIB
 	// For now, we'll set a placeholder tenant ID
 	invoice.TenantID = "tenant_" + inboundMsg.RecipientOIB
-
-	// Set initial status
-	invoice.StatusDelivery = models.DeliveryStatusReceived
-	invoice.StatusFiscalizationRecipient = models.FiscalizationStatusPending
 
 	// Store the invoice
 	if err := s.invoiceRepo.Create(ctx, invoice); err != nil {
@@ -494,239 +507,39 @@ func (s *InboundService) processInboundMessage(ctx context.Context, inboundMsg *
 	return invoice.ID, nil
 }
 
-// ublToCanonical converts a UBL invoice to the canonical invoice model
-func (s *InboundService) ublToCanonical(inboundMsg *models.InboundMessage, ublInv *ubl.UBLInvoice) *models.Invoice {
-	inv := &models.Invoice{
-		Direction:            models.InvoiceDirectionInbound,
-		InvoiceNumber:        ublInv.ID,
-		Type:                 models.InvoiceTypeStandard,
-		Currency:             ublInv.DocumentCurrencyCode,
-		TrackingIdentifier:   inboundMsg.TrackingIdentifier,
-		StatusDelivery:       models.DeliveryStatusReceived,
-		StatusFiscalizationRecipient: models.FiscalizationStatusPending,
-		StatusReporting:      models.ReportingStatusNone,
+// processCreditNoteMessage processes an inbound UBL CreditNote message.
+func (s *InboundService) processCreditNoteMessage(ctx context.Context, inboundMsg *models.InboundMessage, parsed *parsedAS4Message) (string, error) {
+	// Use UBL parser to convert to canonical model
+	parser := ubl.NewParser()
+	parseResult, err := parser.ParseCreditNote(parsed.Payload)
+	if err != nil {
+		return "", fmt.Errorf("failed to parse UBL credit note: %w", err)
 	}
 
-	// Parse dates
-	if issueDate, err := parseUBLDate(ublInv.IssueDate); err == nil {
-		inv.IssueDate = issueDate
-	}
-	if ublInv.DueDate != "" {
-		if dueDate, err := parseUBLDate(ublInv.DueDate); err == nil {
-			inv.DueDate = &dueDate
-		}
-	}
+	// Get the parsed canonical invoice
+	invoice := parseResult.Invoice
+	invoice.ID = generateInvoiceID()
 
-	// Map supplier (sender)
-	if ublInv.AccountingSupplierParty != nil {
-		inv.Supplier = mapUBLParty(ublInv.AccountingSupplierParty.Party)
-	} else {
-		inv.Supplier.OIB = inboundMsg.SenderOIB
-		inv.Supplier.Name = "Unknown Supplier"
-	}
+	// Set tracking identifier from AS4 metadata
+	invoice.TrackingIdentifier = inboundMsg.TrackingIdentifier
 
-	// Map customer (recipient - should be us)
-	if ublInv.AccountingCustomerParty != nil {
-		inv.Customer = mapUBLParty(ublInv.AccountingCustomerParty.Party)
-	} else {
-		inv.Customer.OIB = inboundMsg.RecipientOIB
-		inv.Customer.Name = "Our Company"
+	// Set initial status
+	invoice.StatusDelivery = models.DeliveryStatusReceived
+	invoice.StatusFiscalizationRecipient = models.FiscalizationStatusPending
+
+	// Determine tenant by recipient OIB
+	invoice.TenantID = "tenant_" + inboundMsg.RecipientOIB
+
+	// Store the invoice
+	if err := s.invoiceRepo.Create(ctx, invoice); err != nil {
+		return "", fmt.Errorf("failed to create invoice: %w", err)
 	}
 
-	// Map payment terms
-	if len(ublInv.PaymentMeans) > 0 {
-		inv.Payment.Means = ublInv.PaymentMeans[0].PaymentMeansCode
-		inv.Payment.Reference = ublInv.PaymentMeans[0].PaymentID
-		if ublInv.PaymentMeans[0].PayeeFinancialAccount != nil {
-			inv.Payment.BankAccount.IBAN = ublInv.PaymentMeans[0].PayeeFinancialAccount.ID.Value
-		}
-	}
-	if len(ublInv.PaymentTerms) > 0 && ublInv.PaymentTerms[0].Note != "" {
-		inv.Payment.Terms = ublInv.PaymentTerms[0].Note
-	}
-
-	// Map totals
-	if lineTotal, err := parseUBLAmount(ublInv.LegalMonetaryTotal.LineExtensionAmount); err == nil {
-		inv.Totals.LineTotal = lineTotal
-	}
-	if taxTotal, err := parseUBLAmount(ublInv.LegalMonetaryTotal.TaxInclusiveAmount); err == nil {
-		inv.Totals.GrossAmount = taxTotal
-	}
-	if taxExclusive, err := parseUBLAmount(ublInv.LegalMonetaryTotal.TaxExclusiveAmount); err == nil {
-		inv.Totals.NetAmount = taxExclusive
-	}
-	if payableAmount, err := parseUBLAmount(ublInv.LegalMonetaryTotal.PayableAmount); err == nil {
-		inv.Totals.DueAmount = payableAmount
-	}
-
-	// Map tax breakdown
-	for _, taxSubtotal := range ublInv.TaxTotal {
-		for _, subtotal := range taxSubtotal.TaxSubtotal {
-			taxableAmount, _ := parseUBLAmount(subtotal.TaxableAmount)
-			taxAmount, _ := parseUBLAmount(subtotal.TaxAmount)
-
-			vatCategory := models.VATCategoryStandard
-			if subtotal.TaxCategory.ID.Value != "" {
-				vatCategory = models.VATCategory(subtotal.TaxCategory.ID.Value)
-			}
-
-			vatRate := 0.0
-			if subtotal.TaxCategory.Percent != "" {
-				if rate, err := parseUBLAmount(subtotal.TaxCategory.Percent); err == nil {
-					vatRate = rate
-				}
-			}
-
-			inv.TaxBreakdown = append(inv.TaxBreakdown, models.TaxBreakdown{
-				Category:      vatCategory,
-				Rate:          vatRate,
-				TaxableAmount: taxableAmount,
-				TaxAmount:     taxAmount,
-			})
-		}
-	}
-
-	// Map lines
-	for i, ublLine := range ublInv.InvoiceLine {
-		line := models.InvoiceLine{
-			ID:          i + 1,
-			Description: getFirstDescription(ublLine.Item.Description),
-			Quantity:    parseUBLQuantity(ublLine.InvoicedQuantity.Value),
-			Unit:        ublLine.InvoicedQuantity.UnitCode,
-		}
-
-		if unitPrice, err := parseUBLAmount(ublLine.Price.PriceAmount.Value); err == nil {
-			line.UnitPrice = unitPrice
-		}
-		if netAmount, err := parseUBLAmount(ublLine.LineExtensionAmount); err == nil {
-			line.NetAmount = netAmount
-		}
-
-		// Map VAT
-		if len(ublLine.Item.ClassifiedTaxCategory) > 0 {
-			line.VATCategory = models.VATCategory(ublLine.Item.ClassifiedTaxCategory[0].ID.Value)
-			if ublLine.Item.ClassifiedTaxCategory[0].Percent != "" {
-				if rate, err := parseUBLAmount(ublLine.Item.ClassifiedTaxCategory[0].Percent); err == nil {
-					line.VATRate = rate
-				}
-			}
-		}
-
-		// Extract KPD code from AdditionalItemProperty
-		for _, prop := range ublLine.Item.AdditionalItemProperty {
-			if prop.Name == "KPD" || strings.Contains(strings.ToUpper(prop.Name), "KPD") {
-				line.KPDCode = prop.Value
-			}
-		}
-
-		inv.Lines = append(inv.Lines, line)
-	}
-
-	// Map note
-	if len(ublInv.Note) > 0 && ublInv.Note[0] != "" {
-		inv.Note = ublInv.Note[0]
-	}
-
-	return inv
+	return invoice.ID, nil
 }
 
-// Helper functions for UBL parsing
-
-func mapUBLParty(party ubl.Party) models.Party {
-	p := models.Party{
-		Name: getFirstPartyName(party.PartyName),
-	}
-
-	if party.PostalAddress.Country.IdentificationCode != "" {
-		p.Address.Country = party.PostalAddress.Country.IdentificationCode
-	}
-	if party.PostalAddress.CityName != "" {
-		p.Address.City = party.PostalAddress.CityName
-	}
-	if party.PostalAddress.PostalZone != "" {
-		p.Address.PostalCode = party.PostalAddress.PostalZone
-	}
-	if party.PostalAddress.StreetName != "" {
-		p.Address.Street = party.PostalAddress.StreetName
-	}
-
-	// Extract OIB from party identification
-	for _, ident := range party.PartyIdentification {
-		if ident.ID.SchemeID == "9934" || strings.Contains(ident.ID.SchemeID, "OIB") {
-			p.OIB = ident.ID.Value
-		}
-	}
-
-	// Extract VAT number
-	for _, taxScheme := range party.PartyTaxScheme {
-		if taxScheme.CompanyID != "" {
-			p.VATNumber = taxScheme.CompanyID
-		}
-	}
-
-	if len(party.Contact) > 0 {
-		p.Contact.Email = party.Contact[0].ElectronicMail
-		p.Contact.Phone = party.Contact[0].Telephone
-		if party.Contact[0].Name != "" {
-			p.Contact.ContactName = party.Contact[0].Name
-		}
-	}
-
-	return p
-}
-
-func getFirstPartyName(names []ubl.PartyName) string {
-	if len(names) > 0 {
-		return names[0].Name
-	}
-	return ""
-}
-
-func getFirstDescription(descs []string) string {
-	if len(descs) > 0 {
-		return descs[0]
-	}
-	return ""
-}
-
-func parseUBLDate(dateStr string) (time.Time, error) {
-	// Try common date formats
-	formats := []string{
-		"2006-01-02",
-		"2006-01-02T15:04:05",
-		"2006-01-02T15:04:05Z",
-		time.RFC3339,
-		"02.01.2006",
-	}
-
-	for _, format := range formats {
-		if t, err := time.Parse(format, dateStr); err == nil {
-			return t, nil
-		}
-	}
-
-	return time.Time{}, fmt.Errorf("unable to parse date: %s", dateStr)
-}
-
-func parseUBLAmount(amountStr string) (float64, error) {
-	// Remove whitespace and parse
-	amountStr = strings.TrimSpace(amountStr)
-	var amount float64
-	if _, err := fmt.Sscanf(amountStr, "%f", &amount); err != nil {
-		return 0, fmt.Errorf("unable to parse amount: %s", amountStr)
-	}
-	return amount, nil
-}
-
-func parseUBLQuantity(quantityStr string) float64 {
-	quantityStr = strings.TrimSpace(quantityStr)
-	var quantity float64
-	if _, err := fmt.Sscanf(quantityStr, "%f", &quantity); err != nil {
-		return 0
-	}
-	return quantity
-}
-
+// extractOIB extracts OIB from ISO6523 participant identifier
+// Format: iso6523-actorid-upis::9934:<OIB>
 func extractOIB(identifier string) string {
 	parts := strings.Split(identifier, "::")
 	if len(parts) >= 2 {

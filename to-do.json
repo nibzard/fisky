@@ -223,7 +223,13 @@
       "id": "T016",
       "title": "Parse inbound UBL into canonical model and preserve originals",
       "priority": 2,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T23:12:37Z",
+      "files": [
+        "src/pkg/ubl/parser.go",
+        "src/pkg/ubl/parser_test.go",
+        "src/internal/service/inbound.go"
+      ]
     },
     {
       "id": "T017",
