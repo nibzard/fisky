@@ -78,6 +78,11 @@ const (
 	AuditActionExportGenerated AuditAction = "export.generated"
 	AuditActionExportDownloaded AuditAction = "export.downloaded"
 
+	// Catalog actions
+	AuditActionCatalogCreated AuditAction = "catalog.created"
+	AuditActionCatalogUpdated AuditAction = "catalog.updated"
+	AuditActionCatalogDeleted AuditAction = "catalog.deleted"
+
 	// Configuration actions
 	AuditActionConfigUpdated AuditAction = "config.updated"
 	AuditActionCertificateRotated AuditAction = "certificate.rotated"

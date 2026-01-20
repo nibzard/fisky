@@ -95,7 +95,30 @@
       "id": "T007",
       "title": "Product and service catalog with KPD mapping",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "files": [
+        "src/internal/models/catalog.go",
+        "src/pkg/errors/catalog.go",
+        "src/internal/repo/catalog.go",
+        "src/internal/service/catalog.go",
+        "src/internal/service/catalog_test.go",
+        "src/internal/models/audit.go"
+      ]
+    },
+    {
+      "id": "T007",
+      "title": "Product and service catalog with KPD mapping",
+      "priority": 1,
+      "status": "done",
+      "updated_at": "2026-01-20T17:37:54Z",
+      "files": [
+        "src/internal/models/catalog.go",
+        "src/pkg/errors/catalog.go",
+        "src/internal/repo/catalog.go",
+        "src/internal/service/catalog.go",
+        "src/internal/service/catalog_test.go",
+        "src/internal/models/audit.go"
+      ]
     },
     {
       "id": "T008",
