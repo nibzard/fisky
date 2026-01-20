@@ -450,7 +450,13 @@
       "id": "T035",
       "title": "Monthly rejection report generator and submission",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T20:29:29Z",
+      "files": [
+        "src/internal/service/rejection_report.go",
+        "src/internal/service/rejection_report_test.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T036",
