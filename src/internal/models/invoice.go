@@ -374,6 +374,12 @@ const (
 	DeliveryStatusSent        DeliveryStatus = "sent"         // Submitted to gateway
 	DeliveryStatusDelivered   DeliveryStatus = "delivered"    // Receipt received
 	DeliveryStatusFailed      DeliveryStatus = "failed"       // Permanent failure
+
+	// Inbound delivery statuses
+	DeliveryStatusReceived   DeliveryStatus = "received"   // Received via AS4
+	DeliveryStatusProcessing DeliveryStatus = "processing" // Being processed
+	DeliveryStatusAccepted   DeliveryStatus = "accepted"   // Accepted by recipient
+	DeliveryStatusRejected   DeliveryStatus = "rejected"   // Rejected by recipient
 )
 
 // FiscalizationStatus represents the fiscalization status

@@ -3,6 +3,7 @@ package models
 import "fmt"
 
 var deliveryTransitions = map[DeliveryStatus]map[DeliveryStatus]struct{}{
+	// Outbound transitions
 	DeliveryStatusDraft: {
 		DeliveryStatusReadyToSend: {},
 	},
@@ -20,6 +21,19 @@ var deliveryTransitions = map[DeliveryStatus]map[DeliveryStatus]struct{}{
 	},
 	DeliveryStatusDelivered: {},
 	DeliveryStatusFailed:    {},
+
+	// Inbound transitions
+	DeliveryStatusReceived: {
+		DeliveryStatusProcessing: {},
+		DeliveryStatusAccepted:   {},
+		DeliveryStatusRejected:   {},
+	},
+	DeliveryStatusProcessing: {
+		DeliveryStatusAccepted: {},
+		DeliveryStatusRejected: {},
+	},
+	DeliveryStatusAccepted: {},
+	DeliveryStatusRejected:   {},
 }
 
 var fiscalizationTransitions = map[FiscalizationStatus]map[FiscalizationStatus]struct{}{

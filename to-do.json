@@ -295,7 +295,18 @@
       "id": "T023",
       "title": "AS4 inbound receive, persist payload, create inbox item",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T18:52:59Z",
+      "files": [
+        "src/internal/models/inbound.go",
+        "src/internal/models/invoice.go",
+        "src/internal/models/invoice_state.go",
+        "src/internal/models/audit.go",
+        "src/internal/repo/inbound.go",
+        "src/internal/service/inbound.go",
+        "src/internal/service/inbound_test.go",
+        "src/pkg/ubl/types.go"
+      ]
     },
     {
       "id": "T024",

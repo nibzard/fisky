@@ -61,6 +61,7 @@ const (
 	AuditActionInvoiceUpdated   AuditAction = "invoice.updated"
 	AuditActionInvoiceDeleted   AuditAction = "invoice.deleted"
 	AuditActionInvoiceSent      AuditAction = "invoice.sent"
+	AuditActionInvoiceReceived  AuditAction = "invoice.received"
 	AuditActionInvoiceAccepted  AuditAction = "invoice.accepted"
 	AuditActionInvoiceRejected  AuditAction = "invoice.rejected"
 

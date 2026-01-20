@@ -1,5 +1,10 @@
 package ubl
 
+import (
+	"encoding/xml"
+	"strings"
+)
+
 // UBLInvoice represents the root element of a UBL 2.1 Invoice
 type UBLInvoice struct {
 	XMLName xml.Name `xml:"Invoice"`
