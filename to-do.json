@@ -258,7 +258,13 @@
       "id": "T020",
       "title": "MPS server for metadata publishing and AMS registration",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T18:37:46Z",
+      "details": "Implemented MPS server with REST endpoints for participant metadata publishing and AMS registration. Server provides SMP protocol compliant metadata responses with Croatian OIB extensions.",
+      "files": [
+        "src/pkg/mps/server.go",
+        "src/pkg/mps/server_test.go"
+      ]
     },
     {
       "id": "T021",
