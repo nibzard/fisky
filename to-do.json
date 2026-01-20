@@ -130,7 +130,13 @@
       "id": "T009",
       "title": "Mobile-first create invoice flow under 60 seconds",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20 17:43:34 ",
+      "files": [
+        "src/internal/repo/invoice.go",
+        "src/internal/service/invoice.go",
+        "src/internal/service/invoice_test.go"
+      ]
     },
     {
       "id": "T010",
