@@ -93,6 +93,12 @@ type Invoice struct {
 	IssuerFiscalizationID    string `json:"issuer_fiscalization_id,omitempty" db:"issuer_fiscalization_id"`
 	RecipientFiscalizationID string `json:"recipient_fiscalization_id,omitempty" db:"recipient_fiscalization_id"`
 
+	// Fallback flow (when recipient not in AMS)
+	FallbackReason     string     `json:"fallback_reason,omitempty" db:"fallback_reason"`           // Why fallback was triggered
+	FallbackMethod     string     `json:"fallback_method,omitempty" db:"fallback_method"`           // e.g., "paper", "pdf_email"
+	FallbackIssuedAt   *time.Time `json:"fallback_issued_at,omitempty" db:"fallback_issued_at"`     // When fallback was issued
+	eIzvjestavanjeID   string     `json:"eizvjestavanje_id,omitempty" db:"eizvjestavanje_id"`       // eIzvještavanje submission ID
+
 	// User who created/last modified
 	CreatedBy string `json:"created_by" db:"created_by"`
 	UpdatedBy string `json:"updated_by,omitempty" db:"updated_by"`
@@ -375,6 +381,11 @@ const (
 	DeliveryStatusDelivered   DeliveryStatus = "delivered"    // Receipt received
 	DeliveryStatusFailed      DeliveryStatus = "failed"       // Permanent failure
 
+	// Fallback delivery statuses (when recipient not in AMS)
+	DeliveryStatusFallbackPending   DeliveryStatus = "fallback_pending"   // Queued for fallback
+	DeliveryStatusFallbackIssued    DeliveryStatus = "fallback_issued"    // Fallback invoice issued
+	DeliveryStatusFallbackReported  DeliveryStatus = "fallback_reported"  // eIzvještavanje submitted
+
 	// Inbound delivery statuses
 	DeliveryStatusReceived   DeliveryStatus = "received"   // Received via AS4
 	DeliveryStatusProcessing DeliveryStatus = "processing" // Being processed
@@ -402,6 +413,8 @@ const (
 	ReportingStatusReportedRejection    ReportingStatus = "reported_rejection"    // Reported
 	ReportingStatusQueuedPayment        ReportingStatus = "queued_payment"        // Queued for payment report
 	ReportingStatusReportedPayment      ReportingStatus = "reported_payment"      // Reported
+	ReportingStatusQueuedFallbackERacun ReportingStatus = "queued_fallback_eracun" // Queued for "could not issue eRačun" report
+	ReportingStatusReportedFallbackERacun ReportingStatus = "reported_fallback_eracun" // Reported
 )
 
 // IsDraft returns true if the invoice is in draft status

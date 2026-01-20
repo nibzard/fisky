@@ -64,6 +64,8 @@ const (
 	AuditActionInvoiceReceived  AuditAction = "invoice.received"
 	AuditActionInvoiceAccepted  AuditAction = "invoice.accepted"
 	AuditActionInvoiceRejected  AuditAction = "invoice.rejected"
+	AuditActionInvoiceFallback     AuditAction = "invoice.fallback"
+	AuditActionInvoiceFallbackIssued AuditAction = "invoice.fallback_issued"
 
 	// Fiscalization actions
 	AuditActionFiscalizationSubmitted AuditAction = "fiscalization.submitted"
@@ -76,6 +78,7 @@ const (
 	AuditActionReportRejectionGenerated AuditAction = "report.rejection_generated"
 	AuditActionReportPaymentGenerated   AuditAction = "report.payment_generated"
 	AuditActionReportSubmitted          AuditAction = "report.submitted"
+	AuditActionReportQueued             AuditAction = "report.queued"
 
 	// Export actions
 	AuditActionExportGenerated AuditAction = "export.generated"

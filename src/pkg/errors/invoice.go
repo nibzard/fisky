@@ -49,6 +49,11 @@ var (
 	ErrDeliveryFailed           = errors.New("invoice delivery failed")
 	ErrAS4Error                 = errors.New("AS4 gateway error")
 
+	// Fallback errors
+	ErrFallbackNotApplicable    = errors.New("fallback is not applicable for this invoice")
+	ErrFallbackAlreadyInitiated = errors.New("fallback has already been initiated")
+	ErrFallbackInvalidStatus    = errors.New("invoice cannot enter fallback flow from current status")
+
 	// Fiscalization errors
 	ErrFiscalizationRequired = errors.New("fiscalization is required")
 	ErrFiscalizationFailed   = errors.New("fiscalization failed")

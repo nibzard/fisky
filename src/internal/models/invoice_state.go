@@ -8,8 +8,9 @@ var deliveryTransitions = map[DeliveryStatus]map[DeliveryStatus]struct{}{
 		DeliveryStatusReadyToSend: {},
 	},
 	DeliveryStatusReadyToSend: {
-		DeliveryStatusDraft:   {},
-		DeliveryStatusSending: {},
+		DeliveryStatusDraft:           {},
+		DeliveryStatusSending:         {},
+		DeliveryStatusFallbackPending: {}, // Can go directly to fallback if AMS lookup fails
 	},
 	DeliveryStatusSending: {
 		DeliveryStatusSent:   {},
@@ -21,6 +22,16 @@ var deliveryTransitions = map[DeliveryStatus]map[DeliveryStatus]struct{}{
 	},
 	DeliveryStatusDelivered: {},
 	DeliveryStatusFailed:    {},
+
+	// Fallback flow transitions (when recipient not in AMS)
+	DeliveryStatusFallbackPending: {
+		DeliveryStatusFallbackIssued:   {},
+		DeliveryStatusFallbackReported: {}, // Can skip directly to reported
+	},
+	DeliveryStatusFallbackIssued: {
+		DeliveryStatusFallbackReported: {},
+	},
+	DeliveryStatusFallbackReported: {},
 
 	// Inbound transitions
 	DeliveryStatusReceived: {
@@ -55,8 +66,9 @@ var fiscalizationTransitions = map[FiscalizationStatus]map[FiscalizationStatus]s
 
 var reportingTransitions = map[ReportingStatus]map[ReportingStatus]struct{}{
 	ReportingStatusNone: {
-		ReportingStatusQueuedRejection: {},
-		ReportingStatusQueuedPayment:   {},
+		ReportingStatusQueuedRejection:    {},
+		ReportingStatusQueuedPayment:      {},
+		ReportingStatusQueuedFallbackERacun: {}, // "could not issue eRačun" reports
 	},
 	ReportingStatusQueuedRejection: {
 		ReportingStatusReportedRejection: {},
@@ -64,8 +76,12 @@ var reportingTransitions = map[ReportingStatus]map[ReportingStatus]struct{}{
 	ReportingStatusQueuedPayment: {
 		ReportingStatusReportedPayment: {},
 	},
-	ReportingStatusReportedRejection: {},
-	ReportingStatusReportedPayment:   {},
+	ReportingStatusQueuedFallbackERacun: {
+		ReportingStatusReportedFallbackERacun: {},
+	},
+	ReportingStatusReportedRejection:      {},
+	ReportingStatusReportedPayment:        {},
+	ReportingStatusReportedFallbackERacun: {},
 }
 
 // CanTransitionDelivery reports whether a delivery status transition is allowed.

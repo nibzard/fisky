@@ -16,6 +16,7 @@ type OutboundService struct {
 	as4Client        *as4.Client
 	ublGenerator     *ubl.Generator
 	deliveryService  *DeliveryService
+	fallbackService  *FallbackService
 	invoiceRepo      InvoiceRepository
 	auditLogger      AuditLogger
 	gatewayOIB       string // Our access point OIB
@@ -26,6 +27,7 @@ func NewOutboundService(
 	as4Client *as4.Client,
 	ublGenerator *ubl.Generator,
 	deliveryService *DeliveryService,
+	fallbackService *FallbackService,
 	invoiceRepo InvoiceRepository,
 	auditLogger AuditLogger,
 	gatewayOIB string,
@@ -34,6 +36,7 @@ func NewOutboundService(
 		as4Client:       as4Client,
 		ublGenerator:    ublGenerator,
 		deliveryService: deliveryService,
+		fallbackService: fallbackService,
 		invoiceRepo:     invoiceRepo,
 		auditLogger:     auditLogger,
 		gatewayOIB:      gatewayOIB,
@@ -317,7 +320,15 @@ func (s *OutboundService) PrepareToSend(ctx context.Context, invoice *models.Inv
 			readiness.CanSendER = false
 			readiness.Reason = deliverability.Reason
 			readiness.Warnings = append(readiness.Warnings, deliverability.Reason)
-			readiness.NextAction = "Use fallback to paper invoice"
+
+			// Check if fallback is available
+			if deliverability.CanUseFallback {
+				readiness.CanFallback = true
+				readiness.FallbackReason = deliverability.ReasonCode
+				readiness.NextAction = "Use fallback to paper invoice or PDF with eIzvještavanje"
+			} else {
+				readiness.NextAction = "Contact support (recipient not in AMS and fallback not available)"
+			}
 			return readiness, nil
 		}
 	}

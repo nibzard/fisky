@@ -431,7 +431,20 @@
       "id": "T034",
       "title": "Fallback flow when recipient is not in AMS with eIzvjestavanje queue",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T20:14:22Z",
+      "details": "Implemented fallback flow when recipient is not in AMS. Includes: (1) New delivery statuses for fallback flow, (2) FallbackService that handles initiation, marking issued, and queuing eIzvještavanje, (3) Integration with OutboundService, (4) Job type for fallback reports, (5) Audit actions, (6) Comprehensive tests.",
+      "files": [
+        "src/internal/models/invoice.go",
+        "src/internal/models/invoice_state.go",
+        "src/internal/models/audit.go",
+        "src/internal/models/job.go",
+        "src/internal/service/fallback.go",
+        "src/internal/service/fallback_test.go",
+        "src/internal/service/outbound.go",
+        "src/internal/service/invoice.go",
+        "src/pkg/errors/invoice.go"
+      ]
     },
     {
       "id": "T035",

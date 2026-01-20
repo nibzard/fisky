@@ -442,13 +442,15 @@ func generateInvoiceID() string {
 
 // SendReadiness represents the readiness state for sending an invoice
 type SendReadiness struct {
-	Ready      bool     `json:"ready"`
-	CanSendER  bool     `json:"can_send_eracun"` // Can send as eRačun
-	Reason     string   `json:"reason,omitempty"`
-	Missing    []string `json:"missing,omitempty"`   // Missing required fields
-	Invalid    []string `json:"invalid,omitempty"`   // Invalid or inconsistent fields
-	Warnings   []string `json:"warnings,omitempty"`  // Non-blocking issues
-	NextAction string   `json:"next_action,omitempty"` // Suggested next step
+	Ready          bool     `json:"ready"`
+	CanSendER      bool     `json:"can_send_eracun"` // Can send as eRačun
+	CanFallback    bool     `json:"can_fallback"`    // Can use fallback (paper/PDF + eIzvještavanje)
+	FallbackReason string   `json:"fallback_reason,omitempty"` // Reason code for fallback
+	Reason         string   `json:"reason,omitempty"`
+	Missing        []string `json:"missing,omitempty"`   // Missing required fields
+	Invalid        []string `json:"invalid,omitempty"`   // Invalid or inconsistent fields
+	Warnings       []string `json:"warnings,omitempty"`  // Non-blocking issues
+	NextAction     string   `json:"next_action,omitempty"` // Suggested next step
 }
 
 // CheckSendReadiness checks if an invoice is ready to send and returns detailed status

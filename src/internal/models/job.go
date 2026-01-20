@@ -26,6 +26,7 @@ const (
 	JobTypeFiscalizationRecipient     JobType = "fiscalization_recipient"
 	JobTypeReportRejection            JobType = "report_rejection"
 	JobTypeReportPayment              JobType = "report_payment"
+	JobTypeReportFallbackERacun       JobType = "report_fallback_eracun" // "could not issue eRačun"
 	JobTypeAMSDiscovery               JobType = "ams_discovery"
 )
 
