@@ -479,14 +479,14 @@
       "title": "Report submission evidence storage and audit trail",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T20:50:48Z",
+      "updated_at": "2026-01-20T20:52:03Z",
       "files": [
         "src/internal/models/report_evidence.go",
         "src/internal/repo/report_evidence.go",
-        "src/internal/service/rejection_report.go",
         "src/internal/service/payment_report.go",
-        "src/internal/service/rejection_report_test.go",
         "src/internal/service/payment_report_test.go",
+        "src/internal/service/rejection_report.go",
+        "src/internal/service/rejection_report_test.go",
         "to-do.json"
       ]
     },
@@ -494,7 +494,18 @@
       "id": "T038",
       "title": "Immutable artifact storage for XML, receipts, fiscalization, reports",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T21:03:56Z",
+      "files": [
+        "src/internal/models/artifact.go",
+        "src/internal/repo/artifact.go",
+        "src/internal/service/artifact.go",
+        "src/internal/service/artifact_test.go",
+        "src/internal/config/storage.go",
+        "src/pkg/storage/storage.go",
+        "src/pkg/storage/storage_test.go",
+        "src/pkg/errors/artifact.go"
+      ]
     },
     {
       "id": "T039",
