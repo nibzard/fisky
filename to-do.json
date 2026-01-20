@@ -758,7 +758,13 @@
       "id": "T059",
       "title": "Confirm Croatia profile requirements for CustomizationID and extensions",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T22:20:27Z",
+      "details": "Confirmed CIUS 2025 CustomizationID and ProfileID requirements plus HR extension namespace from FINA technical spec and Porezna CIUS/UBL bundles. Sources: https://www.fina.hr/digitalizacija-poslovanja/e-racun/tehnicka-specifikacija/tehnicka-specifikacija-slanje-racuna-web-servisom; https://porezna.gov.hr/fiskalizacija/api/dokumenti/164; https://porezna.gov.hr/fiskalizacija/api/dokumenti/96",
+      "files": [
+        "src/pkg/ubl/profile.go",
+        "docs/standards/croatia-ubl-profile.md"
+      ]
     },
     {
       "id": "T060",

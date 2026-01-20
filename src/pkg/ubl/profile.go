@@ -12,11 +12,11 @@ type Profile struct {
 	ID string
 
 	// CustomizationID identifies the specific customization of UBL being used
-	// For Croatia eRačun, this follows the EN 16931 profile format
+	// For Croatia eRacun (Fiskalizacija 2.0), use the CIUS 2025 + extension identifier.
 	CustomizationID string
 
 	// ProfileID identifies the business process profile
-	// For Croatia, this follows the national eRačun profile
+	// For Croatia, this is a process code (P1-P12 or P99:<custom>) per CIUS.
 	ProfileID string
 
 	// Namespace definitions for XML generation
@@ -51,18 +51,18 @@ type Namespaces struct {
 func croatiaERacunProfile() *Profile {
 	return &Profile{
 		ID:          "croatia-eracun-1.0",
-		CustomizationID: "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0",
-		ProfileID:   "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
+		CustomizationID: "urn:cen.eu:en16931:2017#compliant#urn:mfin.gov.hr:cius-2025:1.0#conformant#urn:mfin.gov.hr:ext-2025:1.0",
+		ProfileID:   "P1",
 		CountryCode: "HR",
 		ParticipantIDScheme: "0192", // ISO6523 ICD for OIB in Croatia
 		Namespaces: Namespaces{
 			UBL:  "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2",
 			CAC:  "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
 			CBC:  "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
-			Extension: "urn:finance:te:eracun:schema:ares:2021",
+			Extension: "urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1",
 			Additional: map[string]string{
 				"xsi": "http://www.w3.org/2001/XMLSchema-instance",
-				"ext": "urn:finance:te:eracun:schema:ares:2021",
+				"ext": "urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1",
 			},
 		},
 	}
@@ -72,18 +72,18 @@ func croatiaERacunProfile() *Profile {
 func croatiaERacunDemoProfile() *Profile {
 	return &Profile{
 		ID:          "croatia-eracun-demo-1.0",
-		CustomizationID: "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0",
-		ProfileID:   "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
+		CustomizationID: "urn:cen.eu:en16931:2017#compliant#urn:mfin.gov.hr:cius-2025:1.0#conformant#urn:mfin.gov.hr:ext-2025:1.0",
+		ProfileID:   "P1",
 		CountryCode: "HR",
 		ParticipantIDScheme: "0192", // ISO6523 ICD for OIB in Croatia
 		Namespaces: Namespaces{
 			UBL:  "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2",
 			CAC:  "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
 			CBC:  "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
-			Extension: "urn:finance:te:eracun:schema:ares:2021",
+			Extension: "urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1",
 			Additional: map[string]string{
 				"xsi": "http://www.w3.org/2001/XMLSchema-instance",
-				"ext": "urn:finance:te:eracun:schema:ares:2021",
+				"ext": "urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1",
 			},
 		},
 	}
