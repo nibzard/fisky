@@ -587,7 +587,11 @@
       "id": "T044",
       "title": "Conformance portal access setup and runbook",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T21:41:08Z",
+      "files": [
+        "docs/operations/conformance/portal-runbook.md"
+      ]
     },
     {
       "id": "T045",
