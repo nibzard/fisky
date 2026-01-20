@@ -128,6 +128,30 @@ func TestValidateForSend_MissingKPDCode(t *testing.T) {
 	}
 }
 
+func TestValidateForSend_InvalidTotals(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := createValidTestInvoice()
+	invoice.Totals.GrossAmount = invoice.Totals.GrossAmount + 10
+
+	errs := service.ValidateForSend(invoice)
+	if errs == nil {
+		t.Error("expected validation error for invalid totals")
+	}
+}
+
+func TestValidateForSend_MissingTaxBreakdown(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := createValidTestInvoice()
+	invoice.TaxBreakdown = nil
+
+	errs := service.ValidateForSend(invoice)
+	if errs == nil {
+		t.Error("expected validation error for missing tax breakdown")
+	}
+}
+
 func TestValidateForFiscalization_Valid(t *testing.T) {
 	service := NewInvoiceServiceLite()
 
@@ -487,6 +511,45 @@ func TestCheckSendReadiness_NoLines(t *testing.T) {
 	}
 	if !contains(readiness.Missing, "lines") {
 		t.Errorf("expected lines in missing fields, got: %v", readiness.Missing)
+	}
+}
+
+func TestCheckSendReadiness_InvalidTotals(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := createValidTestInvoice()
+	invoice.Totals.NetAmount = invoice.Totals.NetAmount + 5
+
+	readiness := service.CheckSendReadiness(invoice, true)
+
+	if readiness.Ready {
+		t.Error("expected invoice to not be ready")
+	}
+	if !contains(readiness.Invalid, "totals") {
+		t.Errorf("expected totals in invalid fields, got: %v", readiness.Invalid)
+	}
+}
+
+func TestCheckSendReadiness_InvalidTaxBreakdown(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := createValidTestInvoice()
+	invoice.TaxBreakdown = []models.TaxBreakdown{
+		{
+			Category:      models.VATCategoryStandard,
+			Rate:          25,
+			TaxableAmount: 500,
+			TaxAmount:     125,
+		},
+	}
+
+	readiness := service.CheckSendReadiness(invoice, true)
+
+	if readiness.Ready {
+		t.Error("expected invoice to not be ready")
+	}
+	if !contains(readiness.Invalid, "tax_breakdown") {
+		t.Errorf("expected tax_breakdown in invalid fields, got: %v", readiness.Invalid)
 	}
 }
 

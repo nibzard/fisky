@@ -202,7 +202,12 @@
       "id": "T015",
       "title": "Business rule validation and send readiness checklist",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T18:16:11Z",
+      "files": [
+        "src/internal/service/invoice.go",
+        "src/internal/service/invoice_test.go"
+      ]
     },
     {
       "id": "T016",

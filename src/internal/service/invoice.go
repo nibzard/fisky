@@ -140,6 +140,11 @@ func (s *InvoiceService) ValidateForSend(invoice *models.Invoice) []error {
 		validationErrors = append(validationErrors, err)
 	}
 
+	// Check: VAT breakdown is valid
+	if err := s.validateTaxBreakdown(invoice); err != nil {
+		validationErrors = append(validationErrors, err)
+	}
+
 	if len(validationErrors) > 0 {
 		return validationErrors
 	}
@@ -181,8 +186,15 @@ func (s *InvoiceService) ValidateForFiscalization(invoice *models.Invoice) error
 	return nil
 }
 
-// CalculateTotals computes the invoice totals deterministically from line items
+// CalculateTotals computes the invoice totals deterministically from line items.
+// It also refreshes the invoice tax breakdown for downstream use.
 func (s *InvoiceService) CalculateTotals(invoice *models.Invoice) models.InvoiceTotals {
+	totals, breakdown := s.calculateTotals(invoice)
+	invoice.TaxBreakdown = breakdown
+	return totals
+}
+
+func (s *InvoiceService) calculateTotals(invoice *models.Invoice) (models.InvoiceTotals, []models.TaxBreakdown) {
 	totals := models.InvoiceTotals{}
 
 	// Calculate line totals and tax breakdown
@@ -197,7 +209,7 @@ func (s *InvoiceService) CalculateTotals(invoice *models.Invoice) models.Invoice
 		totals.TaxTotal += lineVATAmount
 
 		// Track tax breakdown by category and rate
-		key := fmt.Sprintf("%s_%.2f", line.VATCategory, line.VATRate)
+		key := taxBreakdownKey(line.VATCategory, line.VATRate)
 		if tax, ok := taxByCategoryAndRate[key]; !ok {
 			taxByCategoryAndRate[key] = &models.TaxBreakdown{
 				Category:      line.VATCategory,
@@ -228,12 +240,12 @@ func (s *InvoiceService) CalculateTotals(invoice *models.Invoice) models.Invoice
 	totals.GrossAmount = totals.NetAmount + totals.TaxTotal
 
 	// Build tax breakdown slice
-	invoice.TaxBreakdown = make([]models.TaxBreakdown, 0, len(taxByCategoryAndRate))
+	breakdown := make([]models.TaxBreakdown, 0, len(taxByCategoryAndRate))
 	for _, tax := range taxByCategoryAndRate {
-		invoice.TaxBreakdown = append(invoice.TaxBreakdown, *tax)
+		breakdown = append(breakdown, *tax)
 	}
 
-	return totals
+	return totals, breakdown
 }
 
 // CanSendAsERacun checks if the invoice can be sent as eRačun
@@ -313,30 +325,68 @@ func (s *InvoiceService) validateLine(line *models.InvoiceLine, index int) error
 
 // validateTotals checks if the provided totals match calculated totals
 func (s *InvoiceService) validateTotals(invoice *models.Invoice) error {
-	calculated := s.CalculateTotals(invoice)
+	calculated, _ := s.calculateTotals(invoice)
 
-	// Check if totals match (with small tolerance for floating point)
-	const tolerance = 0.01
-
-	if diff := calculated.NetAmount - invoice.Totals.NetAmount; diff > tolerance || diff < -tolerance {
+	if !withinTolerance(calculated.NetAmount, invoice.Totals.NetAmount) {
 		return errors.NewInvoiceValidationError("totals.net_amount",
 			fmt.Sprintf("calculated net amount (%.2f) does not match provided (%.2f)", calculated.NetAmount, invoice.Totals.NetAmount),
 			"",
 		)
 	}
 
-	if diff := calculated.TaxTotal - invoice.Totals.TaxTotal; diff > tolerance || diff < -tolerance {
+	if !withinTolerance(calculated.TaxTotal, invoice.Totals.TaxTotal) {
 		return errors.NewInvoiceValidationError("totals.tax_total",
 			fmt.Sprintf("calculated tax total (%.2f) does not match provided (%.2f)", calculated.TaxTotal, invoice.Totals.TaxTotal),
 			"",
 		)
 	}
 
-	if diff := calculated.GrossAmount - invoice.Totals.GrossAmount; diff > tolerance || diff < -tolerance {
+	if !withinTolerance(calculated.GrossAmount, invoice.Totals.GrossAmount) {
 		return errors.NewInvoiceValidationError("totals.gross_amount",
 			fmt.Sprintf("calculated gross amount (%.2f) does not match provided (%.2f)", calculated.GrossAmount, invoice.Totals.GrossAmount),
 			"",
 		)
+	}
+
+	return nil
+}
+
+func (s *InvoiceService) validateTaxBreakdown(invoice *models.Invoice) error {
+	if len(invoice.Lines) == 0 {
+		return nil
+	}
+
+	if len(invoice.TaxBreakdown) == 0 {
+		return errors.NewInvoiceValidationError("tax_breakdown", "tax breakdown is required", "")
+	}
+
+	_, expectedBreakdown := s.calculateTotals(invoice)
+	expectedByKey := make(map[string]models.TaxBreakdown, len(expectedBreakdown))
+	for _, entry := range expectedBreakdown {
+		expectedByKey[taxBreakdownKey(entry.Category, entry.Rate)] = entry
+	}
+
+	if len(invoice.TaxBreakdown) != len(expectedByKey) {
+		return errors.NewInvoiceValidationError("tax_breakdown", "tax breakdown entries do not match calculated VAT categories", "")
+	}
+
+	for _, entry := range invoice.TaxBreakdown {
+		if entry.Category == "" {
+			return errors.NewInvoiceValidationError("tax_breakdown.category", "VAT category is required", "")
+		}
+
+		expected, ok := expectedByKey[taxBreakdownKey(entry.Category, entry.Rate)]
+		if !ok {
+			return errors.NewInvoiceValidationError(
+				"tax_breakdown",
+				fmt.Sprintf("unexpected VAT category %s at rate %.2f", entry.Category, entry.Rate),
+				"",
+			)
+		}
+
+		if !withinTolerance(expected.TaxableAmount, entry.TaxableAmount) || !withinTolerance(expected.TaxAmount, entry.TaxAmount) {
+			return errors.NewInvoiceValidationError("tax_breakdown", "tax breakdown amounts do not match calculated totals", "")
+		}
 	}
 
 	return nil
@@ -365,6 +415,20 @@ func (s *InvoiceService) isValidKPD(kpd string) bool {
 	return true
 }
 
+const calculationTolerance = 0.01
+
+func withinTolerance(expected, actual float64) bool {
+	diff := expected - actual
+	if diff < 0 {
+		diff = -diff
+	}
+	return diff <= calculationTolerance
+}
+
+func taxBreakdownKey(category models.VATCategory, rate float64) string {
+	return fmt.Sprintf("%s_%.2f", category, rate)
+}
+
 // generateInvoiceID generates a unique invoice ID
 func generateInvoiceID() string {
 	return fmt.Sprintf("inv_%d", time.Now().UnixNano())
@@ -382,6 +446,7 @@ type SendReadiness struct {
 	CanSendER  bool     `json:"can_send_eracun"` // Can send as eRačun
 	Reason     string   `json:"reason,omitempty"`
 	Missing    []string `json:"missing,omitempty"`   // Missing required fields
+	Invalid    []string `json:"invalid,omitempty"`   // Invalid or inconsistent fields
 	Warnings   []string `json:"warnings,omitempty"`  // Non-blocking issues
 	NextAction string   `json:"next_action,omitempty"` // Suggested next step
 }
@@ -396,6 +461,7 @@ func (s *InvoiceService) CheckSendReadiness(invoice *models.Invoice, recipientDi
 	}
 
 	var missing []string
+	var invalid []string
 	var warnings []string
 
 	// Check supplier information
@@ -444,12 +510,32 @@ func (s *InvoiceService) CheckSendReadiness(invoice *models.Invoice, recipientDi
 			readiness.Ready = false
 			readiness.CanSendER = false
 		}
+
+		if err := s.validateTotals(invoice); err != nil {
+			invalid = append(invalid, "totals")
+			readiness.Ready = false
+			readiness.CanSendER = false
+		}
+
+		if err := s.validateTaxBreakdown(invoice); err != nil {
+			invalid = append(invalid, "tax_breakdown")
+			readiness.Ready = false
+			readiness.CanSendER = false
+		}
 	}
 
 	// Build reason and next action
 	if !readiness.Ready {
-		if len(missing) > 0 {
-			readiness.Reason = fmt.Sprintf("Missing required fields: %s", formatList(missing))
+		issues := append([]string{}, missing...)
+		issues = append(issues, invalid...)
+		if len(issues) > 0 {
+			if len(missing) > 0 && len(invalid) > 0 {
+				readiness.Reason = fmt.Sprintf("Missing or invalid fields: %s", formatList(issues))
+			} else if len(invalid) > 0 {
+				readiness.Reason = fmt.Sprintf("Invalid fields: %s", formatList(issues))
+			} else {
+				readiness.Reason = fmt.Sprintf("Missing required fields: %s", formatList(issues))
+			}
 			readiness.NextAction = "Complete required fields"
 		}
 	} else if !readiness.CanSendER {
@@ -460,6 +546,7 @@ func (s *InvoiceService) CheckSendReadiness(invoice *models.Invoice, recipientDi
 	}
 
 	readiness.Missing = missing
+	readiness.Invalid = invalid
 	readiness.Warnings = warnings
 	return readiness
 }
