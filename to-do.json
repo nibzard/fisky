@@ -36,21 +36,27 @@
       "title": "Authentication and session management for web and mobile",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T17:20:29Z",
+      "updated_at": "2026-01-20T17:21:02Z",
       "files": [
-        "src/pkg/errors/auth.go",
+        "src/go.mod",
+        "src/internal/config/auth.go",
         "src/internal/models/auth.go",
         "src/internal/service/auth.go",
         "src/internal/service/auth_test.go",
-        "src/internal/config/auth.go",
-        "src/go.mod"
+        "src/pkg/errors/auth.go"
       ]
     },
     {
       "id": "T003",
       "title": "Role-based access control for Owner/Admin/User/Accountant",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T17:25:25Z",
+      "files": [
+        "src/internal/service/rbac.go",
+        "src/internal/service/rbac_test.go",
+        "src/pkg/errors/authorization.go"
+      ]
     },
     {
       "id": "T004",
