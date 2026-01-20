@@ -270,7 +270,12 @@
       "id": "T021",
       "title": "Select AS4 gateway approach and document the decision",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T18:39:56Z",
+      "files": [
+        "docs/adr/0001-as4-gateway-approach.md",
+        "to-do.json"
+      ]
     },
     {
       "id": "T022",
