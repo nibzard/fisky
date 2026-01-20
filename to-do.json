@@ -190,7 +190,13 @@
       "id": "T014",
       "title": "XML schema validation pipeline for UBL and local rules",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T18:07:45Z",
+      "files": [
+        "src/pkg/ubl/validator.go",
+        "src/pkg/ubl/validator_test.go",
+        "src/pkg/errors/ubl.go"
+      ]
     },
     {
       "id": "T015",
