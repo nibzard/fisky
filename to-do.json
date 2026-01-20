@@ -783,16 +783,26 @@
       "title": "Confirm recipient fiscalization WS behavior and message types",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T22:42:50Z",
+      "updated_at": "2026-01-20T22:43:21Z",
       "files": [
-        "docs/standards/croatia-fiscalization-ws.md"
+        "docs/standards/croatia-fiscalization-ws.md",
+        "to-do.json"
       ]
     },
     {
       "id": "T062",
       "title": "Confirm required document types (credit notes, cancellations, attachments)",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "details": "Research confirmed Croatia e-Račun document type support:\n\n**Credit Notes**: Supported via UBL CreditNote (type code 381). FINA web service calls these Approval documents.\n\n**Cancellations/Corrective Invoices**: Supported via:\n- Business process type P10 (Issuance of corrective invoice)\n- CopyIndicator element (HR-BT-1)\n- InvoiceTypeCode 384 for corrective invoices\n\n**Attachments**: Fully supported via cac:AdditionalDocumentReference:\n- Embedded Base64-encoded binary documents\n- External document URIs (BT-124)\n- MIME types restricted to: PDF, PNG, JPEG, CSV, XLSX, ODS\n- Binary content via BT-125 (EmbeddedDocument)\n\nSources:\n- FINA Technical Specifications (SendB2BOutgoingInvoice supports Invoice and CreditNote)\n- Ministry of Finance CIUS Specification (UBL 2.1 with HR extensions)",
+      "tags": [
+        "research",
+        "specs",
+        "ubl"
+      ],
+      "files": [],
+      "created_at": null,
+      "updated_at": "2026-01-20T22:45:48Z"
     },
     {
       "id": "T063",
