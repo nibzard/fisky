@@ -16,26 +16,35 @@
       "title": "Multi-tenant data model and isolation",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T17:17:22Z",
+      "updated_at": "2026-01-20T17:17:42Z",
       "files": [
+        "src/internal/models/audit.go",
         "src/internal/models/tenant.go",
         "src/internal/models/user.go",
-        "src/internal/models/audit.go",
         "src/internal/repo/tenant.go",
         "src/internal/repo/user.go",
-        "src/internal/service/isolation.go",
-        "src/internal/service/tenant.go",
         "src/internal/service/audit.go",
+        "src/internal/service/isolation.go",
         "src/internal/service/isolation_test.go",
-        "src/pkg/errors/tenant.go",
-        "src/pkg/errors/multi_tenant.go"
+        "src/internal/service/tenant.go",
+        "src/pkg/errors/multi_tenant.go",
+        "src/pkg/errors/tenant.go"
       ]
     },
     {
       "id": "T002",
       "title": "Authentication and session management for web and mobile",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T17:20:29Z",
+      "files": [
+        "src/pkg/errors/auth.go",
+        "src/internal/models/auth.go",
+        "src/internal/service/auth.go",
+        "src/internal/service/auth_test.go",
+        "src/internal/config/auth.go",
+        "src/go.mod"
+      ]
     },
     {
       "id": "T003",

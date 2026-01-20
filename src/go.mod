@@ -3,5 +3,5 @@ module fisky/src
 go 1.21
 
 require (
-	// Dependencies will be added here as needed
+	golang.org/x/crypto v0.32.0
 )
