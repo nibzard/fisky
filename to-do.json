@@ -119,7 +119,15 @@
       "id": "T008",
       "title": "Invoice numbering scheme configuration and uniqueness",
       "priority": 2,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T22:04:29Z",
+      "files": [
+        "src/internal/repo/invoice.go",
+        "src/internal/service/numbering.go",
+        "src/internal/service/numbering_test.go",
+        "src/pkg/errors/invoice.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T009",
@@ -613,7 +621,18 @@
       "id": "T046",
       "title": "Run final conformance tests and release gate",
       "priority": 1,
-      "status": "todo"
+      "status": "blocked",
+      "updated_at": "2026-01-20T22:00:17Z",
+      "blockers": [
+        "Final test execution must be performed by authorized portal users",
+        "Requires ISO27001 certificate and GDPR Article 32 documentation uploaded",
+        "Requires Portal za testiranje sukladnosti access with Admin/Tester roles (ePorezna/NIAS)",
+        "Requires optional conformance tests completed in demo environment",
+        "Requires test certificates issued by Porezna for final environment"
+      ],
+      "files": [
+        "to-do.json"
+      ]
     },
     {
       "id": "T047",

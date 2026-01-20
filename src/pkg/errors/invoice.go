@@ -15,6 +15,12 @@ var (
 	ErrInvalidInvoiceNumber   = errors.New("invalid invoice number")
 	ErrDuplicateInvoiceNumber = errors.New("invoice number already exists")
 
+	// Numbering errors
+	ErrNumberingSchemeInvalid = errors.New("invoice numbering scheme is invalid")
+	ErrNumberingGapDetected   = errors.New("gap detected in invoice numbering sequence")
+	ErrNumberingSequenceExhausted = errors.New("invoice numbering sequence exhausted")
+	ErrNumberingYearMismatch  = errors.New("invoice number year does not match issue date")
+
 	// KPD errors
 	ErrKPDRequired      = errors.New("KPD code is required for eRačun compliance")
 	ErrKPDInvalidLength = errors.New("KPD code must be 6 digits")

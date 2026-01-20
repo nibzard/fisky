@@ -56,3 +56,21 @@ type InvoiceNumberGenerator interface {
 	// Validate checks if a number is valid and available
 	Validate(ctx context.Context, tenantID, number string) error
 }
+
+// NumberingRepository defines the storage operations for invoice numbering
+type NumberingRepository interface {
+	// GetSequence retrieves the current sequence for a tenant and year
+	GetSequence(ctx context.Context, tenantID string, year int) (int64, error)
+
+	// SetSequence sets the sequence for a tenant and year (used for initialization)
+	SetSequence(ctx context.Context, tenantID string, year int, sequence int64) error
+
+	// NextSequence atomically increments and returns the next sequence number
+	NextSequence(ctx context.Context, tenantID string, year int) (int64, error)
+
+	// InvoiceNumberExists checks if a full invoice number already exists
+	InvoiceNumberExists(ctx context.Context, tenantID, invoiceNumber string, excludeID string) (bool, error)
+
+	// GetLastInvoiceNumber gets the last invoice number for a tenant
+	GetLastInvoiceNumber(ctx context.Context, tenantID string) (string, error)
+}
