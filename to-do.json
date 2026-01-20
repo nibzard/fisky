@@ -554,7 +554,7 @@
       "title": "ISO27001 control mapping and evidence repository",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T21:32:14Z",
+      "updated_at": "2026-01-20T21:32:54Z",
       "details": "Implemented ISO27001 control mapping and evidence repository. Includes: (1) Control mapping YAML with all 93 ISO27001:2022 controls, (2) Evidence models with types, statuses, and repository interface, (3) PostgreSQL evidence repository implementation, (4) Evidence service for collection, review, and compliance reporting, (5) Compliance configuration for evidence retention and notifications, (6) Comprehensive unit tests. Controls mapped to existing code and identified blockers.",
       "files": [
         "docs/iso27001/control-mapping.yaml",
@@ -571,7 +571,17 @@
       "id": "T043",
       "title": "GDPR Article 32 documentation pack and incident response plan",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T23:30:00Z",
+      "details": "Implemented GDPR Article 32 documentation pack including: (1) Security measures documentation with technical and organizational controls, (2) Incident response plan with detection, containment, and recovery procedures, (3) Breach notification procedures for Articles 33 and 34 compliance, (4) Supporting policies for information security and backup. All documents include templates, decision trees, and integration with existing ISO27001 controls.",
+      "files": [
+        "docs/gdpr/article-32-security-measures.md",
+        "docs/security/incident-response-plan.md",
+        "docs/gdpr/breach-notification.md",
+        "docs/policies/information-security-policy.md",
+        "docs/policies/backup.md",
+        "to-do.json"
+      ]
     },
     {
       "id": "T044",

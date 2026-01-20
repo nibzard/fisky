@@ -94,8 +94,17 @@ controls:
         title: "Data Breach Notifications"
         location: "docs/security/incidents/"
         retention: "10y"
+      - type: "breach_procedure"
+        title: "GDPR Breach Notification Procedure"
+        location: "docs/gdpr/breach-notification.md"
+        retention: "10y"
+      - type: "incident_plan"
+        title: "Incident Response Plan"
+        location: "docs/security/incident-response-plan.md"
+        retention: "10y"
     blockers:
       - "Identify all relevant authorities (Porezna, FINA, AZOP, CNPD)"
+    related_task: "T043"
 
   - control_id: "A.5.6"
     title: "Contact with special interest groups"
