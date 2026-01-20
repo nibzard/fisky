@@ -221,7 +221,7 @@
       "title": "AMS resolver library with DNS NAPTR algorithm",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T18:18:48Z",
+      "updated_at": "2026-01-20T18:19:11Z",
       "files": [
         "src/pkg/ams/resolver.go",
         "src/pkg/ams/resolver_test.go",
@@ -232,7 +232,13 @@
       "id": "T018",
       "title": "MPS client for recipient endpoint lookup",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T18:21:36Z",
+      "files": [
+        "src/pkg/mps/client.go",
+        "src/pkg/mps/client_test.go",
+        "src/pkg/mps/errors.go"
+      ]
     },
     {
       "id": "T019",
