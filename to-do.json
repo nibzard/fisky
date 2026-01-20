@@ -339,7 +339,7 @@
       "title": "Inbox UI with filters and search",
       "priority": 2,
       "status": "done",
-      "updated_at": "2026-01-20T23:22:47Z",
+      "updated_at": "2026-01-20T23:23:52Z",
       "files": [
         "src/internal/models/inbox.go",
         "src/internal/service/inbox.go",
@@ -351,7 +351,14 @@
       "id": "T026",
       "title": "Accept inbound invoice action with permission checks",
       "priority": 2,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T23:27:42Z",
+      "details": "Implemented AcceptInvoice with RBAC permission checks. Only users with can_accept_invoices permission can accept inbound invoices. Accountants are read-only and cannot accept. Includes comprehensive test coverage for success cases, permission denial, invalid invoice direction/status, and audit logging.",
+      "files": [
+        "src/internal/service/inbound.go",
+        "src/internal/service/inbound_test.go",
+        "src/pkg/errors/invoice.go"
+      ]
     },
     {
       "id": "T027",

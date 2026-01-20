@@ -72,6 +72,36 @@ var (
 	ErrReportDeadlineMissed = errors.New("monthly report deadline missed")
 )
 
+// Additional invoice error types for accept/reject operations
+
+// ErrInvoiceNotFound is returned when an invoice cannot be found
+type ErrInvoiceNotFound struct {
+	InvoiceID string
+	Err       error
+}
+
+func (e *ErrInvoiceNotFound) Error() string {
+	return fmt.Sprintf("invoice not found: %s", e.InvoiceID)
+}
+
+func (e *ErrInvoiceNotFound) Unwrap() error {
+	return e.Err
+}
+
+// ErrInvoiceNotAcceptable is returned when an invoice cannot be accepted
+type ErrInvoiceNotAcceptable struct {
+	InvoiceID string
+	Status    string
+	Reason    string
+}
+
+func (e *ErrInvoiceNotAcceptable) Error() string {
+	if e.Status != "" {
+		return fmt.Sprintf("invoice %s not acceptable (status: %s): %s", e.InvoiceID, e.Status, e.Reason)
+	}
+	return fmt.Sprintf("invoice %s not acceptable: %s", e.InvoiceID, e.Reason)
+}
+
 // InvoiceValidationError represents a detailed validation error
 type InvoiceValidationError struct {
 	Field   string

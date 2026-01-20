@@ -30,6 +30,7 @@ type InboundService struct {
 	ublGenerator   *ubl.ResponseGenerator
 	ourOIBs        []string // List of our OIBs to identify messages for us
 	ourOIB         string   // Our primary OIB for signing
+	rbacService    *RBACService
 }
 
 // NewInboundService creates a new inbound service
@@ -42,6 +43,7 @@ func NewInboundService(
 	as4Client *as4.Client,
 	ourOIBs []string,
 	ourOIB string,
+	rbacService *RBACService,
 ) *InboundService {
 	return &InboundService{
 		inboundRepo:    inboundRepo,
@@ -53,6 +55,7 @@ func NewInboundService(
 		ublGenerator:   ubl.NewResponseGenerator(),
 		ourOIBs:        ourOIBs,
 		ourOIB:         ourOIB,
+		rbacService:    rbacService,
 	}
 }
 
@@ -976,30 +979,89 @@ func (s *InboundService) partyFromCanonical(party models.Party) ubl.Party {
 	return ublParty
 }
 
-// AcceptInvoice accepts an inbound invoice
+// AcceptInvoice accepts an inbound invoice with permission checks.
+// This method:
+// 1. Validates the invoice can be accepted (must be inbound and in received/processing status)
+// 2. Checks the user has permission to accept invoices for the tenant
+// 3. Updates the invoice status to Accepted
+// 4. Records the acceptance in the audit log
+//
+// Per RBAC requirements, only users (not accountants) with can_accept_invoices permission
+// can accept inbound invoices. Accountants are read-only by default.
 func (s *InboundService) AcceptInvoice(ctx context.Context, invoiceID string, actorID string) error {
 	// Get the invoice
 	invoice, err := s.invoiceRepo.GetByID(ctx, invoiceID)
 	if err != nil {
-		return fmt.Errorf("invoice not found: %w", err)
+		return &errors.ErrInvoiceNotFound{
+			InvoiceID: invoiceID,
+			Err:       err,
+		}
 	}
 
-	// Validate invoice is acceptable
+	// Validate invoice is acceptable (must be inbound)
 	if !invoice.IsInbound() {
-		return fmt.Errorf("only inbound invoices can be accepted")
+		return &errors.ErrInvoiceNotAcceptable{
+			InvoiceID: invoiceID,
+			Reason:    "only inbound invoices can be accepted",
+		}
+	}
+
+	// Check if invoice is in a valid state for acceptance
+	validStatuses := []models.DeliveryStatus{
+		models.DeliveryStatusReceived,
+		models.DeliveryStatusProcessing,
+	}
+	canAccept := false
+	for _, status := range validStatuses {
+		if invoice.StatusDelivery == status {
+			canAccept = true
+			break
+		}
+	}
+	if !canAccept {
+		return &errors.ErrInvoiceNotAcceptable{
+			InvoiceID: invoiceID,
+			Status:    string(invoice.StatusDelivery),
+			Reason:    fmt.Sprintf("invoice status %s cannot be accepted", invoice.StatusDelivery),
+		}
+	}
+
+	// Check permission using RBAC service
+	if s.rbacService != nil {
+		err := s.rbacService.RequirePermission(ctx, AccessRequest{
+			TenantID:   invoice.TenantID,
+			UserID:     actorID,
+			Permission: PermissionAcceptInvoices,
+		})
+		if err != nil {
+			return &errors.ErrAccessDenied{
+				Action:   "accept_invoice",
+				Resource: "invoice",
+				Reason:   "user does not have permission to accept invoices",
+			}
+		}
+	}
+
+	// Store previous state for audit
+	beforeState := map[string]interface{}{
+		"status_delivery": string(invoice.StatusDelivery),
 	}
 
 	// Update invoice status to accepted
 	if err := invoice.TransitionDeliveryStatus(models.DeliveryStatusAccepted); err != nil {
-		return fmt.Errorf("failed to update invoice status: %w", err)
+		return &errors.ErrInvoiceNotAcceptable{
+			InvoiceID: invoiceID,
+			Reason:    fmt.Sprintf("status transition failed: %v", err),
+		}
 	}
-	invoice.UpdatedAt = time.Now()
+	now := time.Now()
+	invoice.UpdatedAt = now
 
 	if err := s.invoiceRepo.Update(ctx, invoice); err != nil {
 		return fmt.Errorf("failed to save invoice: %w", err)
 	}
 
-	// Log audit event
+	// Log audit event with state tracking
 	if s.auditLogger != nil {
 		_ = s.auditLogger.Log(ctx, &models.AuditLog{
 			ActorID:     actorID,
@@ -1008,9 +1070,19 @@ func (s *InboundService) AcceptInvoice(ctx context.Context, invoiceID string, ac
 			TargetType:  "invoice",
 			TargetID:    invoiceID,
 			Success:     true,
+			BeforeState: beforeState,
+			AfterState: map[string]interface{}{
+				"status_delivery": string(invoice.StatusDelivery),
+			},
 			Details: map[string]interface{}{
-				"supplier_oib":   invoice.Supplier.OIB,
-				"invoice_number": invoice.InvoiceNumber,
+				"supplier_oib":    invoice.Supplier.OIB,
+				"invoice_number":  invoice.InvoiceNumber,
+				"accepted_at":     now.UTC().Format(time.RFC3339),
+				"issue_date":      invoice.IssueDate.UTC().Format(time.RFC3339),
+				"due_date":        invoice.DueDate,
+				"currency":        invoice.Currency,
+				"gross_amount":    invoice.Totals.GrossAmount,
+				"tracking_id":     invoice.TrackingIdentifier,
 			},
 		})
 	}
