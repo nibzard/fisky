@@ -20,12 +20,13 @@ const (
 type JobType string
 
 const (
-	JobTypeAS4Send           JobType = "as4_send"
-	JobTypeAS4Receive        JobType = "as4_receive"
-	JobTypeFiscalizationSend JobType = "fiscalization_send"
-	JobTypeReportRejection   JobType = "report_rejection"
-	JobTypeReportPayment     JobType = "report_payment"
-	JobTypeAMSDiscovery      JobType = "ams_discovery"
+	JobTypeAS4Send                    JobType = "as4_send"
+	JobTypeAS4Receive                 JobType = "as4_receive"
+	JobTypeFiscalizationSend          JobType = "fiscalization_send"
+	JobTypeFiscalizationRecipient     JobType = "fiscalization_recipient"
+	JobTypeReportRejection            JobType = "report_rejection"
+	JobTypeReportPayment              JobType = "report_payment"
+	JobTypeAMSDiscovery               JobType = "ams_discovery"
 )
 
 // Job represents a unit of work to be processed

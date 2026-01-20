@@ -404,7 +404,22 @@
       "id": "T032",
       "title": "Recipient fiscalization scheduler within 5 working days",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T20:07:24Z",
+      "details": "Implemented RecipientFiscalizationScheduler with 5-working-day SLA tracking, job queue integration, SLA monitoring, and alerting infrastructure. Includes models, service, repository interface, and tests.",
+      "files": [
+        "src/internal/models/fiscalization.go",
+        "src/internal/models/fiscalization_scheduler.go",
+        "src/internal/models/audit.go",
+        "src/internal/models/job.go",
+        "src/internal/repo/fiscalization.go",
+        "src/internal/service/fiscalization.go",
+        "src/internal/service/fiscalization_scheduler.go",
+        "src/internal/service/fiscalization_scheduler_test.go",
+        "src/pkg/errors/fiscalization.go",
+        "src/pkg/logging/scheduler.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T033",

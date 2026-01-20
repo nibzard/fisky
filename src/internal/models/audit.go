@@ -69,6 +69,8 @@ const (
 	AuditActionFiscalizationSubmitted AuditAction = "fiscalization.submitted"
 	AuditActionFiscalizationAccepted  AuditAction = "fiscalization.accepted"
 	AuditActionFiscalizationRejected  AuditAction = "fiscalization.rejected"
+	AuditActionFiscalizationScheduled AuditAction = "fiscalization.scheduled"
+	AuditActionFiscalizationSLABreach AuditAction = "fiscalization.sla_breach"
 
 	// Reporting actions
 	AuditActionReportRejectionGenerated AuditAction = "report.rejection_generated"

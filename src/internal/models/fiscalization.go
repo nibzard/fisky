@@ -1,6 +1,7 @@
 package models
 
 import (
+	"fmt"
 	"time"
 )
 
@@ -220,4 +221,29 @@ func (r *RecipientFiscalization) IsSLARisk(threshold time.Duration) bool {
 		return false
 	}
 	return time.Until(r.DeadlineAt) <= threshold
+}
+
+// CreateRecipientFiscalization creates a new recipient fiscalization record for an inbound invoice
+func CreateRecipientFiscalization(
+	inboxItemID, tenantID, invoiceID, invoiceNumber string,
+	receivedAt, deadlineAt time.Time,
+) *RecipientFiscalization {
+	now := time.Now()
+	return &RecipientFiscalization{
+		ID:            generateRecipientFiscalizationID(),
+		InboxItemID:   inboxItemID,
+		TenantID:      tenantID,
+		InvoiceID:     invoiceID,
+		InvoiceNumber: invoiceNumber,
+		Status:        FiscalizationStatusPending,
+		ReceivedAt:    receivedAt,
+		DeadlineAt:    deadlineAt,
+		CreatedAt:     now,
+		UpdatedAt:     now,
+	}
+}
+
+// generateRecipientFiscalizationID generates a unique recipient fiscalization ID
+func generateRecipientFiscalizationID() string {
+	return fmt.Sprintf("rfc_%d", time.Now().UnixNano())
 }

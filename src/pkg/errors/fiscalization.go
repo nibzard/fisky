@@ -263,3 +263,18 @@ func (e *ErrFiscalizationInvalidCurrency) Is(target error) bool {
 	_, ok := target.(*ErrFiscalizationInvalidCurrency)
 	return ok
 }
+
+// ErrFiscalizationInvalidInvoice is returned when invoice type is invalid for the fiscalization operation
+type ErrFiscalizationInvalidInvoice struct {
+	InvoiceID string
+	Reason    string
+}
+
+func (e *ErrFiscalizationInvalidInvoice) Error() string {
+	return fmt.Sprintf("invalid invoice for fiscalization: %s - %s", e.InvoiceID, e.Reason)
+}
+
+func (e *ErrFiscalizationInvalidInvoice) Is(target error) bool {
+	_, ok := target.(*ErrFiscalizationInvalidInvoice)
+	return ok
+}
