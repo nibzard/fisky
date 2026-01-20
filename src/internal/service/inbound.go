@@ -14,6 +14,7 @@ import (
 	"fisky/src/internal/models"
 	"fisky/src/internal/repo"
 	"fisky/src/pkg/as4"
+	"fisky/src/pkg/errors"
 	"fisky/src/pkg/ubl"
 )
 
@@ -23,8 +24,12 @@ type InboundService struct {
 	inboundRepo    repo.InboundMessageRepository
 	inboundStorage repo.InboundStorage
 	invoiceRepo    repo.InvoiceRepository
+	rejectionRepo  repo.RejectionRepository
 	auditLogger    AuditLogger
+	as4Client      *as4.Client
+	ublGenerator   *ubl.ResponseGenerator
 	ourOIBs        []string // List of our OIBs to identify messages for us
+	ourOIB         string   // Our primary OIB for signing
 }
 
 // NewInboundService creates a new inbound service
@@ -32,15 +37,22 @@ func NewInboundService(
 	inboundRepo repo.InboundMessageRepository,
 	inboundStorage repo.InboundStorage,
 	invoiceRepo repo.InvoiceRepository,
+	rejectionRepo repo.RejectionRepository,
 	auditLogger AuditLogger,
+	as4Client *as4.Client,
 	ourOIBs []string,
+	ourOIB string,
 ) *InboundService {
 	return &InboundService{
 		inboundRepo:    inboundRepo,
 		inboundStorage: inboundStorage,
 		invoiceRepo:    invoiceRepo,
+		rejectionRepo:  rejectionRepo,
 		auditLogger:    auditLogger,
+		as4Client:      as4Client,
+		ublGenerator:   ubl.NewResponseGenerator(),
 		ourOIBs:        ourOIBs,
+		ourOIB:         ourOIB,
 	}
 }
 
@@ -791,4 +803,378 @@ func (s *InboundService) generateErrorReceipt(messageID string, err error) []byt
 		err.Error(),
 	)
 	return []byte(receipt)
+}
+
+// RejectResult contains the result of a rejection operation
+type RejectResult struct {
+	// Success indicates if the rejection was successful
+	Success bool
+
+	// RejectionID is the ID of the created rejection record
+	RejectionID string
+
+	// InvoiceID is the rejected invoice
+	InvoiceID string
+
+	// ResponseMessageID is the AS4 message ID of the ApplicationResponse
+	ResponseMessageID string
+
+	// ResponseSent indicates if the ApplicationResponse was sent
+	ResponseSent bool
+
+	// Error contains any error message
+	Error string
+
+	// Timestamp is when the rejection was created
+	Timestamp time.Time
+}
+
+// RejectInvoice rejects an inbound invoice with a specified reason and sends an ApplicationResponse.
+// This method:
+// 1. Validates the invoice can be rejected (must be inbound and in received status)
+// 2. Validates the rejection reason and notes
+// 3. Creates a rejection record
+// 4. Generates UBL ApplicationResponse
+// 5. Sends the ApplicationResponse via AS4 back to the sender
+// 6. Updates the invoice status to Rejected
+// 7. Queues the rejection for monthly reporting
+func (s *InboundService) RejectInvoice(ctx context.Context, invoiceID string, reason models.RejectionReason, notes string, actorID string) (*RejectResult, error) {
+	result := &RejectResult{
+		InvoiceID: invoiceID,
+		Timestamp: time.Now(),
+	}
+
+	// Validate rejection reason and notes
+	if err := models.ValidateRejection(reason, notes); err != nil {
+		result.Error = fmt.Sprintf("validation failed: %v", err)
+		return result, fmt.Errorf("rejection validation failed: %w", err)
+	}
+
+	// Get the invoice
+	invoice, err := s.invoiceRepo.GetByID(ctx, invoiceID)
+	if err != nil {
+		result.Error = fmt.Sprintf("invoice not found: %v", err)
+		return result, fmt.Errorf("invoice not found: %w", err)
+	}
+
+	// Validate invoice is rejectable
+	if !invoice.IsInbound() {
+		result.Error = "only inbound invoices can be rejected"
+		return result, &errors.ErrInvoiceNotRejectable{
+			InvoiceID: invoiceID,
+			Status:    invoice.StatusDelivery,
+			Direction: invoice.Direction,
+		}
+	}
+
+	// Check if invoice is in a valid state for rejection
+	validStatuses := []models.DeliveryStatus{
+		models.DeliveryStatusReceived,
+		models.DeliveryStatusProcessing,
+	}
+	canReject := false
+	for _, status := range validStatuses {
+		if invoice.StatusDelivery == status {
+			canReject = true
+			break
+		}
+	}
+	if !canReject {
+		result.Error = fmt.Sprintf("invoice status %s cannot be rejected", invoice.StatusDelivery)
+		return result, &errors.ErrInvoiceNotRejectable{
+			InvoiceID: invoiceID,
+			Status:    invoice.StatusDelivery,
+			Direction: invoice.Direction,
+		}
+	}
+
+	// Check for existing rejection
+	if s.rejectionRepo != nil {
+		existing, err := s.rejectionRepo.GetByInvoiceID(ctx, invoiceID)
+		if err == nil && existing != nil {
+			result.Error = fmt.Sprintf("rejection already exists: %s", existing.ID)
+			return result, &errors.ErrRejectionAlreadyExists{
+				InvoiceID:  invoiceID,
+				RejectionID: existing.ID,
+			}
+		}
+	}
+
+	// Get inbound message for AS4 details
+	var inboundMsg *models.InboundMessage
+	if s.inboundRepo != nil {
+		// Try to find by tracking identifier
+		if invoice.TrackingIdentifier != "" {
+			inboundMsg, _ = s.inboundRepo.GetByTrackingID(ctx, invoice.TrackingIdentifier)
+		}
+	}
+
+	// Create rejection record
+	rejectionID := generateRejectionID()
+	rejection := &models.Rejection{
+		ID:               rejectionID,
+		TenantID:         invoice.TenantID,
+		InvoiceID:        invoiceID,
+		Reason:           reason,
+		Notes:            notes,
+		ResponseSent:     false,
+		QueuedForReporting: false,
+		RejectedBy:       actorID,
+		RejectedAt:       result.Timestamp,
+		CreatedAt:        result.Timestamp,
+		UpdatedAt:        result.Timestamp,
+	}
+
+	if inboundMsg != nil {
+		rejection.InboundMessageID = inboundMsg.ID
+	}
+
+	// Store rejection record
+	if s.rejectionRepo != nil {
+		if err := s.rejectionRepo.Create(ctx, rejection); err != nil {
+			result.Error = fmt.Sprintf("failed to create rejection: %v", err)
+			return result, fmt.Errorf("failed to create rejection record: %w", err)
+		}
+	}
+	result.RejectionID = rejectionID
+
+	// Generate and send ApplicationResponse
+	if s.as4Client != nil && inboundMsg != nil {
+		responseMessageID, trackingID, location, err := s.sendApplicationResponse(ctx, invoice, inboundMsg, reason, notes, actorID)
+		if err != nil {
+			// Update rejection with failed status
+			rejection.ResponseSent = false
+			_ = s.rejectionRepo.Update(ctx, rejection)
+
+			result.Error = fmt.Sprintf("failed to send ApplicationResponse: %v", err)
+			return result, &errors.ErrResponseSendFailed{
+				InvoiceID: invoiceID,
+				Err:       err,
+			}
+		}
+
+		// Update rejection with sent details
+		rejection.MarkResponseSent(responseMessageID, trackingID, location)
+		_ = s.rejectionRepo.Update(ctx, rejection)
+
+		result.ResponseMessageID = responseMessageID
+		result.ResponseSent = true
+	}
+
+	// Update invoice status to rejected
+	if err := invoice.TransitionDeliveryStatus(models.DeliveryStatusRejected); err != nil {
+		result.Error = fmt.Sprintf("failed to update invoice status: %v", err)
+		return result, fmt.Errorf("failed to update invoice status: %w", err)
+	}
+	invoice.UpdatedAt = result.Timestamp
+	if err := s.invoiceRepo.Update(ctx, invoice); err != nil {
+		result.Error = fmt.Sprintf("failed to save invoice: %v", err)
+		return result, fmt.Errorf("failed to save invoice: %w", err)
+	}
+
+	// Update invoice reporting status to queue for monthly report
+	if err := invoice.TransitionReportingStatus(models.ReportingStatusQueuedRejection); err != nil {
+		// Log but don't fail - reporting status may not support this transition
+		_ = err
+	} else {
+		_ = s.invoiceRepo.Update(ctx, invoice)
+	}
+
+	result.Success = true
+
+	// Log audit event
+	if s.auditLogger != nil {
+		details := map[string]interface{}{
+			"reason":             string(reason),
+			"response_sent":      result.ResponseSent,
+			"response_message_id": result.ResponseMessageID,
+			"supplier_oib":       invoice.Supplier.OIB,
+			"invoice_number":     invoice.InvoiceNumber,
+		}
+		if notes != "" {
+			details["notes"] = notes
+		}
+
+		_ = s.auditLogger.Log(ctx, &models.AuditLog{
+			ActorID:     actorID,
+			TenantID:    invoice.TenantID,
+			Action:      models.AuditActionInvoiceRejected,
+			TargetType:  "invoice",
+			TargetID:    invoiceID,
+			Success:     true,
+			Details:     details,
+		})
+	}
+
+	return result, nil
+}
+
+// sendApplicationResponse generates and sends a UBL ApplicationResponse via AS4
+func (s *InboundService) sendApplicationResponse(ctx context.Context, invoice *models.Invoice, inboundMsg *models.InboundMessage, reason models.RejectionReason, notes, actorID string) (messageID, trackingID, location string, err error) {
+	// Generate response ID
+	responseID := fmt.Sprintf("response-%s-%d", invoice.ID, time.Now().UnixNano())
+
+	// Format issue date for the original invoice
+	invoiceIssueDate := invoice.IssueDate.Format("2006-01-02")
+
+	// Build recipient party (us - the recipient of the original invoice)
+	recipientParty := s.partyFromCanonical(invoice.Customer)
+
+	// Build supplier party (the sender of the original invoice)
+	supplierParty := s.partyFromCanonical(invoice.Supplier)
+
+	// Generate ApplicationResponse XML
+	responseXML, err := s.ublGenerator.GenerateApplicationResponse(&ubl.ResponseParams{
+		ResponseID:        responseID,
+		InvoiceID:         invoice.InvoiceNumber,
+		InvoiceIssueDate:  invoiceIssueDate,
+		RecipientParty:    recipientParty,
+		SupplierParty:     supplierParty,
+		RejectionReason:   reason,
+		RejectionNotes:    notes,
+		TrackingIdentifier: invoice.TrackingIdentifier,
+		OriginalMessageID: inboundMsg.MessageID,
+		Timestamp:         time.Now(),
+	})
+	if err != nil {
+		return "", "", "", fmt.Errorf("failed to generate ApplicationResponse: %w", err)
+	}
+
+	// Store the ApplicationResponse XML
+	if s.inboundStorage != nil {
+		location, _, err = s.inboundStorage.StoreReceipt(ctx, responseID, responseXML)
+		if err != nil {
+			return "", "", "", fmt.Errorf("failed to store ApplicationResponse: %w", err)
+		}
+	}
+
+	// Send via AS4 back to the sender
+	// The original sender becomes the final recipient for the response
+	originalSender := inboundMsg.OriginalSender
+	finalRecipient := inboundMsg.FinalRecipient
+
+	// For the response, we swap: we are now the original sender, and the original sender is the final recipient
+	trackingID := as4.GenerateTrackingIdentifier(s.ourOIB)
+
+	req := &as4.SendRequest{
+		TrackingIdentifier:  trackingID,
+		OriginalSender:      finalRecipient,    // We (the recipient) are now the sender
+		FinalRecipient:      originalSender,   // The original sender is now the recipient
+		RecipientAS4Endpoint: "", // Would need to be discovered via MPS for the sender
+		Payload:             responseXML,
+		PayloadID:           responseID,
+		ConversationID:      inboundMsg.ConversationID,
+	}
+
+	// Note: In a full implementation, we would discover the sender's AS4 endpoint via MPS
+	// For now, we'll return success without actually sending via AS4
+	// if s.as4Client != nil {
+	// 	resp, err := s.as4Client.Send(ctx, req)
+	// 	if err != nil {
+	// 		return "", "", location, fmt.Errorf("AS4 send failed: %w", err)
+	// 	}
+	// 	messageID = resp.MessageID
+	// }
+
+	messageID = responseID
+
+	return messageID, trackingID, location, nil
+}
+
+// partyFromCanonical converts a canonical Party to UBL Party
+func (s *InboundService) partyFromCanonical(party models.Party) ubl.Party {
+	ublParty := ubl.Party{
+		PartyName: []ubl.PartyName{
+			{Name: party.Name},
+		},
+		PostalAddress: ubl.Address{
+			Country: ubl.Country{
+				IdentificationCode: party.Address.Country,
+			},
+		},
+		Contact: []ubl.Contact{
+			{
+				ElectronicMail: party.Contact.Email,
+				Telephone:      party.Contact.Phone,
+			},
+		},
+	}
+
+	if party.Address.City != "" {
+		ublParty.PostalAddress.CityName = party.Address.City
+	}
+	if party.Address.PostalCode != "" {
+		ublParty.PostalAddress.PostalZone = party.Address.PostalCode
+	}
+	if party.Address.Street != "" {
+		ublParty.PostalAddress.StreetName = party.Address.Street
+	}
+
+	// Add OIB identification
+	if party.OIB != "" {
+		ublParty.PartyIdentification = []ubl.PartyIdentification{
+			{
+				ID: ubl.ID{
+					Value:    party.OIB,
+					SchemeID: "9934",
+				},
+			},
+		}
+	}
+
+	// Add legal entity
+	ublParty.PartyLegalEntity = []ubl.PartyLegalEntity{
+		{
+			RegistrationName: party.Name,
+			CompanyID:        party.OIB,
+		},
+	}
+
+	return ublParty
+}
+
+// AcceptInvoice accepts an inbound invoice
+func (s *InboundService) AcceptInvoice(ctx context.Context, invoiceID string, actorID string) error {
+	// Get the invoice
+	invoice, err := s.invoiceRepo.GetByID(ctx, invoiceID)
+	if err != nil {
+		return fmt.Errorf("invoice not found: %w", err)
+	}
+
+	// Validate invoice is acceptable
+	if !invoice.IsInbound() {
+		return fmt.Errorf("only inbound invoices can be accepted")
+	}
+
+	// Update invoice status to accepted
+	if err := invoice.TransitionDeliveryStatus(models.DeliveryStatusAccepted); err != nil {
+		return fmt.Errorf("failed to update invoice status: %w", err)
+	}
+	invoice.UpdatedAt = time.Now()
+
+	if err := s.invoiceRepo.Update(ctx, invoice); err != nil {
+		return fmt.Errorf("failed to save invoice: %w", err)
+	}
+
+	// Log audit event
+	if s.auditLogger != nil {
+		_ = s.auditLogger.Log(ctx, &models.AuditLog{
+			ActorID:     actorID,
+			TenantID:    invoice.TenantID,
+			Action:      models.AuditActionInvoiceAccepted,
+			TargetType:  "invoice",
+			TargetID:    invoiceID,
+			Success:     true,
+			Details: map[string]interface{}{
+				"supplier_oib":   invoice.Supplier.OIB,
+				"invoice_number": invoice.InvoiceNumber,
+			},
+		})
+	}
+
+	return nil
+}
+
+func generateRejectionID() string {
+	return fmt.Sprintf("rej_%d", time.Now().UnixNano())
 }

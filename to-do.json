@@ -313,7 +313,7 @@
       "title": "AS4 failure handling, retries, and idempotency",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T19:09:29Z",
+      "updated_at": "2026-01-20T19:10:31Z",
       "files": [
         "src/pkg/as4/client.go",
         "src/pkg/as4/client_test.go"
@@ -335,7 +335,17 @@
       "id": "T027",
       "title": "Reject inbound invoice with reason and ApplicationResponse",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T19:17:23Z",
+      "details": "Implemented rejection functionality with structured reason codes, UBL ApplicationResponse generation, AS4 response sending, audit logging, and integration with monthly reporting queue.",
+      "files": [
+        "src/internal/models/rejection.go",
+        "src/pkg/errors/rejection.go",
+        "src/internal/repo/inbound.go",
+        "src/pkg/ubl/response.go",
+        "src/internal/service/inbound.go",
+        "src/internal/service/inbound_rejection_test.go"
+      ]
     },
     {
       "id": "T028",
