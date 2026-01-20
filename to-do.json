@@ -389,7 +389,16 @@
       "id": "T031",
       "title": "Submit issuer fiscalization requests and persist responses",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T20:00:39Z",
+      "files": [
+        "src/internal/models/fiscalization.go",
+        "src/internal/repo/fiscalization.go",
+        "src/internal/service/fiscalization.go",
+        "src/internal/service/fiscalization_submit.go",
+        "src/pkg/fiscalization/client.go",
+        "src/internal/service/fiscalization_test.go"
+      ]
     },
     {
       "id": "T032",

@@ -129,58 +129,64 @@ type FiscalizationResponse struct {
 // IssuerFiscalization represents issuer-side fiscalization state for an invoice
 // This is stored with the invoice to track fiscalization status and retry logic
 type IssuerFiscalization struct {
-	InvoiceID           string    `json:"invoice_id"`
-	InvoiceNumber       string    `json:"invoice_number"`
+	ID            string `json:"id" db:"id"`
+	TenantID      string `json:"tenant_id" db:"tenant_id"`
+	InvoiceID     string `json:"invoice_id"`
+	InvoiceNumber string `json:"invoice_number"`
+	RequestID     string `json:"request_id,omitempty" db:"request_id"`
 
 	// Status
-	Status              FiscalizationStatus `json:"status"`
+	Status FiscalizationStatus `json:"status"`
 
 	// Most recent attempt
-	LastAttemptAt       *time.Time `json:"last_attempt_at,omitempty"`
-	NextRetryAt         *time.Time `json:"next_retry_at,omitempty"`
-	AttemptCount        int        `json:"attempt_count"`
+	LastAttemptAt *time.Time `json:"last_attempt_at,omitempty"`
+	NextRetryAt   *time.Time `json:"next_retry_at,omitempty"`
+	AttemptCount  int        `json:"attempt_count"`
 
 	// Latest response (if any)
-	Response            *FiscalizationResponse `json:"response,omitempty"`
+	Response *FiscalizationResponse `json:"response,omitempty"`
 
 	// Error state
-	LastError           string    `json:"last_error,omitempty"`
-	PermanentFailure    bool      `json:"permanent_failure"`
+	LastError        string `json:"last_error,omitempty"`
+	PermanentFailure bool   `json:"permanent_failure"`
 
 	// Timestamps
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // RecipientFiscalization represents recipient-side fiscalization state for an inbound invoice
 // Recipient fiscalization must occur within 5 working days of receipt
 type RecipientFiscalization struct {
-	InboxItemID         string    `json:"inbox_item_id"`
-	InvoiceID           string    `json:"invoice_id"`
-	InvoiceNumber       string    `json:"invoice_number"`
+	ID            string `json:"id" db:"id"`
+	TenantID      string `json:"tenant_id" db:"tenant_id"`
+	InboxItemID   string `json:"inbox_item_id"`
+	InvoiceID     string `json:"invoice_id"`
+	InvoiceNumber string `json:"invoice_number"`
+	RequestID     string `json:"request_id,omitempty" db:"request_id"`
 
 	// Status
-	Status              FiscalizationStatus `json:"status"`
+	Status FiscalizationStatus `json:"status"`
 
 	// SLA tracking
-	ReceivedAt          time.Time `json:"received_at"`       // When invoice was received
-	DeadlineAt          time.Time `json:"deadline_at"`       // 5 working days later
-	FiscalizedAt        *time.Time `json:"fiscalized_at,omitempty"`
+	ReceivedAt   time.Time  `json:"received_at"`            // When invoice was received
+	DeadlineAt   time.Time  `json:"deadline_at"`            // 5 working days later
+	FiscalizedAt *time.Time `json:"fiscalized_at,omitempty"`
 
 	// Retry state
-	LastAttemptAt       *time.Time `json:"last_attempt_at,omitempty"`
-	AttemptCount        int        `json:"attempt_count"`
+	LastAttemptAt *time.Time `json:"last_attempt_at,omitempty"`
+	AttemptCount  int        `json:"attempt_count"`
 
 	// Response
-	Response            *FiscalizationResponse `json:"response,omitempty"`
+	Response *FiscalizationResponse `json:"response,omitempty"`
 
 	// Error state
-	LastError           string    `json:"last_error,omitempty"`
-	PermanentFailure    bool      `json:"permanent_failure"`
+	LastError        string `json:"last_error,omitempty"`
+	PermanentFailure bool   `json:"permanent_failure"`
 
 	// Timestamps
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // RequiresIssuerFiscalization returns true if the invoice requires issuer fiscalization

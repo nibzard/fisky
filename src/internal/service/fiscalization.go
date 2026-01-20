@@ -1,13 +1,15 @@
 package service
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
 	"time"
 
-	"github.com/fisky-org/fisky/src/internal/models"
-	"github.com/fisky-org/fisky/src/pkg/errors"
+	"fisky/src/internal/models"
+	"fisky/src/internal/repo"
+	"fisky/src/pkg/errors"
 )
 
 // FiscalizationService handles fiscalization dataset extraction and validation
@@ -17,15 +19,27 @@ import (
 // (within 5 working days of receipt) for each eRačun.
 type FiscalizationService struct {
 	// Dependencies injected at construction
-	certService   *CertificateService
-	auditService  *AuditService
+	certService        *CertificateService
+	auditLogger        AuditLogger
+	invoiceRepo        repo.InvoiceRepository
+	fiscalizationRepo  repo.FiscalizationRepository
+	client             FiscalizationClient
 }
 
 // NewFiscalizationService creates a new fiscalization service
-func NewFiscalizationService(certService *CertificateService, auditService *AuditService) *FiscalizationService {
+func NewFiscalizationService(
+	certService *CertificateService,
+	auditLogger AuditLogger,
+	invoiceRepo repo.InvoiceRepository,
+	fiscalizationRepo repo.FiscalizationRepository,
+	client FiscalizationClient,
+) *FiscalizationService {
 	return &FiscalizationService{
-		certService:  certService,
-		auditService: auditService,
+		certService:       certService,
+		auditLogger:       auditLogger,
+		invoiceRepo:       invoiceRepo,
+		fiscalizationRepo: fiscalizationRepo,
+		client:            client,
 	}
 }
 
@@ -345,6 +359,7 @@ func (s *FiscalizationService) GenerateRequestID() string {
 
 // BuildIssuerFiscalizationRequest creates a fiscalization request for submission
 func (s *FiscalizationService) BuildIssuerFiscalizationRequest(
+	ctx context.Context,
 	invoice *models.Invoice,
 	operatorOIB string,
 	environment string,
@@ -356,7 +371,13 @@ func (s *FiscalizationService) BuildIssuerFiscalizationRequest(
 	}
 
 	// Get active fiscalization certificate for tenant
-	cert, err := s.certService.GetActiveFiscalizationCert(invoice.TenantID)
+	if s.certService == nil {
+		return nil, &errors.ErrFiscalizationCertificateNotAvailable{
+			TenantID: invoice.TenantID,
+			Reason:   "certificate service not configured",
+		}
+	}
+	cert, err := s.certService.GetFiscalizationCertificate(ctx, invoice.TenantID)
 	if err != nil {
 		return nil, &errors.ErrFiscalizationCertificateNotAvailable{
 			TenantID: invoice.TenantID,

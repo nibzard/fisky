@@ -4,14 +4,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fisky-org/fisky/src/internal/models"
-	"github.com/fisky-org/fisky/src/pkg/errors"
+	"fisky/src/internal/models"
+	"fisky/src/pkg/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestFiscalizationService_ExtractIssuerDataset_ValidInvoice(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	now := time.Now()
 	dueDate := now.Add(30 * 24 * time.Hour)
@@ -137,7 +137,7 @@ func TestFiscalizationService_ExtractIssuerDataset_ValidInvoice(t *testing.T) {
 }
 
 func TestFiscalizationService_ExtractIssuerDataset_MissingDueDate(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	invoice := &models.Invoice{
 		ID:                      "INV-001",
@@ -183,7 +183,7 @@ func TestFiscalizationService_ExtractIssuerDataset_MissingDueDate(t *testing.T) 
 }
 
 func TestFiscalizationService_ExtractIssuerDataset_IncompleteKPD(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	dueDate := time.Now().Add(30 * 24 * time.Hour)
 
@@ -238,7 +238,7 @@ func TestFiscalizationService_ExtractIssuerDataset_IncompleteKPD(t *testing.T) {
 }
 
 func TestFiscalizationService_ExtractIssuerDataset_MissingCustomerOIB(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	dueDate := time.Now().Add(30 * 24 * time.Hour)
 
@@ -286,7 +286,7 @@ func TestFiscalizationService_ExtractIssuerDataset_MissingCustomerOIB(t *testing
 }
 
 func TestFiscalizationService_ExtractIssuerDataset_InboundInvoice(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	dueDate := time.Now().Add(30 * 24 * time.Hour)
 
@@ -330,7 +330,7 @@ func TestFiscalizationService_ExtractIssuerDataset_InboundInvoice(t *testing.T) 
 }
 
 func TestFiscalizationService_ExtractIssuerDataset_AlreadyFiscalized(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	dueDate := time.Now().Add(30 * 24 * time.Hour)
 
@@ -378,7 +378,7 @@ func TestFiscalizationService_ExtractIssuerDataset_AlreadyFiscalized(t *testing.
 }
 
 func TestFiscalizationService_ExtractIssuerDataset_InvalidTaxBreakdown(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	dueDate := time.Now().Add(30 * 24 * time.Hour)
 
@@ -434,7 +434,7 @@ func TestFiscalizationService_ExtractIssuerDataset_InvalidTaxBreakdown(t *testin
 }
 
 func TestFiscalizationService_ExtractIssuerDataset_ReverseCharge(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	now := time.Now()
 	dueDate := now.Add(30 * 24 * time.Hour)
@@ -497,7 +497,7 @@ func TestFiscalizationService_ExtractIssuerDataset_ReverseCharge(t *testing.T) {
 }
 
 func TestFiscalizationService_ExtractIssuerDataset_IntraEU(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	now := time.Now()
 	dueDate := now.Add(30 * 24 * time.Hour)
@@ -561,7 +561,7 @@ func TestFiscalizationService_ExtractIssuerDataset_IntraEU(t *testing.T) {
 }
 
 func TestFiscalizationService_ExtractIssuerDataset_SelfBilling(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	now := time.Now()
 	dueDate := now.Add(30 * 24 * time.Hour)
@@ -625,7 +625,7 @@ func TestFiscalizationService_ExtractIssuerDataset_SelfBilling(t *testing.T) {
 }
 
 func TestFiscalizationService_GenerateRequestID(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	id1 := svc.GenerateRequestID()
 	id2 := svc.GenerateRequestID()
@@ -637,7 +637,7 @@ func TestFiscalizationService_GenerateRequestID(t *testing.T) {
 }
 
 func TestFiscalizationService_CalculateRecipientFiscalizationDeadline(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	// Monday 2024-01-15 10:00
 	receivedAt := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
@@ -659,7 +659,7 @@ func TestFiscalizationService_CalculateRecipientFiscalizationDeadline(t *testing
 }
 
 func TestFiscalizationService_ValidateFiscalizationResponse_Accepted(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	response := &models.FiscalizationResponse{
 		ResponseID:     "RESP-001",
@@ -678,7 +678,7 @@ func TestFiscalizationService_ValidateFiscalizationResponse_Accepted(t *testing.
 }
 
 func TestFiscalizationService_ValidateFiscalizationResponse_Rejected(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	response := &models.FiscalizationResponse{
 		ResponseID:     "RESP-001",
@@ -695,7 +695,7 @@ func TestFiscalizationService_ValidateFiscalizationResponse_Rejected(t *testing.
 }
 
 func TestFiscalizationService_ValidateFiscalizationResponse_RequestIDMismatch(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	response := &models.FiscalizationResponse{
 		ResponseID:     "RESP-001",
@@ -714,7 +714,7 @@ func TestFiscalizationService_ValidateFiscalizationResponse_RequestIDMismatch(t 
 }
 
 func TestFiscalizationService_ValidateFiscalizationResponse_RejectedWithoutReason(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	response := &models.FiscalizationResponse{
 		ResponseID:     "RESP-001",
@@ -734,7 +734,7 @@ func TestFiscalizationService_ValidateFiscalizationResponse_RejectedWithoutReaso
 }
 
 func TestFiscalizationService_ExtractBankAccount_IBAN(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	invoice := &models.Invoice{
 		Payment: models.Payment{
@@ -751,7 +751,7 @@ func TestFiscalizationService_ExtractBankAccount_IBAN(t *testing.T) {
 }
 
 func TestFiscalizationService_ExtractBankAccount_LocalAccount(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	invoice := &models.Invoice{
 		Payment: models.Payment{
@@ -768,7 +768,7 @@ func TestFiscalizationService_ExtractBankAccount_LocalAccount(t *testing.T) {
 }
 
 func TestFiscalizationService_ExtractBankAccount_None(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	invoice := &models.Invoice{
 		Payment: models.Payment{
@@ -782,7 +782,7 @@ func TestFiscalizationService_ExtractBankAccount_None(t *testing.T) {
 }
 
 func TestFiscalizationService_HasReverseCharge_True(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	invoice := &models.Invoice{
 		TaxBreakdown: []models.TaxBreakdown{
@@ -795,7 +795,7 @@ func TestFiscalizationService_HasReverseCharge_True(t *testing.T) {
 }
 
 func TestFiscalizationService_HasReverseCharge_False(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	invoice := &models.Invoice{
 		TaxBreakdown: []models.TaxBreakdown{
@@ -807,7 +807,7 @@ func TestFiscalizationService_HasReverseCharge_False(t *testing.T) {
 }
 
 func TestFiscalizationService_IsWorkingDay_Weekday(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	// Monday
 	monday := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
@@ -823,7 +823,7 @@ func TestFiscalizationService_IsWorkingDay_Weekday(t *testing.T) {
 }
 
 func TestFiscalizationService_IsWorkingDay_Weekend(t *testing.T) {
-	svc := NewFiscalizationService(nil, nil)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	// Saturday
 	saturday := time.Date(2024, 1, 20, 10, 0, 0, 0, time.UTC)
