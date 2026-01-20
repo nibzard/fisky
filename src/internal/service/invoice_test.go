@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -9,7 +10,7 @@ import (
 )
 
 func TestCreateInvoice(t *testing.T) {
-	service := NewInvoiceService()
+	service := NewInvoiceServiceLite()
 
 	tenantID := "tenant_123"
 	createdBy := "user_456"
@@ -44,7 +45,7 @@ func TestCreateInvoice(t *testing.T) {
 }
 
 func TestValidateForSend_ValidInvoice(t *testing.T) {
-	service := NewInvoiceService()
+	service := NewInvoiceServiceLite()
 
 	invoice := createValidTestInvoice()
 
@@ -55,7 +56,7 @@ func TestValidateForSend_ValidInvoice(t *testing.T) {
 }
 
 func TestValidateForSend_MissingSupplierName(t *testing.T) {
-	service := NewInvoiceService()
+	service := NewInvoiceServiceLite()
 
 	invoice := createValidTestInvoice()
 	invoice.Supplier.Name = ""
@@ -67,7 +68,7 @@ func TestValidateForSend_MissingSupplierName(t *testing.T) {
 }
 
 func TestValidateForSend_MissingSupplierOIB(t *testing.T) {
-	service := NewInvoiceService()
+	service := NewInvoiceServiceLite()
 
 	invoice := createValidTestInvoice()
 	invoice.Supplier.OIB = ""
@@ -79,7 +80,7 @@ func TestValidateForSend_MissingSupplierOIB(t *testing.T) {
 }
 
 func TestValidateForSend_MissingCustomerOIB_Domestic(t *testing.T) {
-	service := NewInvoiceService()
+	service := NewInvoiceServiceLite()
 
 	invoice := createValidTestInvoice()
 	invoice.Customer.OIB = ""
@@ -92,7 +93,7 @@ func TestValidateForSend_MissingCustomerOIB_Domestic(t *testing.T) {
 }
 
 func TestValidateForSend_MissingDueDate(t *testing.T) {
-	service := NewInvoiceService()
+	service := NewInvoiceServiceLite()
 
 	invoice := createValidTestInvoice()
 	invoice.DueDate = nil
@@ -104,7 +105,7 @@ func TestValidateForSend_MissingDueDate(t *testing.T) {
 }
 
 func TestValidateForSend_NoLineItems(t *testing.T) {
-	service := NewInvoiceService()
+	service := NewInvoiceServiceLite()
 
 	invoice := createValidTestInvoice()
 	invoice.Lines = []models.InvoiceLine{}
@@ -116,7 +117,7 @@ func TestValidateForSend_NoLineItems(t *testing.T) {
 }
 
 func TestValidateForSend_MissingKPDCode(t *testing.T) {
-	service := NewInvoiceService()
+	service := NewInvoiceServiceLite()
 
 	invoice := createValidTestInvoice()
 	invoice.Lines[0].KPDCode = ""
@@ -128,7 +129,7 @@ func TestValidateForSend_MissingKPDCode(t *testing.T) {
 }
 
 func TestValidateForFiscalization_Valid(t *testing.T) {
-	service := NewInvoiceService()
+	service := NewInvoiceServiceLite()
 
 	invoice := createValidTestInvoice()
 	invoice.Totals = service.CalculateTotals(invoice)
@@ -140,7 +141,7 @@ func TestValidateForFiscalization_Valid(t *testing.T) {
 }
 
 func TestValidateForFiscalization_MissingDueDate(t *testing.T) {
-	service := NewInvoiceService()
+	service := NewInvoiceServiceLite()
 
 	invoice := createValidTestInvoice()
 	invoice.DueDate = nil
@@ -152,7 +153,7 @@ func TestValidateForFiscalization_MissingDueDate(t *testing.T) {
 }
 
 func TestValidateForFiscalization_MissingKPD(t *testing.T) {
-	service := NewInvoiceService()
+	service := NewInvoiceServiceLite()
 
 	invoice := createValidTestInvoice()
 	invoice.Lines[0].KPDCode = ""
@@ -167,7 +168,7 @@ func TestValidateForFiscalization_MissingKPD(t *testing.T) {
 }
 
 func TestCalculateTotals(t *testing.T) {
-	service := NewInvoiceService()
+	service := NewInvoiceServiceLite()
 
 	invoice := createValidTestInvoice()
 	totals := service.CalculateTotals(invoice)
@@ -211,7 +212,7 @@ func TestCalculateTotals(t *testing.T) {
 }
 
 func TestCalculateTotals_MultipleLines(t *testing.T) {
-	service := NewInvoiceService()
+	service := NewInvoiceServiceLite()
 
 	invoice := createValidTestInvoice()
 	// Add another line with different VAT rate
@@ -245,7 +246,7 @@ func TestCalculateTotals_MultipleLines(t *testing.T) {
 }
 
 func TestCalculateTotals_WithAllowances(t *testing.T) {
-	service := NewInvoiceService()
+	service := NewInvoiceServiceLite()
 
 	invoice := createValidTestInvoice()
 	invoice.Allowances = []models.AllowanceCharge{
@@ -269,7 +270,7 @@ func TestCalculateTotals_WithAllowances(t *testing.T) {
 }
 
 func TestIsValidKPD(t *testing.T) {
-	service := NewInvoiceService()
+	service := NewInvoiceServiceLite()
 
 	// Valid 6-digit codes
 	validCodes := []string{"000000", "123456", "999999"}
@@ -397,4 +398,353 @@ func createValidTestInvoice() *models.Invoice {
 		UpdatedAt: now,
 		CreatedBy: "user_123",
 	}
+}
+
+// ============================================================================
+// Mobile-First Flow Tests
+// ============================================================================
+
+func TestCheckSendReadiness_ValidInvoice(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := createValidTestInvoice()
+	readiness := service.CheckSendReadiness(invoice, true)
+
+	if !readiness.Ready {
+		t.Errorf("expected invoice to be ready, got: %s", readiness.Reason)
+	}
+	if !readiness.CanSendER {
+		t.Error("expected invoice to be sendable as eRačun")
+	}
+	if len(readiness.Missing) > 0 {
+		t.Errorf("expected no missing fields, got: %v", readiness.Missing)
+	}
+}
+
+func TestCheckSendReadiness_MissingCustomerOIB(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := createValidTestInvoice()
+	invoice.Customer.OIB = ""
+
+	readiness := service.CheckSendReadiness(invoice, true)
+
+	if readiness.Ready {
+		t.Error("expected invoice to not be ready")
+	}
+	if readiness.CanSendER {
+		t.Error("expected eRačun to be disabled")
+	}
+	if !contains(readiness.Missing, "customer.oib") {
+		t.Errorf("expected customer.oib in missing fields, got: %v", readiness.Missing)
+	}
+}
+
+func TestCheckSendReadiness_NotDiscoverableInAMS(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := createValidTestInvoice()
+	readiness := service.CheckSendReadiness(invoice, false)
+
+	// Invoice is ready but cannot send as eRačun
+	if !readiness.Ready {
+		t.Error("expected invoice to be ready")
+	}
+	if readiness.CanSendER {
+		t.Error("expected eRačun to be disabled when not discoverable")
+	}
+	if !contains(readiness.Warnings, "customer not discoverable in AMS") {
+		t.Errorf("expected AMS warning, got: %v", readiness.Warnings)
+	}
+}
+
+func TestCheckSendReadiness_MissingDueDate(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := createValidTestInvoice()
+	invoice.DueDate = nil
+
+	readiness := service.CheckSendReadiness(invoice, true)
+
+	if readiness.Ready {
+		t.Error("expected invoice to not be ready")
+	}
+	if !contains(readiness.Missing, "due_date") {
+		t.Errorf("expected due_date in missing fields, got: %v", readiness.Missing)
+	}
+}
+
+func TestCheckSendReadiness_NoLines(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := createValidTestInvoice()
+	invoice.Lines = []models.InvoiceLine{}
+
+	readiness := service.CheckSendReadiness(invoice, true)
+
+	if readiness.Ready {
+		t.Error("expected invoice to not be ready")
+	}
+	if !contains(readiness.Missing, "lines") {
+		t.Errorf("expected lines in missing fields, got: %v", readiness.Missing)
+	}
+}
+
+func TestAddCustomLine(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := &models.Invoice{
+		Lines: []models.InvoiceLine{},
+	}
+
+	line := models.InvoiceLine{
+		Description: "Test Service",
+		Quantity:    5,
+		UnitPrice:   100,
+		KPDCode:     "620200",
+		VATCategory: models.VATCategoryStandard,
+		VATRate:     25,
+	}
+
+	err := service.AddCustomLine(invoice, line)
+	if err != nil {
+		t.Errorf("unexpected error: %v", err)
+	}
+
+	if len(invoice.Lines) != 1 {
+		t.Errorf("expected 1 line, got %d", len(invoice.Lines))
+	}
+
+	if invoice.Lines[0].NetAmount != 500 {
+		t.Errorf("expected net amount 500, got %.2f", invoice.Lines[0].NetAmount)
+	}
+
+	if invoice.Totals.LineTotal != 500 {
+		t.Errorf("expected line total 500, got %.2f", invoice.Totals.LineTotal)
+	}
+}
+
+func TestAddCustomLine_MissingKPD(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := &models.Invoice{
+		Lines: []models.InvoiceLine{},
+	}
+
+	line := models.InvoiceLine{
+		Description: "Test Service",
+		Quantity:    5,
+		UnitPrice:   100,
+		KPDCode:     "", // Missing KPD
+		VATCategory: models.VATCategoryStandard,
+		VATRate:     25,
+	}
+
+	err := service.AddCustomLine(invoice, line)
+	if err == nil {
+		t.Error("expected error for missing KPD code")
+	}
+}
+
+func TestAddCustomLine_InvalidKPD(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := &models.Invoice{
+		Lines: []models.InvoiceLine{},
+	}
+
+	line := models.InvoiceLine{
+		Description: "Test Service",
+		Quantity:    5,
+		UnitPrice:   100,
+		KPDCode:     "12345", // Only 5 digits
+		VATCategory: models.VATCategoryStandard,
+		VATRate:     25,
+	}
+
+	err := service.AddCustomLine(invoice, line)
+	if err == nil {
+		t.Error("expected error for invalid KPD code")
+	}
+}
+
+func TestUpdateLine(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := &models.Invoice{
+		Lines: []models.InvoiceLine{
+			{
+				Description: "Original",
+				Quantity:    1,
+				UnitPrice:   100,
+				KPDCode:     "620200",
+				VATCategory: models.VATCategoryStandard,
+				VATRate:     25,
+				NetAmount:   100,
+			},
+		},
+	}
+
+	updates := models.InvoiceLine{
+		Description: "Updated",
+		Quantity:    2,
+		UnitPrice:   150,
+		KPDCode:     "620201",
+		VATCategory: models.VATCategoryStandard,
+		VATRate:     25,
+	}
+
+	err := service.UpdateLine(invoice, 0, updates)
+	if err != nil {
+		t.Errorf("unexpected error: %v", err)
+	}
+
+	if invoice.Lines[0].Description != "Updated" {
+		t.Errorf("expected description 'Updated', got '%s'", invoice.Lines[0].Description)
+	}
+
+	if invoice.Lines[0].NetAmount != 300 {
+		t.Errorf("expected net amount 300, got %.2f", invoice.Lines[0].NetAmount)
+	}
+}
+
+func TestRemoveLine(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := &models.Invoice{
+		Lines: []models.InvoiceLine{
+			{Description: "Line 1", Quantity: 1, UnitPrice: 100, KPDCode: "620200", VATCategory: models.VATCategoryStandard, VATRate: 25, NetAmount: 100},
+			{Description: "Line 2", Quantity: 2, UnitPrice: 200, KPDCode: "620201", VATCategory: models.VATCategoryStandard, VATRate: 25, NetAmount: 400},
+		},
+		Totals: models.InvoiceTotals{LineTotal: 500, NetAmount: 500, TaxTotal: 125, GrossAmount: 625},
+	}
+
+	err := service.RemoveLine(invoice, 0)
+	if err != nil {
+		t.Errorf("unexpected error: %v", err)
+	}
+
+	if len(invoice.Lines) != 1 {
+		t.Errorf("expected 1 line after removal, got %d", len(invoice.Lines))
+	}
+
+	if invoice.Lines[0].Description != "Line 2" {
+		t.Errorf("expected 'Line 2' to remain, got '%s'", invoice.Lines[0].Description)
+	}
+
+	if invoice.Lines[0].ID != 1 {
+		t.Errorf("expected line ID to be renumbered to 1, got %d", invoice.Lines[0].ID)
+	}
+}
+
+func TestSetDueDate(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	now := time.Now()
+	invoice := &models.Invoice{
+		IssueDate: now,
+	}
+
+	service.SetDueDate(invoice, 30)
+
+	if invoice.DueDate == nil {
+		t.Error("expected due date to be set")
+	}
+
+	expectedDays := 30
+	actualDays := int(invoice.DueDate.Sub(invoice.IssueDate).Hours() / 24)
+	if actualDays != expectedDays {
+		t.Errorf("expected due date in %d days, got %d", expectedDays, actualDays)
+	}
+}
+
+func TestQuickCreate(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	supplier := &models.Party{
+		Name: "Test Company d.o.o.",
+		OIB:  "12345678901",
+		Address: models.Address{
+			City:    "Zagreb",
+			Country: "HR",
+		},
+	}
+
+	invoice, err := service.QuickCreate(context.Background(), "tenant_123", supplier, "user_456")
+	if err != nil {
+		t.Errorf("unexpected error: %v", err)
+	}
+
+	if invoice.ID == "" {
+		t.Error("expected invoice ID to be set")
+	}
+
+	if invoice.TenantID != "tenant_123" {
+		t.Errorf("expected tenant ID tenant_123, got %s", invoice.TenantID)
+	}
+
+	if invoice.StatusDelivery != models.DeliveryStatusDraft {
+		t.Error("expected draft status")
+	}
+
+	if invoice.Supplier.Name != "Test Company d.o.o." {
+		t.Errorf("expected supplier name 'Test Company d.o.o.', got '%s'", invoice.Supplier.Name)
+	}
+}
+
+func TestSendReadiness_NextAction(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	tests := []struct {
+		name         string
+		invoice      *models.Invoice
+		discoverable bool
+		expectAction string
+	}{
+		{
+			name:         "ready to send",
+			invoice:      createValidTestInvoice(),
+			discoverable: true,
+			expectAction: "Review and send",
+		},
+		{
+			name: "missing fields",
+			invoice: func() *models.Invoice {
+				inv := createValidTestInvoice()
+				inv.Customer.OIB = ""
+				return inv
+			}(),
+			discoverable: true,
+			expectAction: "Complete required fields",
+		},
+		{
+			name: "not discoverable in AMS",
+			invoice: func() *models.Invoice {
+				inv := createValidTestInvoice()
+				inv.Customer.Address.Country = "HR"
+				return inv
+			}(),
+			discoverable: false,
+			expectAction: "Fallback to paper invoice",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			readiness := service.CheckSendReadiness(tt.invoice, tt.discoverable)
+			if readiness.NextAction != tt.expectAction {
+				t.Errorf("expected next action '%s', got '%s'", tt.expectAction, readiness.NextAction)
+			}
+		})
+	}
+}
+
+// Helper function to check if a string slice contains a value
+func contains(slice []string, item string) bool {
+	for _, s := range slice {
+		if s == item {
+			return true
+		}
+	}
+	return false
 }

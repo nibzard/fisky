@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -11,10 +12,37 @@ import (
 // InvoiceService handles invoice business logic and validation.
 // It ensures that all invoices comply with Croatian eRačun requirements
 // and EN 16931 standards.
-type InvoiceService struct{}
+type InvoiceService struct {
+	invoiceRepo InvoiceRepository
+	productRepo ProductRepository
+	isolation   *IsolationService
+	auditLogger AuditLogger
+}
+
+// InvoiceRepository defines the database operations for invoices
+type InvoiceRepository interface {
+	Create(ctx context.Context, invoice *models.Invoice) error
+	GetByID(ctx context.Context, tenantID, invoiceID string) (*models.Invoice, error)
+	Update(ctx context.Context, invoice *models.Invoice) error
+}
 
 // NewInvoiceService creates a new invoice service
-func NewInvoiceService() *InvoiceService {
+func NewInvoiceService(
+	invoiceRepo InvoiceRepository,
+	productRepo ProductRepository,
+	isolation *IsolationService,
+	auditLogger AuditLogger,
+) *InvoiceService {
+	return &InvoiceService{
+		invoiceRepo: invoiceRepo,
+		productRepo: productRepo,
+		isolation:   isolation,
+		auditLogger: auditLogger,
+	}
+}
+
+// NewInvoiceServiceLite creates a minimal invoice service for testing
+func NewInvoiceServiceLite() *InvoiceService {
 	return &InvoiceService{}
 }
 
@@ -338,4 +366,326 @@ func (s *InvoiceService) isValidKPD(kpd string) bool {
 // generateInvoiceID generates a unique invoice ID
 func generateInvoiceID() string {
 	return fmt.Sprintf("inv_%d", time.Now().UnixNano())
+}
+
+// ============================================================================
+// Mobile-First Invoice Creation Flow
+// These methods are optimized for quick invoice creation on mobile devices
+// targeting < 60 second completion time.
+// ============================================================================
+
+// SendReadiness represents the readiness state for sending an invoice
+type SendReadiness struct {
+	Ready      bool     `json:"ready"`
+	CanSendER  bool     `json:"can_send_eracun"` // Can send as eRačun
+	Reason     string   `json:"reason,omitempty"`
+	Missing    []string `json:"missing,omitempty"`   // Missing required fields
+	Warnings   []string `json:"warnings,omitempty"`  // Non-blocking issues
+	NextAction string   `json:"next_action,omitempty"` // Suggested next step
+}
+
+// CheckSendReadiness checks if an invoice is ready to send and returns detailed status
+// This is used for the "compliance meter" UI in the mobile flow
+func (s *InvoiceService) CheckSendReadiness(invoice *models.Invoice, recipientDiscoverable bool) SendReadiness {
+	readiness := SendReadiness{
+		Ready:     true,
+		CanSendER: true,
+		NextAction: "Review and send",
+	}
+
+	var missing []string
+	var warnings []string
+
+	// Check supplier information
+	if invoice.Supplier.Name == "" {
+		missing = append(missing, "supplier.name")
+		readiness.Ready = false
+	}
+	if invoice.Supplier.OIB == "" {
+		missing = append(missing, "supplier.oib")
+		readiness.Ready = false
+	}
+
+	// Check customer information
+	if invoice.Customer.Name == "" {
+		missing = append(missing, "customer.name")
+		readiness.Ready = false
+	}
+
+	// For domestic invoices, OIB is mandatory for eRačun
+	if invoice.CustomerIsDomestic() {
+		if invoice.Customer.OIB == "" {
+			missing = append(missing, "customer.oib")
+			readiness.Ready = false
+			readiness.CanSendER = false
+		}
+		if !recipientDiscoverable {
+			warnings = append(warnings, "customer not discoverable in AMS")
+			readiness.CanSendER = false
+		}
+	}
+
+	// Check dates
+	if !invoice.HasDueDate() {
+		missing = append(missing, "due_date")
+		readiness.Ready = false
+	}
+
+	// Check line items
+	if len(invoice.Lines) == 0 {
+		missing = append(missing, "lines")
+		readiness.Ready = false
+	} else {
+		// Check KPD completeness
+		if !invoice.HasKPDComplete() {
+			missing = append(missing, "line KPD codes")
+			readiness.Ready = false
+			readiness.CanSendER = false
+		}
+	}
+
+	// Build reason and next action
+	if !readiness.Ready {
+		if len(missing) > 0 {
+			readiness.Reason = fmt.Sprintf("Missing required fields: %s", formatList(missing))
+			readiness.NextAction = "Complete required fields"
+		}
+	} else if !readiness.CanSendER {
+		if len(warnings) > 0 {
+			readiness.Reason = fmt.Sprintf("Cannot send as eRačun: %s", formatList(warnings))
+			readiness.NextAction = "Fallback to paper invoice"
+		}
+	}
+
+	readiness.Missing = missing
+	readiness.Warnings = warnings
+	return readiness
+}
+
+// AddLineFromCatalog adds a line item from the product catalog
+// Returns the updated line for confirmation
+func (s *InvoiceService) AddLineFromCatalog(ctx context.Context, invoice *models.Invoice, productID string, quantity float64) (*models.InvoiceLine, error) {
+	// Validate tenant access
+	if s.isolation != nil {
+		if err := s.isolation.ValidateTenantAccess(ctx, invoice.TenantID); err != nil {
+			return nil, err
+		}
+	}
+
+	// Get product from catalog
+	product, err := s.productRepo.GetByID(ctx, invoice.TenantID, productID)
+	if err != nil {
+		return nil, fmt.Errorf("product not found: %w", err)
+	}
+
+	// Convert to invoice line
+	line := product.ToInvoiceLine()
+	line.ID = len(invoice.Lines) + 1
+	line.Quantity = quantity
+	line.NetAmount = quantity * line.UnitPrice
+
+	// Add to invoice
+	invoice.Lines = append(invoice.Lines, *line)
+
+	// Recalculate totals
+	invoice.Totals = s.CalculateTotals(invoice)
+	invoice.UpdatedAt = time.Now()
+
+	return line, nil
+}
+
+// AddCustomLine adds a custom line item (not from catalog)
+// All fields including KPD must be provided
+func (s *InvoiceService) AddCustomLine(invoice *models.Invoice, line models.InvoiceLine) error {
+	// Validate required fields
+	if line.Description == "" {
+		return errors.NewInvoiceValidationError("description", "line description is required", "")
+	}
+	if line.Quantity <= 0 {
+		return errors.NewInvoiceValidationError("quantity", "quantity must be positive", "")
+	}
+	if line.UnitPrice < 0 {
+		return errors.NewInvoiceValidationError("unit_price", "unit price cannot be negative", "")
+	}
+	if line.KPDCode == "" {
+		return errors.NewKPDValidationError("", len(invoice.Lines), "KPD code is required")
+	}
+	if !s.isValidKPD(line.KPDCode) {
+		return errors.NewKPDValidationError(line.KPDCode, len(invoice.Lines), "KPD code must be 6 digits")
+	}
+
+	// Set line ID and calculate net amount
+	line.ID = len(invoice.Lines) + 1
+	line.NetAmount = line.Quantity * line.UnitPrice
+
+	// Add to invoice
+	invoice.Lines = append(invoice.Lines, line)
+
+	// Recalculate totals
+	invoice.Totals = s.CalculateTotals(invoice)
+	invoice.UpdatedAt = time.Now()
+
+	return nil
+}
+
+// UpdateLine updates an existing line item
+func (s *InvoiceService) UpdateLine(invoice *models.Invoice, lineIndex int, updates models.InvoiceLine) error {
+	if lineIndex < 0 || lineIndex >= len(invoice.Lines) {
+		return fmt.Errorf("line index %d out of range", lineIndex)
+	}
+
+	// Preserve the line ID
+	updates.ID = lineIndex + 1
+	updates.NetAmount = updates.Quantity * updates.UnitPrice
+
+	// Validate KPD if provided
+	if updates.KPDCode != "" && !s.isValidKPD(updates.KPDCode) {
+		return errors.NewKPDValidationError(updates.KPDCode, lineIndex, "KPD code must be 6 digits")
+	}
+
+	// Update the line
+	invoice.Lines[lineIndex] = updates
+
+	// Recalculate totals
+	invoice.Totals = s.CalculateTotals(invoice)
+	invoice.UpdatedAt = time.Now()
+
+	return nil
+}
+
+// RemoveLine removes a line item from the invoice
+func (s *InvoiceService) RemoveLine(invoice *models.Invoice, lineIndex int) error {
+	if lineIndex < 0 || lineIndex >= len(invoice.Lines) {
+		return fmt.Errorf("line index %d out of range", lineIndex)
+	}
+
+	// Remove the line
+	invoice.Lines = append(invoice.Lines[:lineIndex], invoice.Lines[lineIndex+1:]...)
+
+	// Renumber lines
+	for i := range invoice.Lines {
+		invoice.Lines[i].ID = i + 1
+	}
+
+	// Recalculate totals
+	invoice.Totals = s.CalculateTotals(invoice)
+	invoice.UpdatedAt = time.Now()
+
+	return nil
+}
+
+// SetDueDate sets the due date based on payment terms
+// daysFromNow: number of days from issue date (e.g., 15, 30)
+func (s *InvoiceService) SetDueDate(invoice *models.Invoice, daysFromNow int) {
+	dueDate := invoice.IssueDate.AddDate(0, 0, daysFromNow)
+	invoice.DueDate = &dueDate
+	invoice.UpdatedAt = time.Now()
+}
+
+// QuickCreate creates a draft invoice with minimal data for quick start
+// This is the entry point for the mobile-first flow
+func (s *InvoiceService) QuickCreate(ctx context.Context, tenantID string, supplier *models.Party, createdBy string) (*models.Invoice, error) {
+	// Validate tenant access
+	if s.isolation != nil {
+		if err := s.isolation.ValidateTenantAccess(ctx, tenantID); err != nil {
+			return nil, err
+		}
+	}
+
+	now := time.Now()
+
+	invoice := &models.Invoice{
+		ID:                       generateInvoiceID(),
+		TenantID:                 tenantID,
+		Direction:                models.InvoiceDirectionOutbound,
+		Type:                     models.InvoiceTypeStandard,
+		IssueDate:                now,
+		Currency:                 "EUR",
+		StatusDelivery:           models.DeliveryStatusDraft,
+		StatusFiscalizationIssuer: models.FiscalizationStatusPending,
+		StatusReporting:          models.ReportingStatusNone,
+		CreatedAt:                now,
+		UpdatedAt:                now,
+		CreatedBy:                createdBy,
+		Lines:                    []models.InvoiceLine{},
+	}
+
+	// Set supplier if provided
+	if supplier != nil {
+		invoice.Supplier = *supplier
+	}
+
+	return invoice, nil
+}
+
+// SaveDraft saves the invoice as a draft
+func (s *InvoiceService) SaveDraft(ctx context.Context, invoice *models.Invoice, actorID string) error {
+	// Validate tenant access
+	if s.isolation != nil {
+		if err := s.isolation.ValidateTenantAccess(ctx, invoice.TenantID); err != nil {
+			return err
+		}
+		if err := s.isolation.RequireWriteAccess(ctx); err != nil {
+			return err
+		}
+	}
+
+	// Ensure it's in draft status
+	invoice.StatusDelivery = models.DeliveryStatusDraft
+	invoice.UpdatedAt = time.Now()
+	invoice.UpdatedBy = actorID
+
+	// Calculate totals before saving
+	invoice.Totals = s.CalculateTotals(invoice)
+
+	// Save to repository
+	if s.invoiceRepo != nil {
+		if err := s.invoiceRepo.Create(ctx, invoice); err != nil {
+			return fmt.Errorf("failed to save draft: %w", err)
+		}
+	}
+
+	// Log audit event
+	if s.auditLogger != nil {
+		_ = s.auditLogger.Log(ctx, &models.AuditLog{
+			ActorID:     actorID,
+			TenantID:    invoice.TenantID,
+			Action:      models.AuditActionInvoiceCreated,
+			TargetType:  "invoice",
+			TargetID:    invoice.ID,
+			Success:     true,
+			Details: map[string]interface{}{
+				"direction": invoice.Direction,
+				"currency":  invoice.Currency,
+				"lines":     len(invoice.Lines),
+			},
+		})
+	}
+
+	return nil
+}
+
+// formatList formats a slice of strings for display
+func formatList(items []string) string {
+	if len(items) == 0 {
+		return ""
+	}
+	if len(items) == 1 {
+		return items[0]
+	}
+	if len(items) == 2 {
+		return items[0] + " and " + items[1]
+	}
+
+	result := ""
+	for i, item := range items {
+		if i > 0 {
+			result += ", "
+		}
+		if i == len(items)-1 {
+			result += "and "
+		}
+		result += item
+	}
+	return result
 }
