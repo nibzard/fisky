@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"math"
 	"testing"
 	"time"
 
@@ -290,6 +291,75 @@ func TestCalculateTotals_WithAllowances(t *testing.T) {
 	expectedNetAmount := 950.0 // 1000 - 50
 	if totals.NetAmount != expectedNetAmount {
 		t.Errorf("expected net amount %.2f, got %.2f", expectedNetAmount, totals.NetAmount)
+	}
+}
+
+func TestCalculateTotals_VATRoundingPerCategory(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := createValidTestInvoice()
+	invoice.Lines = []models.InvoiceLine{
+		{
+			ID:          1,
+			Description: "Micro item A",
+			Quantity:    1,
+			Unit:        "EA",
+			UnitPrice:   0.01,
+			KPDCode:     "620200",
+			VATCategory: models.VATCategoryStandard,
+			VATRate:     25,
+			NetAmount:   0.01,
+		},
+		{
+			ID:          2,
+			Description: "Micro item B",
+			Quantity:    1,
+			Unit:        "EA",
+			UnitPrice:   0.01,
+			KPDCode:     "620200",
+			VATCategory: models.VATCategoryStandard,
+			VATRate:     25,
+			NetAmount:   0.01,
+		},
+		{
+			ID:          3,
+			Description: "Micro item C",
+			Quantity:    1,
+			Unit:        "EA",
+			UnitPrice:   0.01,
+			KPDCode:     "620200",
+			VATCategory: models.VATCategoryStandard,
+			VATRate:     25,
+			NetAmount:   0.01,
+		},
+	}
+
+	totals := service.CalculateTotals(invoice)
+
+	if !amountsEqual(totals.LineTotal, 0.03) {
+		t.Errorf("expected line total 0.03, got %.4f", totals.LineTotal)
+	}
+	if !amountsEqual(totals.TaxTotal, 0.01) {
+		t.Errorf("expected tax total 0.01, got %.4f", totals.TaxTotal)
+	}
+
+	if len(invoice.TaxBreakdown) != 1 {
+		t.Fatalf("expected 1 tax breakdown entry, got %d", len(invoice.TaxBreakdown))
+	}
+	breakdown := invoice.TaxBreakdown[0]
+	if !amountsEqual(breakdown.TaxableAmount, 0.03) {
+		t.Errorf("expected taxable amount 0.03, got %.4f", breakdown.TaxableAmount)
+	}
+	if !amountsEqual(breakdown.TaxAmount, 0.01) {
+		t.Errorf("expected tax amount 0.01, got %.4f", breakdown.TaxAmount)
+	}
+
+	perLineTax := 0.0
+	for _, line := range invoice.Lines {
+		perLineTax += roundCurrency(line.NetAmount * (line.VATRate / 100))
+	}
+	if amountsEqual(perLineTax, totals.TaxTotal) {
+		t.Errorf("expected per-line VAT %.2f to differ from total VAT %.2f", perLineTax, totals.TaxTotal)
 	}
 }
 
@@ -810,4 +880,8 @@ func contains(slice []string, item string) bool {
 		}
 	}
 	return false
+}
+
+func amountsEqual(expected, actual float64) bool {
+	return math.Abs(expected-actual) < 0.00001
 }

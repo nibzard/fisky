@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
 	"time"
 
 	"fisky/src/internal/models"
@@ -197,16 +198,11 @@ func (s *InvoiceService) CalculateTotals(invoice *models.Invoice) models.Invoice
 func (s *InvoiceService) calculateTotals(invoice *models.Invoice) (models.InvoiceTotals, []models.TaxBreakdown) {
 	totals := models.InvoiceTotals{}
 
-	// Calculate line totals and tax breakdown
 	taxByCategoryAndRate := make(map[string]*models.TaxBreakdown)
 
 	for _, line := range invoice.Lines {
-		// Sum line totals
-		totals.LineTotal += line.NetAmount
-
-		// Calculate line VAT
-		lineVATAmount := line.NetAmount * (line.VATRate / 100)
-		totals.TaxTotal += lineVATAmount
+		lineNet := roundCurrency(line.NetAmount)
+		totals.LineTotal += lineNet
 
 		// Track tax breakdown by category and rate
 		key := taxBreakdownKey(line.VATCategory, line.VATRate)
@@ -214,36 +210,43 @@ func (s *InvoiceService) calculateTotals(invoice *models.Invoice) (models.Invoic
 			taxByCategoryAndRate[key] = &models.TaxBreakdown{
 				Category:      line.VATCategory,
 				Rate:          line.VATRate,
-				TaxableAmount: line.NetAmount,
-				TaxAmount:     lineVATAmount,
+				TaxableAmount: lineNet,
 			}
 		} else {
-			tax.TaxableAmount += line.NetAmount
-			tax.TaxAmount += lineVATAmount
+			tax.TaxableAmount += lineNet
 		}
 	}
 
+	totals.LineTotal = roundCurrency(totals.LineTotal)
+
 	// Sum document-level allowances
 	for _, allowance := range invoice.Allowances {
-		totals.AllowanceTotal += allowance.Amount
+		totals.AllowanceTotal += roundCurrency(allowance.Amount)
 	}
+	totals.AllowanceTotal = roundCurrency(totals.AllowanceTotal)
 
 	// Sum document-level charges
 	for _, charge := range invoice.Charges {
-		totals.ChargeTotal += charge.Amount
+		totals.ChargeTotal += roundCurrency(charge.Amount)
 	}
+	totals.ChargeTotal = roundCurrency(totals.ChargeTotal)
 
 	// Calculate net amount (line total - allowances + charges)
-	totals.NetAmount = totals.LineTotal - totals.AllowanceTotal + totals.ChargeTotal
-
-	// Calculate gross amount (net + tax)
-	totals.GrossAmount = totals.NetAmount + totals.TaxTotal
+	totals.NetAmount = roundCurrency(totals.LineTotal - totals.AllowanceTotal + totals.ChargeTotal)
 
 	// Build tax breakdown slice
 	breakdown := make([]models.TaxBreakdown, 0, len(taxByCategoryAndRate))
 	for _, tax := range taxByCategoryAndRate {
+		tax.TaxableAmount = roundCurrency(tax.TaxableAmount)
+		tax.TaxAmount = roundCurrency(tax.TaxableAmount * (tax.Rate / 100))
+		totals.TaxTotal += tax.TaxAmount
 		breakdown = append(breakdown, *tax)
 	}
+
+	totals.TaxTotal = roundCurrency(totals.TaxTotal)
+
+	// Calculate gross amount (net + tax)
+	totals.GrossAmount = roundCurrency(totals.NetAmount + totals.TaxTotal)
 
 	return totals, breakdown
 }
@@ -425,6 +428,10 @@ func withinTolerance(expected, actual float64) bool {
 	return diff <= calculationTolerance
 }
 
+func roundCurrency(amount float64) float64 {
+	return math.Round(amount*100) / 100
+}
+
 func taxBreakdownKey(category models.VATCategory, rate float64) string {
 	return fmt.Sprintf("%s_%.2f", category, rate)
 }
@@ -573,7 +580,7 @@ func (s *InvoiceService) AddLineFromCatalog(ctx context.Context, invoice *models
 	line := product.ToInvoiceLine()
 	line.ID = len(invoice.Lines) + 1
 	line.Quantity = quantity
-	line.NetAmount = quantity * line.UnitPrice
+	line.NetAmount = roundCurrency(quantity * line.UnitPrice)
 
 	// Add to invoice
 	invoice.Lines = append(invoice.Lines, *line)
@@ -607,7 +614,7 @@ func (s *InvoiceService) AddCustomLine(invoice *models.Invoice, line models.Invo
 
 	// Set line ID and calculate net amount
 	line.ID = len(invoice.Lines) + 1
-	line.NetAmount = line.Quantity * line.UnitPrice
+	line.NetAmount = roundCurrency(line.Quantity * line.UnitPrice)
 
 	// Add to invoice
 	invoice.Lines = append(invoice.Lines, line)
@@ -627,7 +634,7 @@ func (s *InvoiceService) UpdateLine(invoice *models.Invoice, lineIndex int, upda
 
 	// Preserve the line ID
 	updates.ID = lineIndex + 1
-	updates.NetAmount = updates.Quantity * updates.UnitPrice
+	updates.NetAmount = roundCurrency(updates.Quantity * updates.UnitPrice)
 
 	// Validate KPD if provided
 	if updates.KPDCode != "" && !s.isValidKPD(updates.KPDCode) {

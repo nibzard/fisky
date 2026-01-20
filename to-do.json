@@ -860,7 +860,13 @@
       "id": "T071",
       "title": "VAT calculation rules and rounding tests per line vs total",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T23:00:51Z",
+      "details": "Rounded VAT totals per tax category to 2 decimals and added tests covering per-line vs total rounding behavior.",
+      "files": [
+        "src/internal/service/invoice.go",
+        "src/internal/service/invoice_test.go"
+      ]
     },
     {
       "id": "T072",
