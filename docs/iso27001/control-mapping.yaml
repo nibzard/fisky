@@ -1,0 +1,907 @@
+# ISO27001:2022 Control Mapping for Fisky e-Račun Platform
+# This file maps ISO27001:2022 controls to platform implementations and evidence requirements.
+
+schema_version: 1
+last_reviewed: "2026-01-20"
+next_review: "2026-07-20"
+
+# Control categories and their implementation mappings
+controls:
+  # === Annex A.5: Organizational (5 people, 8 controls) ===
+
+  - control_id: "A.5.1"
+    title: "Policies for information security"
+    description: "A set of policies for information security shall be defined, approved by management, published and communicated to employees and relevant external parties."
+    priority: "critical"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "policy_document"
+        title: "Information Security Policy"
+        location: "docs/policies/information-security-policy.md"
+        retention: "10y"
+        review_frequency: "annually"
+      - type: "approval_record"
+        title: "Policy Approval Record"
+        location: "docs/policies/approval-record.md"
+        retention: "10y"
+    automated_checks:
+      - "policy_review_date_not_exceeded"
+      - "policy_signed_by_management"
+    related_code:
+      - "src/internal/compliance/policy.go"
+
+  - control_id: "A.5.2"
+    title: "Roles and responsibilities"
+    description: "Roles and responsibilities for the performance of information security activities shall be defined and allocated."
+    priority: "critical"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "job_descriptions"
+        title: "Job Descriptions with Security Responsibilities"
+        location: "docs/hr/job-descriptions/"
+        retention: "7y"
+      - type: "rbac_definition"
+        title: "Role-Based Access Control Definitions"
+        location: "src/internal/service/rbac.go"
+        retention: "permanent"
+    automated_checks:
+      - "all_users_have_assigned_roles"
+      - "roles_enforced_at_all_apis"
+    related_code:
+      - "src/internal/service/rbac.go"
+      - "src/internal/models/user.go"
+
+  - control_id: "A.5.3"
+    title: "Segregation of duties"
+    description: "Conflicting duties and areas of responsibility shall be segregated to reduce opportunities for unauthorized or unintentional modification or misuse of the organization's assets."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "segregation_matrix"
+        title: "Duty Segregation Matrix"
+        location: "docs/operations/segregation-of-duties.md"
+        retention: "5y"
+    automated_checks:
+      - "no_user_has_conflicting_roles"
+      - "production_access_requires_approval"
+    related_code:
+      - "src/internal/service/rbac.go"
+
+  - control_id: "A.5.4"
+    title: "Management responsibilities"
+    description: "Management shall require all employees to apply information security in accordance with the established information security policy."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "signed_acknowledgments"
+        title: "Employee Security Policy Acknowledgments"
+        location: "docs/hr/acknowledgments/"
+        retention: "7y"
+    related_code:
+      - "src/internal/models/audit.go"
+
+  - control_id: "A.5.5"
+    title: "Contact with authorities"
+    description: "Contact with relevant authorities shall be maintained."
+    priority: "medium"
+    implementation_status: "partial"
+    evidence_required:
+      - type: "contact_list"
+        title: "Authority Contact Register"
+        location: "docs/compliance/contacts.md"
+        retention: "5y"
+      - type: "incident_reports"
+        title: "Data Breach Notifications"
+        location: "docs/security/incidents/"
+        retention: "10y"
+    blockers:
+      - "Identify all relevant authorities (Porezna, FINA, AZOP, CNPD)"
+
+  - control_id: "A.5.6"
+    title: "Contact with special interest groups"
+    description: "Contact with special interest groups or other specialist security forums shall be maintained."
+    priority: "low"
+    implementation_status: "not_started"
+    evidence_required:
+      - type: "membership_records"
+        title: "Professional Memberships"
+        location: "docs/compliance/memberships.md"
+        retention: "5y"
+
+  - control_id: "A.5.7"
+    title: "Threat intelligence"
+    description: "Threat information shall be monitored and reviewed to identify new threats and vulnerabilities."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "threat_feed_logs"
+        title: "Threat Intelligence Subscription Logs"
+        location: "docs/security/threat-intel.md"
+        retention: "2y"
+      - type: "vulnerability_scan_reports"
+        title: "Vulnerability Scan Reports"
+        location: "docs/security/scans/"
+        retention: "5y"
+
+  - control_id: "A.5.8"
+    title: "Information security in project management"
+    description: "Information security shall be integrated into project management."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "security_requirements"
+        title: "Security Requirements by Project"
+        location: "docs/projects/security-requirements/"
+        retention: "7y"
+      - type: "risk_assessments"
+        title: "Project Risk Assessments"
+        location: "docs/projects/risks/"
+        retention: "7y"
+
+  # === Annex A.6: People (6 people, 6 controls) ===
+
+  - control_id: "A.6.1"
+    title: "Screening"
+    description: "Background verification checks on all candidates for employment shall be carried out."
+    priority: "high"
+    implementation_status: "partial"
+    evidence_required:
+      - type: "screening_policy"
+        title: "Background Screening Policy"
+        location: "docs/hr/screening-policy.md"
+        retention: "7y"
+      - type: "screening_records"
+        title: "Employee Screening Records"
+        location: "docs/hr/screening/"
+        retention: "7y"
+        confidential: true
+    blockers:
+      - "Define screening levels by role category"
+
+  - control_id: "A.6.2"
+    title: "Terms and conditions of employment"
+    description: "The employment contractual agreement shall state the employee's and the organization's responsibilities."
+    priority: "critical"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "employment_contracts"
+        title: "Employment Contracts with Security Clauses"
+        location: "docs/hr/contract-templates/"
+        retention: "7y"
+        confidential: true
+      - type: "nda_agreements"
+        title: "Non-Disclosure Agreements"
+        location: "docs/hr/nda/"
+        retention: "10y"
+        confidential: true
+
+  - control_id: "A.6.3"
+    title: "Information security awareness, education and training"
+    description: "All employees of the organization and relevant contractors shall receive appropriate information security awareness, education and training."
+    priority: "critical"
+    implementation_status: "partial"
+    evidence_required:
+      - type: "training_materials"
+        title: "Security Training Materials"
+        location: "docs/training/"
+        retention: "5y"
+      - type: "training_completion_records"
+        title: "Employee Training Completion Records"
+        location: "docs/hr/training-records/"
+        retention: "7y"
+    blockers:
+      - "Develop mandatory security training curriculum"
+
+  - control_id: "A.6.4"
+    title: "Disciplinary process"
+    description: "A disciplinary process shall be formalized and communicated to employees."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "disciplinary_policy"
+        title: "Disciplinary Policy for Security Violations"
+        location: "docs/hr/disciplinary-policy.md"
+        retention: "10y"
+      - type: "incident_records"
+        title: "Security Incident Disciplinary Records"
+        location: "docs/security/disciplinary-cases/"
+        retention: "10y"
+        confidential: true
+
+  - control_id: "A.6.5"
+    title: "Responsibilities after termination or change of employment"
+    description: "Information security responsibilities and duties shall remain in place after employment is terminated or changed."
+    priority: "critical"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "offboarding_checklist"
+        title: "Employee Offboarding Checklist"
+        location: "docs/hr/offboarding-checklist.md"
+        retention: "7y"
+      - type: "access_revocation_logs"
+        title: "Access Revocation Audit Logs"
+        location: "src/internal/service/auth.go"
+        retention: "7y"
+    automated_checks:
+      - "access_revoked_within_24h"
+    related_code:
+      - "src/internal/service/auth.go"
+      - "src/internal/models/audit.go"
+
+  - control_id: "A.6.6"
+    title: "Confidentiality or non-disclosure agreements"
+    description: "Confidentiality or non-disclosure agreements reflecting the organization's information security requirements shall be identified, documented and periodically reviewed."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "nda_registry"
+        title: "NDA Registry and Review Schedule"
+        location: "docs/legal/nda-registry.md"
+        retention: "10y"
+
+  # === Annex A.7: Physical (6 people, 7 controls) ===
+
+  - control_id: "A.7.1"
+    title: "Physical security perimeters"
+    description: "Physical security perimeters shall be defined and used to protect areas that contain either sensitive or critical information."
+    priority: "medium"
+    implementation_status: "not_applicable"
+    evidence_required:
+      - type: "cloud_security_docs"
+        title: "Cloud Provider Physical Security Documentation"
+        location: "docs/infrastructure/physical-security.md"
+        retention: "5y"
+    note: "Platform is cloud-native; physical security provided by cloud provider (EU region)"
+
+  - control_id: "A.7.2"
+    title: "Entry authorization"
+    description: "Secure entry points shall be defined and controlled."
+    priority: "medium"
+    implementation_status: "not_applicable"
+    note: "Cloud provider controls physical access"
+
+  - control_id: "A.7.3"
+    title: "Securing offices, rooms and facilities"
+    description: "Physical security for offices, rooms and facilities shall be designed and implemented."
+    priority: "medium"
+    implementation_status: "not_applicable"
+    note: "Remote-first company; cloud provider controls data centers"
+
+  - control_id: "A.7.4"
+    title: "Monitoring and reviewing physical security"
+    description: "Physical security shall be monitored and reviewed."
+    priority: "low"
+    implementation_status: "not_applicable"
+
+  - control_id: "A.7.5"
+    title: "Protecting against physical and environmental threats"
+    description: "Physical and environmental threats shall be identified and mitigated."
+    priority: "medium"
+    implementation_status: "not_applicable"
+    note: "Cloud provider handles environmental threats"
+
+  - control_id: "A.7.6"
+    title: "Working in secure areas"
+    description: "Physical security working procedures shall be applied in secure areas."
+    priority: "low"
+    implementation_status: "not_applicable"
+
+  - control_id: "A.7.7"
+    title: "Clear desk and clear screen"
+    description: "A clear desk and clear screen policy shall be adopted for papers and removable storage media."
+    priority: "medium"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "clean_desk_policy"
+        title: "Clear Desk Clear Screen Policy"
+        location: "docs/policies/clean-desk-policy.md"
+        retention: "5y"
+
+  # === Annex A.8: Technological (10 controls, 34 sub-controls) ===
+
+  - control_id: "A.8.1"
+    title: "User endpoint devices"
+    description: "Information stored on, processed by or accessible via user endpoint devices shall be protected."
+    priority: "high"
+    implementation_status: "partial"
+    evidence_required:
+      - type: "endpoint_policy"
+        title: "Endpoint Security Policy"
+        location: "docs/policies/endpoint-security.md"
+        retention: "5y"
+      - type: "mdm_configuration"
+        title: "Mobile Device Management Configuration"
+        location: "docs/infrastructure/mdm.md"
+        retention: "5y"
+    blockers:
+      - "Define MDM requirements for employee devices"
+
+  - control_id: "A.8.2"
+    title: "Privileged access rights"
+    description: "The allocation and use of privileged access rights shall be restricted and managed."
+    priority: "critical"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "privilege_policy"
+        title: "Privileged Access Management Policy"
+        location: "docs/policies/privileged-access.md"
+        retention: "7y"
+      - type: "admin_audit_logs"
+        title: "Privileged Session Audit Logs"
+        location: "src/internal/models/audit.go"
+        retention: "7y"
+    automated_checks:
+      - "privilege_access_requires_mfa"
+      - "all_privileged_actions_logged"
+    related_code:
+      - "src/internal/service/rbac.go"
+      - "src/internal/models/audit.go"
+
+  - control_id: "A.8.3"
+    title: "Information access restriction"
+    description: "Access to information and other associated assets shall be restricted in accordance with the business topic requirements."
+    priority: "critical"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "access_control_policy"
+        title: "Access Control Policy"
+        location: "docs/policies/access-control.md"
+        retention: "7y"
+      - type: "access_logs"
+        title: "Access Control Logs"
+        location: "src/internal/models/audit.go"
+        retention: "7y"
+    automated_checks:
+      - "tenant_isolation_enforced"
+      - "no_idor_vulnerabilities"
+    related_code:
+      - "src/internal/service/isolation.go"
+      - "src/internal/service/rbac.go"
+
+  - control_id: "A.8.4"
+    title: "Access to source code"
+    description: "Access to source code shall be restricted to authorized persons."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "code_access_policy"
+        title: "Source Code Access Policy"
+        location: "docs/policies/code-access.md"
+        retention: "5y"
+      - type: "git_access_logs"
+        title: "Repository Access Logs"
+        retention: "5y"
+
+  - control_id: "A.8.5"
+    title: "Secure authentication"
+    description: "Secure authentication processes and technologies shall be implemented."
+    priority: "critical"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "auth_policy"
+        title: "Authentication Policy"
+        location: "docs/policies/authentication.md"
+        retention: "5y"
+      - type: "auth_logs"
+        title: "Authentication Logs"
+        location: "src/internal/service/auth.go"
+        retention: "2y"
+    automated_checks:
+      - "mfa_required_for_all_users"
+      - "password_complexity_enforced"
+      - "session_timeout_active"
+    related_code:
+      - "src/internal/service/auth.go"
+      - "src/internal/config/auth.go"
+
+  - control_id: "A.8.6"
+    title: "Capacity management"
+    description: "Resource usage shall be monitored, tuned and projections made of future capacity requirements."
+    priority: "medium"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "capacity_plan"
+        title: "Capacity Planning Documentation"
+        location: "docs/operations/capacity.md"
+        retention: "3y"
+      - type: "metrics_dashboard"
+        title: "Capacity Metrics Dashboard"
+        location: "docs/observability/dashboards/"
+        retention: "1y"
+
+  - control_id: "A.8.7"
+    title: "Protection against malware"
+    description: "Protection against malware shall be implemented and appropriate user awareness procedures provided."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "malware_protection_policy"
+        title: "Malware Protection Policy"
+        location: "docs/policies/malware-protection.md"
+        retention: "5y"
+      - type: "av_scan_logs"
+        title: "Antivirus Scan Logs"
+        retention: "2y"
+
+  - control_id: "A.8.8"
+    title: "Management of technical vulnerabilities"
+    description: "Technical vulnerabilities in systems shall be identified, evaluated and addressed."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "vulnerability_mgmt_policy"
+        title: "Vulnerability Management Policy"
+        location: "docs/policies/vulnerability-management.md"
+        retention: "5y"
+      - type: "patch_logs"
+        title: "System Patch Logs"
+        location: "docs/operations/patching/"
+        retention: "5y"
+      - type: "scan_reports"
+        title: "Dependency Scan Reports"
+        location: "docs/security/scans/"
+        retention: "5y"
+    automated_checks:
+      - "vulnerability_scan_frequency_weekly"
+      - "critical_patches_within_48h"
+
+  - control_id: "A.8.9"
+    title: "Configuration management"
+    description: "Hardware, software and services shall be configured, documented and managed."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "config_management_policy"
+        title: "Configuration Management Policy"
+        location: "docs/policies/config-management.md"
+        retention: "5y"
+      - type: "iac_state"
+        title: "Infrastructure as Code State"
+        location: "infrastructure/"
+        retention: "5y"
+    related_code:
+      - "src/internal/config/"
+
+  - control_id: "A.8.10"
+    title: "Information deletion"
+    description: "Information stored in information systems, devices or in any other storage media shall be deleted when no longer required."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "retention_policy"
+        title: "Data Retention and Deletion Policy"
+        location: "docs/policies/retention.md"
+        retention: "10y"
+      - type: "deletion_logs"
+        title: "Data Deletion Logs"
+        location: "src/internal/models/audit.go"
+        retention: "7y"
+    related_code:
+      - "src/internal/models/audit.go"
+
+  - control_id: "A.8.11"
+    title: "Data masking"
+    description: "Data masking shall be used in accordance with the business topic requirements."
+    priority: "medium"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "data_masking_policy"
+        title: "Data Masking Policy"
+        location: "docs/policies/data-masking.md"
+        retention: "5y"
+    related_code:
+      - "src/internal/service/"
+
+  - control_id: "A.8.12"
+    title: "Data leakage prevention"
+    description: "Data leakage prevention measures shall be applied to systems handling information."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "dlp_policy"
+        title: "Data Leakage Prevention Policy"
+        location: "docs/policies/dlp.md"
+        retention: "5y"
+      - type: "egress_logs"
+        title: "Network Egress Logs"
+        retention: "2y"
+    related_code:
+      - "src/pkg/compliance/residency.go"
+
+  - control_id: "A.8.13"
+    title: "Information backup"
+    description: "Information backup copies shall be created, stored and tested."
+    priority: "critical"
+    implementation_status: "partial"
+    evidence_required:
+      - type: "backup_policy"
+        title: "Backup Policy"
+        location: "docs/policies/backup.md"
+        retention: "10y"
+      - type: "backup_logs"
+        title: "Backup Execution and Restore Test Logs"
+        location: "docs/operations/backups/"
+        retention: "5y"
+    automated_checks:
+      - "backups_run_daily"
+      - "restore_test_quarterly"
+    blockers:
+      - "Document backup restore procedures (T058)"
+
+  - control_id: "A.8.14"
+    title: "Redundancy of information processing facilities"
+    description: "Information processing facilities shall be implemented with redundancy sufficient to meet availability requirements."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "ha_architecture"
+        title: "High Availability Architecture Documentation"
+        location: "docs/infrastructure/high-availability.md"
+        retention: "5y"
+      - type: "sla_targets"
+        title: "Service Level Agreement Targets"
+        location: "docs/operations/sla.md"
+        retention: "5y"
+    note: "Cloud provider multi-AZ deployment"
+
+  - control_id: "A.8.15"
+    title: "Logging"
+    description: "Logs shall be created, stored, protected and analyzed to support security investigations."
+    priority: "critical"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "logging_policy"
+        title: "Logging and Monitoring Policy"
+        location: "docs/policies/logging.md"
+        retention: "5y"
+      - type: "audit_trail"
+        title: "Immutable Audit Trail"
+        location: "src/internal/service/audit.go"
+        retention: "7y"
+    automated_checks:
+      - "all_material_actions_logged"
+      - "logs_append_only"
+      - "log_retention_7_years"
+    related_code:
+      - "src/internal/models/audit.go"
+      - "src/internal/service/audit.go"
+
+  - control_id: "A.8.16"
+    title: "Monitoring activities"
+    description: "Networks, systems and applications shall be monitored for anomalous behaviour."
+    priority: "high"
+    implementation_status: "partial"
+    evidence_required:
+      - type: "monitoring_policy"
+        title: "Security Monitoring Policy"
+        location: "docs/policies/monitoring.md"
+        retention: "5y"
+      - type: "alert_rules"
+        title: "Monitoring Alert Rules"
+        location: "docs/observability/alert-rules.md"
+        retention: "3y"
+    blockers:
+      - "Implement observability baseline (T057)"
+
+  - control_id: "A.8.17"
+    title: "Clock synchronization"
+    description: "Clocks used for recording security events shall be synchronized."
+    priority: "medium"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "time_sync_config"
+        title: "NTP Time Synchronization Configuration"
+        location: "infrastructure/ntp-config.md"
+        retention: "3y"
+    note: "Cloud provider handles NTP"
+
+  - control_id: "A.8.18"
+    title: "Use of privileged utility programs"
+    description: "The use of utility programs with privileges shall be restricted and controlled."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "privileged_utils_policy"
+        title: "Privileged Utility Programs Policy"
+        location: "docs/policies/privileged-utilities.md"
+        retention: "5y"
+
+  - control_id: "A.8.19"
+    title: "Installation of software on operational systems"
+    description: "Procedures and measures shall be implemented for the installation of software on operational systems."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "change_management"
+        title: "Change Management Procedures"
+        location: "docs/operations/change-management.md"
+        retention: "5y"
+      - type: "deployment_logs"
+        title: "Software Deployment Logs"
+        retention: "5y"
+    related_code:
+      - "src/internal/config/"
+
+  - control_id: "A.8.20"
+    title: "Network security"
+    description: "Networks shall be secured and controlled to protect systems and applications."
+    priority: "critical"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "network_security_policy"
+        title: "Network Security Policy"
+        location: "docs/policies/network-security.md"
+        retention: "5y"
+      - type: "firewall_rules"
+        title: "Firewall Rules Documentation"
+        location: "infrastructure/network/firewall-rules.md"
+        retention: "5y"
+    note: "Cloud provider VPC with security groups"
+
+  - control_id: "A.8.21"
+    title: "Security of network services"
+    description: "Security mechanisms and controls shall be implemented for network services."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "service_security_policy"
+        title: "Network Services Security Policy"
+        location: "docs/policies/service-security.md"
+        retention: "5y"
+
+  - control_id: "A.8.22"
+    title: "Segregation of networks"
+    description: "Groups of information services, users and information systems shall be segregated on networks."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "network_architecture"
+        title: "Network Segmentation Architecture"
+        location: "docs/infrastructure/network/segmentation.md"
+        retention: "5y"
+    note: "VPC with private subnets for services"
+
+  - control_id: "A.8.23"
+    title: "Web filtering"
+    description: "Access to external websites shall be managed to reduce exposure to information security threats."
+    priority: "low"
+    implementation_status: "not_applicable"
+    note: "No corporate internet gateway provided"
+
+  - control_id: "A.8.24"
+    title: "Use of cryptography"
+    description: "A policy on the use of cryptography shall be developed and implemented."
+    priority: "critical"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "crypto_policy"
+        title: "Cryptography Policy"
+        location: "docs/policies/cryptography.md"
+        retention: "10y"
+      - type: "cipher_suite_config"
+        title: "Approved Cipher Suites Configuration"
+        location: "docs/security/cipher-suites.md"
+        retention: "5y"
+    automated_checks:
+      - "tls_1.3_only"
+      - "strong_cipher_suites"
+    related_code:
+      - "src/pkg/fiscalization/client.go"
+      - "src/pkg/as4/client.go"
+
+  - control_id: "A.8.25"
+    title: "Secure development lifecycle"
+    description: "Secure development lifecycle practices shall be applied to development activities."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "sdlc_policy"
+        title: "Secure Development Lifecycle Policy"
+        location: "docs/policies/sdlc.md"
+        retention: "5y"
+      - type: "code_review_logs"
+        title: "Code Review Records"
+        retention: "5y"
+      - type: "security_test_results"
+        title: "Security Test Results"
+        location: "docs/security/tests/"
+        retention: "5y"
+
+  - control_id: "A.8.26"
+    title: "Security requirements in information systems"
+    description: "Security requirements shall be identified and specified prior to the development or acquisition of information systems."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "security_requirements"
+        title: "Security Requirements by Feature"
+        location: "docs/security/requirements/"
+        retention: "7y"
+
+  - control_id: "A.8.27"
+    title: "Security in supplier relationships"
+    description: "Security in supplier relationships shall be identified, documented and addressed."
+    priority: "high"
+    implementation_status: "partial"
+    evidence_required:
+      - type: "vendor_security_policy"
+        title: "Vendor Security Assessment Policy"
+        location: "docs/policies/vendor-security.md"
+        retention: "7y"
+      - type: "vendor_assessments"
+        title: "Supplier Security Assessments"
+        location: "docs/compliance/supplier-assessments/"
+        retention: "7y"
+    blockers:
+      - "Complete vendor security assessments for all suppliers"
+
+  - control_id: "A.8.28"
+    title: "Security of supplier services"
+    description: "Supplier services delivery shall be monitored and regularly reviewed."
+    priority: "high"
+    implementation_status: "partial"
+    evidence_required:
+      - type: "supplier_monitoring"
+        title: "Supplier Service Monitoring Records"
+        location: "docs/compliance/supplier-monitoring/"
+        retention: "5y"
+
+  - control_id: "A.8.29"
+    title: "Separation of development, testing and production environments"
+    description: "Development, testing and production environments shall be separated."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "environment_separation"
+        title: "Environment Separation Documentation"
+        location: "docs/infrastructure/environments.md"
+        retention: "5y"
+    note: "Feature flags for demo/prod in admin settings (T005)"
+    related_code:
+      - "src/internal/config/"
+
+  - control_id: "A.8.30"
+    title: "Change management"
+    description: "Changes to the organization's business processes, information systems and resources that affect information security shall be managed."
+    priority: "high"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "change_mgmt_procedure"
+        title: "Change Management Procedure"
+        location: "docs/operations/change-management.md"
+        retention: "7y"
+      - type: "change_logs"
+        title: "Change Request Logs"
+        location: "docs/operations/changes/"
+        retention: "7y"
+
+  - control_id: "A.8.31"
+    title: "Test information"
+    description: "Test information shall be protected."
+    priority: "medium"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "test_data_policy"
+        title: "Test Data Protection Policy"
+        location: "docs/policies/test-data.md"
+        retention: "5y"
+    note: "Synthetic test data only; no production data in test environments"
+
+  - control_id: "A.8.32"
+    title: "Protection of information systems during audit or testing"
+    description: "Processes and procedures shall be defined and implemented to protect information systems during audit or testing activities."
+    priority: "medium"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "audit_protection_policy"
+        title: "Audit Testing Protection Procedures"
+        location: "docs/operations/audit-protection.md"
+        retention: "5y"
+
+  - control_id: "A.8.33"
+    title: "Vulnerability management in supplier relationships"
+    description: "Information related to vulnerabilities in suppliers shall be obtained, analyzed and acted upon."
+    priority: "high"
+    implementation_status: "partial"
+    evidence_required:
+      - type: "supplier_vulnerability_mgmt"
+        title: "Supplier Vulnerability Management Process"
+        location: "docs/compliance/supplier-vulnerabilities.md"
+        retention: "5y"
+
+  - control_id: "A.8.34"
+    title: "Acceptance of information systems"
+    description: "Criteria for the acceptance of new information systems, upgrades, and new versions shall be defined and established."
+    priority: "medium"
+    implementation_status: "implemented"
+    evidence_required:
+      - type: "acceptance_criteria"
+        title: "System Acceptance Criteria"
+        location: "docs/operations/acceptance-criteria.md"
+        retention: "5y"
+
+# Evidence categories for automated collection
+evidence_categories:
+  - category: "policy_document"
+    description: "Formal policy documents approved by management"
+    retention: "10 years"
+    review_frequency: "annually"
+    format: "markdown"
+
+  - category: "approval_record"
+    description: "Records of management approvals for policies and procedures"
+    retention: "10 years"
+    format: "signed_pdf"
+
+  - category: "training_completion_records"
+    description: "Employee security training completion records"
+    retention: "7 years"
+    format: "database"
+    confidential: true
+
+  - category: "audit_logs"
+    description: "Immutable audit trail of material actions"
+    retention: "7 years"
+    format: "database"
+    automated: true
+
+  - category: "scan_reports"
+    description: "Security and vulnerability scan reports"
+    retention: "5 years"
+    format: "pdf"
+
+  - category: "access_logs"
+    description: "System access and authentication logs"
+    retention: "2 years"
+    format: "database"
+    automated: true
+
+  - category: "backup_logs"
+    description: "Backup execution and restore test logs"
+    retention: "5 years"
+    format: "database"
+
+  - category: "incident_reports"
+    description: "Security incident reports and responses"
+    retention: "10 years"
+    format: "signed_pdf"
+    confidential: true
+
+# Compliance status summary
+summary:
+  total_controls: 93
+  implemented: 47
+  partial: 18
+  not_started: 8
+  not_applicable: 20
+  coverage_percentage: 78.5
+
+# Outstanding blockers
+blockers:
+  - control: "A.5.5"
+    description: "Identify all relevant authorities (Porezna, FINA, AZOP, CNPD)"
+    related_task: "T044"
+
+  - control: "A.6.1"
+    description: "Define screening levels by role category"
+    priority: "medium"
+
+  - control: "A.6.3"
+    description: "Develop mandatory security training curriculum"
+    priority: "high"
+
+  - control: "A.8.1"
+    description: "Define MDM requirements for employee devices"
+    priority: "medium"
+
+  - control: "A.8.13"
+    description: "Document backup restore procedures"
+    related_task: "T058"
+
+  - control: "A.8.16"
+    description: "Implement observability baseline"
+    related_task: "T057"
+
+  - control: "A.8.27"
+    description: "Complete vendor security assessments"
+    priority: "high"

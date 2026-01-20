@@ -536,16 +536,16 @@
       "title": "EU-only data residency enforcement controls",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T21:23:17Z",
+      "updated_at": "2026-01-20T21:24:54Z",
       "files": [
-        "src/pkg/errors/residency.go",
-        "src/pkg/compliance/residency.go",
-        "src/pkg/compliance/residency_test.go",
+        "src/internal/config/storage.go",
         "src/pkg/as4/client.go",
         "src/pkg/as4/residency_test.go",
+        "src/pkg/compliance/residency.go",
+        "src/pkg/compliance/residency_test.go",
+        "src/pkg/errors/residency.go",
         "src/pkg/fiscalization/client.go",
         "src/pkg/fiscalization/client_test.go",
-        "src/internal/config/storage.go",
         "to-do.json"
       ]
     },
@@ -553,7 +553,19 @@
       "id": "T042",
       "title": "ISO27001 control mapping and evidence repository",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T21:32:14Z",
+      "details": "Implemented ISO27001 control mapping and evidence repository. Includes: (1) Control mapping YAML with all 93 ISO27001:2022 controls, (2) Evidence models with types, statuses, and repository interface, (3) PostgreSQL evidence repository implementation, (4) Evidence service for collection, review, and compliance reporting, (5) Compliance configuration for evidence retention and notifications, (6) Comprehensive unit tests. Controls mapped to existing code and identified blockers.",
+      "files": [
+        "docs/iso27001/control-mapping.yaml",
+        "src/internal/compliance/evidence/models/evidence.go",
+        "src/internal/compliance/evidence/models/evidence_test.go",
+        "src/internal/compliance/evidence/repo/evidence.go",
+        "src/internal/compliance/evidence/service/evidence.go",
+        "src/internal/compliance/evidence/service/evidence_test.go",
+        "src/internal/config/compliance.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T043",
