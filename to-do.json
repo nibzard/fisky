@@ -572,7 +572,7 @@
       "title": "Accountant portal multi-tenant view and exports",
       "priority": 2,
       "status": "done",
-      "updated_at": "2026-01-20T23:43:03Z",
+      "updated_at": "2026-01-20T23:44:01Z",
       "files": [
         "src/internal/models/accountant_portal.go",
         "src/internal/service/accountant_portal.go",
@@ -679,7 +679,18 @@
       "id": "T047",
       "title": "Certificate expiry monitoring and alerting",
       "priority": 2,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-21T10:30:00Z",
+      "details": "Implemented certificate expiry monitoring and alerting with 60/30/14/7 day thresholds. Includes: (1) CertificateMonitorService for scheduled expiry checks, (2) AlertRepository for persistence, (3) AlertSeverity (critical/warning/notice) and AlertStatus (active/acked/resolved) models, (4) Alert creation, update, acknowledgment, and resolution APIs, (5) Tenant and platform alert summaries, (6) Database schema documentation, (7) Comprehensive unit tests.",
+      "files": [
+        "src/internal/models/certificate_alert.go",
+        "src/internal/service/certificate_monitor.go",
+        "src/internal/service/certificate_monitor_test.go",
+        "src/internal/repo/alert.go",
+        "src/internal/repo/certificate.go",
+        "docs/operations/certificate-alerts-schema.md",
+        "to-do.json"
+      ]
     },
     {
       "id": "T048",

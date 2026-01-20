@@ -406,6 +406,70 @@ func (r *CertificateRepository) GetExpiringCertificates(ctx context.Context, bef
 	return certs, nil
 }
 
+// GetAllActive retrieves all active certificates across all tenants
+func (r *CertificateRepository) GetAllActive(ctx context.Context) ([]*models.Certificate, error) {
+	query := `
+		SELECT id, tenant_id, created_at, updated_at,
+			type, status, storage_type, storage_path,
+			common_name, organization, organizational_unit, country, oib,
+			not_before, not_after,
+			key_type, key_bits, key_id, key_storage,
+			issuer_common_name, issuer_organization, is_self_signed,
+			serial_number, sha256_fingerprint, pem_hash,
+			key_usage, ext_key_usage,
+			rotation_of_id, rotated_by_id, rotation_started_at, rotation_completed_at,
+			created_by, last_used_at, revoked_at, revoked_by, revoke_reason,
+			description, tags
+		FROM certificates
+		WHERE status = 'active'
+		ORDER BY not_after ASC
+	`
+
+	rows, err := r.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query active certificates: %w", err)
+	}
+	defer rows.Close()
+
+	var certs []*models.Certificate
+	for rows.Next() {
+		var cert models.Certificate
+		var tagsJSON, keyUsageJSON, extKeyUsageJSON []byte
+
+		err := rows.Scan(
+			&cert.ID, &cert.TenantID, &cert.CreatedAt, &cert.UpdatedAt,
+			&cert.Type, &cert.Status, &cert.StorageType, &cert.StoragePath,
+			&cert.CommonName, &cert.Organization, &cert.OrganizationalUnit, &cert.Country, &cert.OIB,
+			&cert.NotBefore, &cert.NotAfter,
+			&cert.KeyType, &cert.KeyBits, &cert.KeyID, &cert.KeyStorage,
+			&cert.IssuerCommonName, &cert.IssuerOrganization, &cert.IsSelfSigned,
+			&cert.serialNumber, &cert.SHA256Fingerprint, &cert.PEMHash,
+			&keyUsageJSON, &extKeyUsageJSON,
+			&cert.RotationOfID, &cert.RotatedByID, &cert.RotationStartedAt, &cert.RotationCompletedAt,
+			&cert.CreatedBy, &cert.LastUsedAt, &cert.RevokedAt, &cert.RevokedBy, &cert.RevokeReason,
+			&cert.Description, &tagsJSON,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan active certificate: %w", err)
+		}
+
+		// Deserialize JSON fields
+		if len(tagsJSON) > 0 {
+			json.Unmarshal(tagsJSON, &cert.Tags)
+		}
+		if len(keyUsageJSON) > 0 {
+			json.Unmarshal(keyUsageJSON, &cert.KeyUsage)
+		}
+		if len(extKeyUsageJSON) > 0 {
+			json.Unmarshal(extKeyUsageJSON, &cert.ExtKeyUsage)
+		}
+
+		certs = append(certs, &cert)
+	}
+
+	return certs, nil
+}
+
 // Revoke revokes a certificate
 func (r *CertificateRepository) Revoke(ctx context.Context, tenantID, id string, revokedBy string, reason string) error {
 	query := `
