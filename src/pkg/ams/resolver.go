@@ -4,10 +4,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base32"
+	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 	"time"
+
+	apperrors "fisky/src/pkg/errors"
 )
 
 // Environment represents the AMS environment (demo or production)
@@ -35,6 +39,8 @@ const (
 	// Code9934 is the ISO6523 code for Croatian OIB
 	Code9934 ISO6523Code = "9934"
 )
+
+var errNoNAPTR = errors.New("no NAPTR records found")
 
 // Config holds configuration for the AMS resolver
 type Config struct {
@@ -166,6 +172,10 @@ func (r *Resolver) Lookup(oib string) (string, error) {
 // LookupWithCode performs an AMS lookup for a recipient by OIB
 // using a specific ISO6523 code.
 func (r *Resolver) LookupWithCode(oib string, code ISO6523Code) (string, error) {
+	if strings.TrimSpace(oib) == "" {
+		return "", apperrors.NewAMSInvalidIdentifierError(oib, "OIB is required")
+	}
+
 	// Build participant identifier
 	participantID := BuildParticipantIdentifier(oib, code)
 
@@ -179,7 +189,7 @@ func (r *Resolver) LookupWithCode(oib string, code ISO6523Code) (string, error) 
 
 	// Check negative cache
 	if r.checkNegativeCache(queryName) {
-		return "", fmt.Errorf("participant not found in AMS (cached)")
+		return "", apperrors.NewAMSNotFoundError(oib)
 	}
 
 	// Perform DNS NAPTR query
@@ -187,7 +197,18 @@ func (r *Resolver) LookupWithCode(oib string, code ISO6523Code) (string, error) 
 	if err != nil {
 		// Cache negative result
 		r.setNegativeCache(queryName)
-		return "", fmt.Errorf("AMS lookup failed: %w", err)
+		if errors.Is(err, errNoNAPTR) {
+			return "", apperrors.NewAMSNotFoundError(oib)
+		}
+		var dnsErr *net.DNSError
+		if errors.As(err, &dnsErr) && dnsErr.IsNotFound {
+			return "", apperrors.NewAMSNotFoundError(oib)
+		}
+		var invalidResp *apperrors.ErrAMSInvalidResponse
+		if errors.As(err, &invalidResp) {
+			return "", invalidResp
+		}
+		return "", apperrors.NewAMSDNSQueryError(queryName, err.Error())
 	}
 
 	// Cache positive result
@@ -218,14 +239,14 @@ func (r *Resolver) performDNSQuery(queryName string) (string, error) {
 	}
 
 	if len(records) == 0 {
-		return "", fmt.Errorf("no NAPTR records found for %s", queryName)
+		return "", errNoNAPTR
 	}
 
 	// Extract MPS URL from the first NAPTR record
 	// The record format is defined by the AMS specification
 	metadataURL, err := extractMPSURL(records)
 	if err != nil {
-		return "", err
+		return "", apperrors.NewAMSInvalidResponseError(err.Error())
 	}
 
 	return metadataURL, nil

@@ -270,13 +270,13 @@ type SMPExtension struct {
 func (c *Client) LookupEndpoint(ctx context.Context, mpsURL string) (*EndpointInfo, error) {
 	// Validate URL
 	if !strings.HasPrefix(mpsURL, "http://") && !strings.HasPrefix(mpsURL, "https://") {
-		return nil, fmt.Errorf("invalid MPS URL: %s", mpsURL)
+		return nil, NewMPSInvalidURLError(mpsURL)
 	}
 
 	// Check circuit breaker
 	cb := c.getCircuitBreaker(mpsURL)
 	if !cb.allow() {
-		return nil, fmt.Errorf("circuit breaker is open for MPS endpoint: %s", mpsURL)
+		return nil, NewMPSCircuitBreakerOpenError(mpsURL)
 	}
 
 	// Attempt lookup with retries
@@ -334,11 +334,11 @@ func (c *Client) lookupEndpoint(ctx context.Context, mpsURL string) (*EndpointIn
 
 	// Check status code
 	if resp.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("recipient metadata not found at MPS")
+		return nil, NewMPSNotFoundError(mpsURL)
 	}
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("MPS returned status %d: %s", resp.StatusCode, string(body))
+		return nil, NewMPSLookupError(mpsURL, fmt.Sprintf("status %d: %s", resp.StatusCode, string(body)))
 	}
 
 	// Read and parse response
@@ -349,7 +349,7 @@ func (c *Client) lookupEndpoint(ctx context.Context, mpsURL string) (*EndpointIn
 
 	info, err := parseSMPMetadata(body)
 	if err != nil {
-		return nil, fmt.Errorf("failed to parse SMP metadata: %w", err)
+		return nil, NewMPSInvalidResponseError(err.Error())
 	}
 
 	info.RawMetadata = body

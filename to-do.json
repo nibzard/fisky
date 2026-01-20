@@ -233,7 +233,7 @@
       "title": "MPS client for recipient endpoint lookup",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T18:21:36Z",
+      "updated_at": "2026-01-20T18:22:03Z",
       "files": [
         "src/pkg/mps/client.go",
         "src/pkg/mps/client_test.go",
@@ -244,7 +244,15 @@
       "id": "T019",
       "title": "Can I send as eRacun API and UI",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T18:33:37Z",
+      "details": "Implemented DeliveryService that combines AMS resolver and MPS client to determine eRačun deliverability. The service provides CheckDeliverability API that returns structured deliverability results with reason codes and UI guidance.",
+      "files": [
+        "src/internal/service/delivery.go",
+        "src/internal/service/delivery_test.go",
+        "src/pkg/mps/client.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T020",
