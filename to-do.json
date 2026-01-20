@@ -312,7 +312,12 @@
       "id": "T024",
       "title": "AS4 failure handling, retries, and idempotency",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T19:09:29Z",
+      "files": [
+        "src/pkg/as4/client.go",
+        "src/pkg/as4/client_test.go"
+      ]
     },
     {
       "id": "T025",

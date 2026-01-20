@@ -2,6 +2,9 @@ package as4
 
 import (
 	"context"
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -253,6 +256,111 @@ func TestClientIdempotency(t *testing.T) {
 	}
 }
 
+func TestClientSendIdempotentSkipsRequest(t *testing.T) {
+	store := newMockIdempotencyStore()
+	client, err := NewClient(&Config{
+		DomibusURL:       "https://domibus.example.com",
+		GatewayID:        "urn:fisky:as4:gateway",
+		GatewayOIB:       "12345678901",
+		IdempotencyStore: store,
+	})
+	if err != nil {
+		t.Fatalf("NewClient() failed: %v", err)
+	}
+
+	req := &SendRequest{
+		TrackingIdentifier:     "idempotent-tracking-123",
+		OriginalSender:          "iso6523-actorid-upis::9934:12345678901",
+		FinalRecipient:          "iso6523-actorid-upis::9934:98765432199",
+		RecipientAS4Endpoint:    "https://recipient.example.com/as4",
+		Payload:                 []byte("<Invoice>...</Invoice>"),
+		PayloadID:               "payload-123",
+	}
+
+	if err := store.Mark(context.Background(), req.TrackingIdentifier); err != nil {
+		t.Fatalf("Mark() failed: %v", err)
+	}
+
+	attempts := 0
+	client.httpClient = &http.Client{
+		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			attempts++
+			return &http.Response{
+				StatusCode: 200,
+				Body:       io.NopCloser(strings.NewReader("ok")),
+				Header:     make(http.Header),
+			}, nil
+		}),
+	}
+
+	resp, err := client.Send(context.Background(), req)
+	if err != nil {
+		t.Fatalf("Send() failed: %v", err)
+	}
+	if !resp.Success {
+		t.Fatalf("Send() expected success for idempotent send, got error: %s", resp.Error)
+	}
+	if resp.Status != models.DeliveryStatusSent {
+		t.Errorf("Send() Status = %s, want %s", resp.Status, models.DeliveryStatusSent)
+	}
+	if attempts != 0 {
+		t.Errorf("Send() attempts = %d, want 0 for idempotent send", attempts)
+	}
+}
+
+func TestClientSendRetriesOnTransientHTTP(t *testing.T) {
+	attempts := 0
+	client, err := NewClient(&Config{
+		DomibusURL:      "https://domibus.example.com",
+		GatewayID:       "urn:fisky:as4:gateway",
+		GatewayOIB:      "12345678901",
+		MaxRetries:      2,
+		RetryBaseDelay:  5 * time.Millisecond,
+		RetryMaxDelay:   20 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatalf("NewClient() failed: %v", err)
+	}
+
+	client.httpClient = &http.Client{
+		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			attempts++
+			if attempts < 3 {
+				return &http.Response{
+					StatusCode: 503,
+					Body:       io.NopCloser(strings.NewReader("service unavailable")),
+					Header:     make(http.Header),
+				}, nil
+			}
+			return &http.Response{
+				StatusCode: 200,
+				Body:       io.NopCloser(strings.NewReader("ok")),
+				Header:     make(http.Header),
+			}, nil
+		}),
+	}
+
+	req := &SendRequest{
+		TrackingIdentifier:     "retry-tracking-123",
+		OriginalSender:          "iso6523-actorid-upis::9934:12345678901",
+		FinalRecipient:          "iso6523-actorid-upis::9934:98765432199",
+		RecipientAS4Endpoint:    "https://recipient.example.com/as4",
+		Payload:                 []byte("<Invoice>...</Invoice>"),
+		PayloadID:               "payload-123",
+	}
+
+	resp, err := client.Send(context.Background(), req)
+	if err != nil {
+		t.Fatalf("Send() failed: %v", err)
+	}
+	if !resp.Success {
+		t.Fatalf("Send() expected success, got error: %s", resp.Error)
+	}
+	if attempts != 3 {
+		t.Errorf("Send() attempts = %d, want 3", attempts)
+	}
+}
+
 func TestFormatPartyID(t *testing.T) {
 	client, _ := NewClient(&Config{
 		DomibusURL: "https://domibus.example.com",
@@ -341,6 +449,12 @@ func TestBuildSOAPEnvelope(t *testing.T) {
 }
 
 // Helper functions
+
+type roundTripperFunc func(req *http.Request) (*http.Response, error)
+
+func (f roundTripperFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
 
 func splitTrackingID(id string) []string {
 	parts := make([]string, 0)
@@ -497,5 +611,396 @@ func createSampleInvoice() *models.Invoice {
 		StatusDelivery:            models.DeliveryStatusDraft,
 		StatusFiscalizationIssuer: models.FiscalizationStatusPending,
 		StatusReporting:           models.ReportingStatusNone,
+	}
+}
+
+func TestSendResponseShouldCreateRetryJob(t *testing.T) {
+	tests := []struct {
+		name     string
+		resp     SendResponse
+		expected bool
+	}{
+		{
+			name: "successful send - no retry job",
+			resp: SendResponse{
+				Success:   true,
+				Retryable: false,
+				ErrorCode: "",
+			},
+			expected: false,
+		},
+		{
+			name: "retryable transient error - create job",
+			resp: SendResponse{
+				Success:   false,
+				Retryable: true,
+				ErrorCode: ErrorCodeTransient,
+			},
+			expected: true,
+		},
+		{
+			name: "retryable timeout - create job",
+			resp: SendResponse{
+				Success:   false,
+				Retryable: true,
+				ErrorCode: ErrorCodeTimeout,
+			},
+			expected: true,
+		},
+		{
+			name: "authentication error - no retry job",
+			resp: SendResponse{
+				Success:   false,
+				Retryable: true,
+				ErrorCode: ErrorCodeAuthentication,
+			},
+			expected: false,
+		},
+		{
+			name: "invalid payload error - no retry job",
+			resp: SendResponse{
+				Success:   false,
+				Retryable: true,
+				ErrorCode: ErrorCodeInvalidPayload,
+			},
+			expected: false,
+		},
+		{
+			name: "not retryable - no retry job",
+			resp: SendResponse{
+				Success:   false,
+				Retryable: false,
+				ErrorCode: ErrorCodeClient,
+			},
+			expected: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.resp.ShouldCreateRetryJob(); got != tt.expected {
+				t.Errorf("ShouldCreateRetryJob() = %v, want %v", got, tt.expected)
+			}
+		})
+	}
+}
+
+func TestSendResponseJobPriority(t *testing.T) {
+	tests := []struct {
+		name     string
+		resp     SendResponse
+		expected int
+	}{
+		{
+			name: "rate limited - lowest priority",
+			resp: SendResponse{ErrorCode: ErrorCodeRateLimited},
+			expected: 1,
+		},
+		{
+			name: "server error - lower priority",
+			resp: SendResponse{ErrorCode: ErrorCodeServer},
+			expected: 3,
+		},
+		{
+			name: "timeout - medium priority",
+			resp: SendResponse{ErrorCode: ErrorCodeTimeout},
+			expected: 5,
+		},
+		{
+			name: "network error - medium priority",
+			resp: SendResponse{ErrorCode: ErrorCodeNetwork},
+			expected: 5,
+		},
+		{
+			name: "transient error - medium priority",
+			resp: SendResponse{ErrorCode: ErrorCodeTransient},
+			expected: 5,
+		},
+		{
+			name: "unknown error - default medium priority",
+			resp: SendResponse{ErrorCode: ErrorCodeUnknown},
+			expected: 5,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.resp.JobPriority(); got != tt.expected {
+				t.Errorf("JobPriority() = %v, want %v", got, tt.expected)
+			}
+		})
+	}
+}
+
+func TestGetErrorInfo(t *testing.T) {
+	tests := []struct {
+		name           string
+		code           ErrorCode
+		wantTitle      string
+		wantCanRetry   bool
+		wantContactSup bool
+	}{
+		{
+			name:           "transient error",
+			code:           ErrorCodeTransient,
+			wantTitle:      "Temporary Connection Issue",
+			wantCanRetry:   true,
+			wantContactSup: false,
+		},
+		{
+			name:           "timeout",
+			code:           ErrorCodeTimeout,
+			wantTitle:      "Request Timeout",
+			wantCanRetry:   true,
+			wantContactSup: false,
+		},
+		{
+			name:           "network error",
+			code:           ErrorCodeNetwork,
+			wantTitle:      "Network Error",
+			wantCanRetry:   true,
+			wantContactSup: false,
+		},
+		{
+			name:           "server error",
+			code:           ErrorCodeServer,
+			wantTitle:      "Service Unavailable",
+			wantCanRetry:   true,
+			wantContactSup: false,
+		},
+		{
+			name:           "rate limited",
+			code:           ErrorCodeRateLimited,
+			wantTitle:      "Too Many Requests",
+			wantCanRetry:   true,
+			wantContactSup: false,
+		},
+		{
+			name:           "client error",
+			code:           ErrorCodeClient,
+			wantTitle:      "Invalid Request",
+			wantCanRetry:   true,
+			wantContactSup: true,
+		},
+		{
+			name:           "invalid payload",
+			code:           ErrorCodeInvalidPayload,
+			wantTitle:      "Invalid Invoice Format",
+			wantCanRetry:   true,
+			wantContactSup: true,
+		},
+		{
+			name:           "authentication error",
+			code:           ErrorCodeAuthentication,
+			wantTitle:      "Authentication Failed",
+			wantCanRetry:   false,
+			wantContactSup: true,
+		},
+		{
+			name:           "unknown error",
+			code:           ErrorCodeUnknown,
+			wantTitle:      "Unknown Error",
+			wantCanRetry:   true,
+			wantContactSup: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			info := GetErrorInfo(tt.code)
+			if info.Title != tt.wantTitle {
+				t.Errorf("GetErrorInfo().Title = %v, want %v", info.Title, tt.wantTitle)
+			}
+			if info.CanRetry != tt.wantCanRetry {
+				t.Errorf("GetErrorInfo().CanRetry = %v, want %v", info.CanRetry, tt.wantCanRetry)
+			}
+			if info.ContactSupport != tt.wantContactSup {
+				t.Errorf("GetErrorInfo().ContactSupport = %v, want %v", info.ContactSupport, tt.wantContactSup)
+			}
+			if info.Description == "" {
+				t.Error("GetErrorInfo().Description should not be empty")
+			}
+			if info.NextAction == "" {
+				t.Error("GetErrorInfo().NextAction should not be empty")
+			}
+		})
+	}
+}
+
+func TestClientClassifyHTTPError(t *testing.T) {
+	client, _ := NewClient(&Config{
+		DomibusURL: "https://domibus.example.com",
+		GatewayID:  "urn:fisky:as4:gateway",
+		GatewayOIB: "12345678901",
+	})
+
+	tests := []struct {
+		name     string
+		status   int
+		expected ErrorCode
+	}{
+		{
+			name:     "request timeout",
+			status:   http.StatusRequestTimeout,
+			expected: ErrorCodeTimeout,
+		},
+		{
+			name:     "too many requests",
+			status:   http.StatusTooManyRequests,
+			expected: ErrorCodeRateLimited,
+		},
+		{
+			name:     "unauthorized",
+			status:   http.StatusUnauthorized,
+			expected: ErrorCodeAuthentication,
+		},
+		{
+			name:     "forbidden",
+			status:   http.StatusForbidden,
+			expected: ErrorCodeAuthentication,
+		},
+		{
+			name:     "bad request",
+			status:   http.StatusBadRequest,
+			expected: ErrorCodeInvalidPayload,
+		},
+		{
+			name:     "unprocessable entity",
+			status:   http.StatusUnprocessableEntity,
+			expected: ErrorCodeInvalidPayload,
+		},
+		{
+			name:     "other client error",
+			status:   http.StatusNotFound,
+			expected: ErrorCodeClient,
+		},
+		{
+			name:     "internal server error",
+			status:   http.StatusInternalServerError,
+			expected: ErrorCodeServer,
+		},
+		{
+			name:     "bad gateway",
+			status:   http.StatusBadGateway,
+			expected: ErrorCodeServer,
+		},
+		{
+			name:     "unknown status",
+			status:   http.StatusCreated,
+			expected: ErrorCodeUnknown,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := client.classifyHTTPError(tt.status)
+			if got != tt.expected {
+				t.Errorf("classifyHTTPError() = %v, want %v", got, tt.expected)
+			}
+		})
+	}
+}
+
+func TestClientSendPopulatesResponseFields(t *testing.T) {
+	attempts := 0
+	client, _ := NewClient(&Config{
+		DomibusURL:      "https://domibus.example.com",
+		GatewayID:       "urn:fisky:as4:gateway",
+		GatewayOIB:      "12345678901",
+		MaxRetries:      1,
+		RetryBaseDelay:  5 * time.Millisecond,
+		RetryMaxDelay:   20 * time.Millisecond,
+	})
+
+	client.httpClient = &http.Client{
+		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			attempts++
+			return &http.Response{
+				StatusCode: 503,
+				Body:       io.NopCloser(strings.NewReader("service unavailable")),
+				Header:     make(http.Header),
+			}, nil
+		}),
+	}
+
+	req := &SendRequest{
+		TrackingIdentifier:     "retry-fields-123",
+		OriginalSender:          "iso6523-actorid-upis::9934:12345678901",
+		FinalRecipient:          "iso6523-actorid-upis::9934:98765432199",
+		RecipientAS4Endpoint:    "https://recipient.example.com/as4",
+		Payload:                 []byte("<Invoice>...</Invoice>"),
+		PayloadID:               "payload-123",
+	}
+
+	resp, err := client.Send(context.Background(), req)
+	if err != nil {
+		t.Fatalf("Send() failed: %v", err)
+	}
+
+	// Verify response fields are populated
+	if resp.Attempts == 0 {
+		t.Error("Send() Attempts should be > 0")
+	}
+	if resp.LastAttemptAt.IsZero() {
+		t.Error("Send() LastAttemptAt should not be zero")
+	}
+	if resp.ErrorCode == "" {
+		t.Error("Send() ErrorCode should be set for failure")
+	}
+	if resp.Timestamp.IsZero() {
+		t.Error("Send() Timestamp should not be zero")
+	}
+}
+
+func TestClientSendHandlesNonRetryableErrors(t *testing.T) {
+	client, _ := NewClient(&Config{
+		DomibusURL:      "https://domibus.example.com",
+		GatewayID:       "urn:fisky:as4:gateway",
+		GatewayOIB:      "12345678901",
+		MaxRetries:      3,
+		RetryBaseDelay:  5 * time.Millisecond,
+		RetryMaxDelay:   20 * time.Millisecond,
+	})
+
+	attempts := 0
+	client.httpClient = &http.Client{
+		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			attempts++
+			// Return 401 Unauthorized - not retryable
+			return &http.Response{
+				StatusCode: http.StatusUnauthorized,
+				Body:       io.NopCloser(strings.NewReader("unauthorized")),
+				Header:     make(http.Header),
+			}, nil
+		}),
+	}
+
+	req := &SendRequest{
+		TrackingIdentifier:     "auth-error-123",
+		OriginalSender:          "iso6523-actorid-upis::9934:12345678901",
+		FinalRecipient:          "iso6523-actorid-upis::9934:98765432199",
+		RecipientAS4Endpoint:    "https://recipient.example.com/as4",
+		Payload:                 []byte("<Invoice>...</Invoice>"),
+		PayloadID:               "payload-123",
+	}
+
+	resp, err := client.Send(context.Background(), req)
+	if err != nil {
+		t.Fatalf("Send() failed: %v", err)
+	}
+
+	// Should only make one attempt for non-retryable error
+	if attempts != 1 {
+		t.Errorf("Send() attempts = %d, want 1 for non-retryable error", attempts)
+	}
+
+	// Verify error code is set correctly
+	if resp.ErrorCode != ErrorCodeAuthentication {
+		t.Errorf("Send() ErrorCode = %v, want %v", resp.ErrorCode, ErrorCodeAuthentication)
+	}
+
+	// Should not be retryable
+	if resp.Retryable {
+		t.Error("Send() Retryable should be false for authentication error")
 	}
 }

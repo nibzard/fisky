@@ -5,15 +5,16 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"strings"
 	"time"
 
 	"fisky/src/internal/models"
-	apperrors "fisky/src/pkg/errors"
 )
 
 // Client handles AS4 message submission to the Domibus gateway.
@@ -26,6 +27,9 @@ type Client struct {
 	enableTLS       bool
 	requestTimeout  time.Duration
 	idempotencyStore IdempotencyStore
+	maxRetries      int
+	retryBaseDelay  time.Duration
+	retryMaxDelay   time.Duration
 }
 
 // Config holds the AS4 client configuration
@@ -47,6 +51,15 @@ type Config struct {
 
 	// IdempotencyStore prevents duplicate sends
 	IdempotencyStore IdempotencyStore
+
+	// MaxRetries is the number of retry attempts after the initial send
+	MaxRetries int
+
+	// RetryBaseDelay is the base delay for exponential backoff retries
+	RetryBaseDelay time.Duration
+
+	// RetryMaxDelay caps the exponential backoff delay
+	RetryMaxDelay time.Duration
 }
 
 // IdempotencyStore prevents duplicate AS4 message submissions
@@ -74,6 +87,21 @@ func NewClient(cfg *Config) (*Client, error) {
 		timeout = 30 * time.Second
 	}
 
+	maxRetries := cfg.MaxRetries
+	if maxRetries < 0 {
+		maxRetries = 0
+	}
+
+	retryBaseDelay := cfg.RetryBaseDelay
+	if retryBaseDelay == 0 {
+		retryBaseDelay = time.Second
+	}
+
+	retryMaxDelay := cfg.RetryMaxDelay
+	if retryMaxDelay == 0 {
+		retryMaxDelay = 30 * time.Second
+	}
+
 	return &Client{
 		httpClient: &http.Client{
 			Timeout: timeout,
@@ -87,6 +115,9 @@ func NewClient(cfg *Config) (*Client, error) {
 		enableTLS:       cfg.EnableTLS,
 		requestTimeout:  timeout,
 		idempotencyStore: cfg.IdempotencyStore,
+		maxRetries:      maxRetries,
+		retryBaseDelay:  retryBaseDelay,
+		retryMaxDelay:   retryMaxDelay,
 	}, nil
 }
 
@@ -138,10 +169,54 @@ type SendResponse struct {
 
 	// Error contains any error message
 	Error string
+
+	// ErrorCode is a structured error code for UI handling
+	ErrorCode ErrorCode
+
+	// Retryable indicates if this failure can be retried
+	Retryable bool
+
+	// RetryAfter is a suggested duration after which to retry
+	RetryAfter time.Duration
+
+	// Attempts is the number of send attempts made
+	Attempts int
+
+	// LastAttemptAt is when the last attempt was made
+	LastAttemptAt time.Time
 }
+
+// ErrorCode is a structured error code for AS4 failures
+type ErrorCode string
+
+const (
+	// ErrorCodeTransient indicates a temporary failure that should be retried
+	ErrorCodeTransient ErrorCode = "TRANSIENT_ERROR"
+	// ErrorCodeTimeout indicates the request timed out
+	ErrorCodeTimeout ErrorCode = "TIMEOUT"
+	// ErrorCodeNetwork indicates a network-level failure
+	ErrorCodeNetwork ErrorCode = "NETWORK_ERROR"
+	// ErrorCodeServer indicates the server returned an error (5xx)
+	ErrorCodeServer ErrorCode = "SERVER_ERROR"
+	// ErrorCodeRateLimited indicates too many requests
+	ErrorCodeRateLimited ErrorCode = "RATE_LIMITED"
+	// ErrorCodeClient indicates a client-side error (4xx)
+	ErrorCodeClient ErrorCode = "CLIENT_ERROR"
+	// ErrorCodeInvalidPayload indicates the payload was rejected
+	ErrorCodeInvalidPayload ErrorCode = "INVALID_PAYLOAD"
+	// ErrorCodeAuthentication indicates authentication failed
+	ErrorCodeAuthentication ErrorCode = "AUTHENTICATION_FAILED"
+	// ErrorCodeUnknown indicates an unknown error type
+	ErrorCodeUnknown ErrorCode = "UNKNOWN_ERROR"
+)
 
 // Send sends an eRačun via AS4 to the recipient's access point
 func (c *Client) Send(ctx context.Context, req *SendRequest) (*SendResponse, error) {
+	// Validate request
+	if err := c.validateSendRequest(req); err != nil {
+		return nil, fmt.Errorf("invalid send request: %w", err)
+	}
+
 	// Check idempotency
 	if c.idempotencyStore != nil {
 		processed, err := c.idempotencyStore.Check(ctx, req.TrackingIdentifier)
@@ -150,18 +225,12 @@ func (c *Client) Send(ctx context.Context, req *SendRequest) (*SendResponse, err
 		}
 		if processed {
 			return &SendResponse{
-				Success:           false,
+				Success:           true,
 				TrackingIdentifier: req.TrackingIdentifier,
-				Status:            models.DeliveryStatusSent, // Already sent
+				Status:            models.DeliveryStatusSent,
 				Timestamp:         time.Now(),
-				Error:             "message already processed",
 			}, nil
 		}
-	}
-
-	// Validate request
-	if err := c.validateSendRequest(req); err != nil {
-		return nil, fmt.Errorf("invalid send request: %w", err)
 	}
 
 	// Generate message ID if not provided
@@ -170,83 +239,60 @@ func (c *Client) Send(ctx context.Context, req *SendRequest) (*SendResponse, err
 		messageID = generateMessageID(req.TrackingIdentifier)
 	}
 
-	// Build AS4 MIME message
-	as4Message, err := c.buildAS4Message(req, messageID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to build AS4 message: %w", err)
-	}
+	var lastResp *SendResponse
+	for attempt := 0; attempt <= c.maxRetries; attempt++ {
+		resp, retryable, err := c.sendOnce(ctx, req, messageID, attempt+1)
+		if err != nil {
+			return resp, err
+		}
+		lastResp = resp
 
-	// Send to Domibus
-	domibusEndpoint := c.domibusURL + "/domibus-backend/messaging/inbound"
-	httpReq, err := http.NewRequestWithContext(ctx, "POST", domibusEndpoint, as4Message)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
-	}
+		if resp.Success {
+			if c.idempotencyStore != nil {
+				if err := c.idempotencyStore.Mark(ctx, req.TrackingIdentifier); err != nil {
+					// Log error but don't fail the send
+					// TODO: Add proper logging
+				}
+			}
+			return resp, nil
+		}
 
-	httpReq.Header.Set("Content-Type", "multipart/related; type=\"application/soap+xml\"")
+		if !retryable || attempt == c.maxRetries {
+			// Final attempt failed - update response with retry info
+			resp.Retryable = false
+			return resp, nil
+		}
 
-	// Execute request
-	httpResp, err := c.httpClient.Do(httpReq)
-	if err != nil {
-		return &SendResponse{
-			Success:           false,
-			TrackingIdentifier: req.TrackingIdentifier,
-			Status:            models.DeliveryStatusFailed,
-			Timestamp:         time.Now(),
-			Error:             fmt.Sprintf("HTTP request failed: %v", err),
-		}, nil
-	}
-	defer httpResp.Body.Close()
+		// Calculate retry delay and set retry info
+		delay := c.retryDelay(attempt + 1)
+		resp.Retryable = true
+		resp.RetryAfter = delay
 
-	// Read response
-	respBody, err := io.ReadAll(httpResp.Body)
-	if err != nil {
-		return &SendResponse{
-			Success:           false,
-			TrackingIdentifier: req.TrackingIdentifier,
-			Status:            models.DeliveryStatusFailed,
-			Timestamp:         time.Now(),
-			Error:             fmt.Sprintf("failed to read response: %v", err),
-		}, nil
-	}
-
-	// Process response
-	success := httpResp.StatusCode >= 200 && httpResp.StatusCode < 300
-	status := models.DeliveryStatusSent
-	if success {
-		status = models.DeliveryStatusSent
-	} else {
-		status = models.DeliveryStatusFailed
-	}
-
-	response := &SendResponse{
-		Success:           success,
-		MessageID:         messageID,
-		TrackingIdentifier: req.TrackingIdentifier,
-		Status:            status,
-		Timestamp:         time.Now(),
-		Receipt:           respBody,
-	}
-
-	if !success {
-		response.Error = fmt.Sprintf("HTTP %d: %s", httpResp.StatusCode, string(respBody))
-	}
-
-	// Mark as processed
-	if c.idempotencyStore != nil && success {
-		if err := c.idempotencyStore.Mark(ctx, req.TrackingIdentifier); err != nil {
-			// Log error but don't fail the send
-			// TODO: Add proper logging
+		if err := sleepWithContext(ctx, delay); err != nil {
+			return resp, err
 		}
 	}
 
-	return response, nil
+	if lastResp == nil {
+		lastResp = &SendResponse{
+			Success:           false,
+			TrackingIdentifier: req.TrackingIdentifier,
+			Status:            models.DeliveryStatusFailed,
+			Timestamp:         time.Now(),
+			Error:             "AS4 send failed",
+		}
+	}
+
+	return lastResp, nil
 }
 
 // validateSendRequest validates the send request
 func (c *Client) validateSendRequest(req *SendRequest) error {
+	if req == nil {
+		return fmt.Errorf("send request is required")
+	}
 	if req.TrackingIdentifier == "" {
-		return apperrors.ErrAS4MissingTrackingID
+		return &ErrAS4MissingTrackingID{}
 	}
 	if req.OriginalSender == "" {
 		return fmt.Errorf("original sender is required")
@@ -261,6 +307,297 @@ func (c *Client) validateSendRequest(req *SendRequest) error {
 		return fmt.Errorf("payload is required")
 	}
 	return nil
+}
+
+func (c *Client) sendOnce(ctx context.Context, req *SendRequest, messageID string, attempt int) (*SendResponse, bool, error) {
+	// Build AS4 MIME message
+	as4Message, err := c.buildAS4Message(req, messageID)
+	if err != nil {
+		return nil, false, fmt.Errorf("failed to build AS4 message: %w", err)
+	}
+
+	// Send to Domibus
+	domibusEndpoint := c.domibusURL + "/domibus-backend/messaging/inbound"
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", domibusEndpoint, as4Message)
+	if err != nil {
+		return nil, false, fmt.Errorf("failed to create HTTP request: %w", err)
+	}
+
+	httpReq.Header.Set("Content-Type", "multipart/related; type=\"application/soap+xml\"")
+
+	// Execute request
+	startTime := time.Now()
+	httpResp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		resp := &SendResponse{
+			Success:           false,
+			MessageID:         messageID,
+			TrackingIdentifier: req.TrackingIdentifier,
+			Status:            models.DeliveryStatusFailed,
+			Timestamp:         startTime,
+			Attempts:          attempt,
+			LastAttemptAt:     startTime,
+			Error:             fmt.Sprintf("HTTP request failed: %v", err),
+		}
+		if ctx.Err() != nil {
+			resp.ErrorCode = ErrorCodeTimeout
+			return resp, false, ctx.Err()
+		}
+		// Classify the transport error
+		if isTimeoutError(err) {
+			resp.ErrorCode = ErrorCodeTimeout
+		} else if isRetryableTransportError(err) {
+			resp.ErrorCode = ErrorCodeNetwork
+		} else {
+			resp.ErrorCode = ErrorCodeTransient
+		}
+		return resp, isRetryableTransportError(err), nil
+	}
+	defer httpResp.Body.Close()
+
+	// Read response
+	respBody, err := io.ReadAll(httpResp.Body)
+	if err != nil {
+		resp := &SendResponse{
+			Success:           false,
+			MessageID:         messageID,
+			TrackingIdentifier: req.TrackingIdentifier,
+			Status:            models.DeliveryStatusFailed,
+			Timestamp:         startTime,
+			Attempts:          attempt,
+			LastAttemptAt:     startTime,
+			Error:             fmt.Sprintf("failed to read response: %v", err),
+			ErrorCode:         ErrorCodeNetwork,
+		}
+		return resp, isRetryableTransportError(err), nil
+	}
+
+	// Process response
+	success := httpResp.StatusCode >= 200 && httpResp.StatusCode < 300
+	status := models.DeliveryStatusSent
+	if !success {
+		status = models.DeliveryStatusFailed
+	}
+
+	response := &SendResponse{
+		Success:           success,
+		MessageID:         messageID,
+		TrackingIdentifier: req.TrackingIdentifier,
+		Status:            status,
+		Timestamp:         startTime,
+		Attempts:          attempt,
+		LastAttemptAt:     startTime,
+		Receipt:           respBody,
+	}
+
+	if !success {
+		response.Error = fmt.Sprintf("HTTP %d: %s", httpResp.StatusCode, string(respBody))
+		response.ErrorCode = c.classifyHTTPError(httpResp.StatusCode)
+	}
+
+	retryable := !success && isRetryableStatus(httpResp.StatusCode)
+	return response, retryable, nil
+}
+
+func (c *Client) retryDelay(attempt int) time.Duration {
+	delay := c.retryBaseDelay
+	for i := 1; i < attempt; i++ {
+		delay = time.Duration(float64(delay) * 2)
+		if c.retryMaxDelay > 0 && delay > c.retryMaxDelay {
+			return c.retryMaxDelay
+		}
+	}
+	if c.retryMaxDelay > 0 && delay > c.retryMaxDelay {
+		return c.retryMaxDelay
+	}
+	return delay
+}
+
+func sleepWithContext(ctx context.Context, delay time.Duration) error {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+func isRetryableStatus(statusCode int) bool {
+	if statusCode == http.StatusRequestTimeout || statusCode == http.StatusTooManyRequests {
+		return true
+	}
+	return statusCode >= 500 && statusCode <= 599
+}
+
+func isRetryableTransportError(err error) bool {
+	if err == nil {
+		return false
+	}
+
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) {
+		return true
+	}
+
+	var netErr net.Error
+	if errors.As(err, &netErr) {
+		return netErr.Timeout() || netErr.Temporary()
+	}
+
+	errStr := strings.ToLower(err.Error())
+	return strings.Contains(errStr, "timeout") || strings.Contains(errStr, "connection reset") || strings.Contains(errStr, "temporary")
+}
+
+func isTimeoutError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	errStr := strings.ToLower(err.Error())
+	return strings.Contains(errStr, "timeout") || strings.Contains(errStr, "deadline exceeded")
+}
+
+// classifyHTTPError classifies an HTTP status code into an ErrorCode
+func (c *Client) classifyHTTPError(statusCode int) ErrorCode {
+	switch {
+	case statusCode == http.StatusRequestTimeout:
+		return ErrorCodeTimeout
+	case statusCode == http.StatusTooManyRequests:
+		return ErrorCodeRateLimited
+	case statusCode >= 400 && statusCode < 500:
+		// Client errors - check for specific codes
+		switch statusCode {
+		case http.StatusUnauthorized, http.StatusForbidden:
+			return ErrorCodeAuthentication
+		case http.StatusBadRequest, http.StatusUnprocessableEntity:
+			return ErrorCodeInvalidPayload
+		default:
+			return ErrorCodeClient
+		}
+	case statusCode >= 500 && statusCode < 600:
+		return ErrorCodeServer
+	default:
+		return ErrorCodeUnknown
+	}
+}
+
+// ErrorInfo provides user-friendly error information for UI display
+type ErrorInfo struct {
+	// Title is a short, user-friendly error title
+	Title string
+
+	// Description is a detailed explanation of what went wrong
+	Description string
+
+	// NextAction is a suggested action for the user
+	NextAction string
+
+	// CanRetry indicates if the user can manually retry
+	CanRetry bool
+
+	// ContactSupport indicates if support should be contacted
+	ContactSupport bool
+}
+
+// GetErrorInfo returns user-friendly error information for an error code
+func GetErrorInfo(code ErrorCode) ErrorInfo {
+	switch code {
+	case ErrorCodeTransient:
+		return ErrorInfo{
+			Title:          "Temporary Connection Issue",
+			Description:    "A temporary network issue occurred while sending the invoice.",
+			NextAction:     "The system will automatically retry. If the problem persists, contact support.",
+			CanRetry:       true,
+			ContactSupport: false,
+		}
+	case ErrorCodeTimeout:
+		return ErrorInfo{
+			Title:          "Request Timeout",
+			Description:    "The request timed out waiting for a response from the recipient's access point.",
+			NextAction:     "The system will automatically retry. Check your network connection.",
+			CanRetry:       true,
+			ContactSupport: false,
+		}
+	case ErrorCodeNetwork:
+		return ErrorInfo{
+			Title:          "Network Error",
+			Description:    "A network error occurred while communicating with the AS4 gateway.",
+			NextAction:     "The system will automatically retry. Check your network connection.",
+			CanRetry:       true,
+			ContactSupport: false,
+		}
+	case ErrorCodeServer:
+		return ErrorInfo{
+			Title:          "Service Unavailable",
+			Description:    "The recipient's access point or our gateway is temporarily unavailable.",
+			NextAction:     "The system will automatically retry. If the problem persists, contact support.",
+			CanRetry:       true,
+			ContactSupport: false,
+		}
+	case ErrorCodeRateLimited:
+		return ErrorInfo{
+			Title:          "Too Many Requests",
+			Description:    "The system is sending too many requests. Please wait before trying again.",
+			NextAction:     "Wait a few minutes, then try again. The system will retry automatically.",
+			CanRetry:       true,
+			ContactSupport: false,
+		}
+	case ErrorCodeClient:
+		return ErrorInfo{
+			Title:          "Invalid Request",
+			Description:    "The request was rejected by the recipient's access point.",
+			NextAction:     "Review the invoice details and try again. Contact support if the problem persists.",
+			CanRetry:       true,
+			ContactSupport: true,
+		}
+	case ErrorCodeInvalidPayload:
+		return ErrorInfo{
+			Title:          "Invalid Invoice Format",
+			Description:    "The invoice XML was rejected. It may not conform to the required format or contain invalid data.",
+			NextAction:     "Review the invoice details, ensure all required fields are filled correctly, and try again.",
+			CanRetry:       true,
+			ContactSupport: true,
+		}
+	case ErrorCodeAuthentication:
+		return ErrorInfo{
+			Title:          "Authentication Failed",
+			Description:    "Authentication with the AS4 gateway failed. This may be a certificate or configuration issue.",
+			NextAction:     "Contact support to resolve the authentication issue.",
+			CanRetry:       false,
+			ContactSupport: true,
+		}
+	default:
+		return ErrorInfo{
+			Title:          "Unknown Error",
+			Description:    "An unexpected error occurred while sending the invoice.",
+			NextAction:     "Try again. If the problem persists, contact support with the error details.",
+			CanRetry:       true,
+			ContactSupport: true,
+		}
+	}
+}
+
+// ShouldCreateRetryJob returns true if a background retry job should be created
+func (r *SendResponse) ShouldCreateRetryJob() bool {
+	return !r.Success && r.Retryable && r.ErrorCode != ErrorCodeAuthentication && r.ErrorCode != ErrorCodeInvalidPayload
+}
+
+// JobPriority returns a suggested job priority based on the error type
+func (r *SendResponse) JobPriority() int {
+	switch r.ErrorCode {
+	case ErrorCodeRateLimited:
+		return 1 // Lowest priority - back off
+	case ErrorCodeTimeout, ErrorCodeNetwork, ErrorCodeTransient:
+		return 5 // Medium priority - transient issues
+	case ErrorCodeServer:
+		return 3 // Lower priority - server issues, back off
+	default:
+		return 5 // Default medium priority
+	}
 }
 
 // buildAS4Message builds the AS4 MIME message for submission to Domibus
