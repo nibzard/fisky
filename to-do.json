@@ -1,658 +1,654 @@
 {
-  "schema_version": 1,
-  "project": {
-    "name": "fisky",
-    "root": "."
-  },
-  "source_files": [
-    "IRL.md",
-    "PRD.md",
-    "PROJECT.md",
-    "SPECS.md"
-  ],
-  "tasks": [
-    {
-      "id": "T001",
-      "title": "Multi-tenant data model and isolation",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T17:17:42Z",
-      "files": [
-        "src/internal/models/audit.go",
-        "src/internal/models/tenant.go",
-        "src/internal/models/user.go",
-        "src/internal/repo/tenant.go",
-        "src/internal/repo/user.go",
-        "src/internal/service/audit.go",
-        "src/internal/service/isolation.go",
-        "src/internal/service/isolation_test.go",
-        "src/internal/service/tenant.go",
-        "src/pkg/errors/multi_tenant.go",
-        "src/pkg/errors/tenant.go"
-      ]
-    },
-    {
-      "id": "T002",
-      "title": "Authentication and session management for web and mobile",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T17:21:02Z",
-      "files": [
-        "src/go.mod",
-        "src/internal/config/auth.go",
-        "src/internal/models/auth.go",
-        "src/internal/service/auth.go",
-        "src/internal/service/auth_test.go",
-        "src/pkg/errors/auth.go"
-      ]
-    },
-    {
-      "id": "T003",
-      "title": "Role-based access control for Owner/Admin/User/Accountant",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T17:25:25Z",
-      "files": [
-        "src/internal/service/rbac.go",
-        "src/internal/service/rbac_test.go",
-        "src/pkg/errors/authorization.go"
-      ]
-    },
-    {
-      "id": "T004",
-      "title": "Immutable audit log for all material actions",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T17:30:59Z",
-      "files": [
-        "src/internal/repo/audit.go",
-        "src/internal/service/audit.go",
-        "src/internal/service/audit_test.go",
-        "src/pkg/errors/audit.go",
-        "to-do.json"
-      ]
-    },
-    {
-      "id": "T005",
-      "title": "Admin settings and feature flags for demo vs prod",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T006",
-      "title": "Canonical invoice data model for outbound and inbound",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T17:34:42Z",
-      "files": [
-        "src/internal/models/invoice.go",
-        "src/pkg/errors/invoice.go",
-        "src/internal/service/invoice.go",
-        "src/internal/service/invoice_test.go"
-      ]
-    },
-    {
-      "id": "T007",
-      "title": "Product and service catalog with KPD mapping",
-      "priority": 1,
-      "status": "done",
-      "files": [
-        "src/internal/models/catalog.go",
-        "src/pkg/errors/catalog.go",
-        "src/internal/repo/catalog.go",
-        "src/internal/service/catalog.go",
-        "src/internal/service/catalog_test.go",
-        "src/internal/models/audit.go"
-      ]
-    },
-    {
-      "id": "T007",
-      "title": "Product and service catalog with KPD mapping",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T17:37:54Z",
-      "files": [
-        "src/internal/models/catalog.go",
-        "src/pkg/errors/catalog.go",
-        "src/internal/repo/catalog.go",
-        "src/internal/service/catalog.go",
-        "src/internal/service/catalog_test.go",
-        "src/internal/models/audit.go"
-      ]
-    },
-    {
-      "id": "T008",
-      "title": "Invoice numbering scheme configuration and uniqueness",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T009",
-      "title": "Mobile-first create invoice flow under 60 seconds",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20 17:43:34 ",
-      "files": [
-        "src/internal/repo/invoice.go",
-        "src/internal/service/invoice.go",
-        "src/internal/service/invoice_test.go"
-      ]
-    },
-    {
-      "id": "T010",
-      "title": "Customer directory with OIB validation",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T17:51:24Z",
-      "files": [
-        "src/internal/models/customer.go",
-        "src/internal/models/audit.go",
-        "src/pkg/errors/customer.go",
-        "src/internal/repo/customer.go",
-        "src/internal/service/customer.go",
-        "src/internal/service/customer_test.go"
-      ]
-    },
-    {
-      "id": "T011",
-      "title": "PDF rendering for human-readable invoice view",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T012",
-      "title": "Invoice delivery, fiscalization, and reporting state machines",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T17:58:51Z",
-      "files": [
-        "src/internal/models/invoice_state.go",
-        "src/internal/models/invoice_state_test.go",
-        "src/internal/service/invoice.go",
-        "to-do.json"
-      ]
-    },
-    {
-      "id": "T013",
-      "title": "UBL invoice XML generator with profile versioning",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T18:03:19Z",
-      "files": [
-        "src/pkg/ubl/profile.go",
-        "src/pkg/ubl/generator.go",
-        "src/pkg/ubl/types.go",
-        "src/pkg/ubl/generator_test.go",
-        "src/pkg/errors/ubl.go"
-      ]
-    },
-    {
-      "id": "T014",
-      "title": "XML schema validation pipeline for UBL and local rules",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T18:07:45Z",
-      "files": [
-        "src/pkg/ubl/validator.go",
-        "src/pkg/ubl/validator_test.go",
-        "src/pkg/errors/ubl.go"
-      ]
-    },
-    {
-      "id": "T015",
-      "title": "Business rule validation and send readiness checklist",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T18:16:44Z",
-      "files": [
-        "src/internal/service/invoice.go",
-        "src/internal/service/invoice_test.go",
-        "to-do.json"
-      ]
-    },
-    {
-      "id": "T016",
-      "title": "Parse inbound UBL into canonical model and preserve originals",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T017",
-      "title": "AMS resolver library with DNS NAPTR algorithm",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T18:19:11Z",
-      "files": [
-        "src/pkg/ams/resolver.go",
-        "src/pkg/ams/resolver_test.go",
-        "src/pkg/errors/ams.go"
-      ]
-    },
-    {
-      "id": "T018",
-      "title": "MPS client for recipient endpoint lookup",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T18:22:03Z",
-      "files": [
-        "src/pkg/mps/client.go",
-        "src/pkg/mps/client_test.go",
-        "src/pkg/mps/errors.go"
-      ]
-    },
-    {
-      "id": "T019",
-      "title": "Can I send as eRacun API and UI",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T18:33:37Z",
-      "details": "Implemented DeliveryService that combines AMS resolver and MPS client to determine eRačun deliverability. The service provides CheckDeliverability API that returns structured deliverability results with reason codes and UI guidance.",
-      "files": [
-        "src/internal/service/delivery.go",
-        "src/internal/service/delivery_test.go",
-        "src/pkg/mps/client.go",
-        "to-do.json"
-      ]
-    },
-    {
-      "id": "T020",
-      "title": "MPS server for metadata publishing and AMS registration",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T18:37:46Z",
-      "details": "Implemented MPS server with REST endpoints for participant metadata publishing and AMS registration. Server provides SMP protocol compliant metadata responses with Croatian OIB extensions.",
-      "files": [
-        "src/pkg/mps/server.go",
-        "src/pkg/mps/server_test.go"
-      ]
-    },
-    {
-      "id": "T021",
-      "title": "Select AS4 gateway approach and document the decision",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T18:40:28Z",
-      "files": [
-        "docs/adr/0001-as4-gateway-approach.md",
-        "to-do.json"
-      ]
-    },
-    {
-      "id": "T022",
-      "title": "AS4 outbound send with trackingIdentifier",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T18:44:35Z",
-      "files": [
-        "src/pkg/as4/client.go",
-        "src/pkg/as4/client_test.go",
-        "src/pkg/as4/errors.go",
-        "src/internal/service/outbound.go",
-        "src/internal/service/outbound_test.go"
-      ]
-    },
-    {
-      "id": "T023",
-      "title": "AS4 inbound receive, persist payload, create inbox item",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T18:52:59Z",
-      "files": [
-        "src/internal/models/inbound.go",
-        "src/internal/models/invoice.go",
-        "src/internal/models/invoice_state.go",
-        "src/internal/models/audit.go",
-        "src/internal/repo/inbound.go",
-        "src/internal/service/inbound.go",
-        "src/internal/service/inbound_test.go",
-        "src/pkg/ubl/types.go"
-      ]
-    },
-    {
-      "id": "T024",
-      "title": "AS4 failure handling, retries, and idempotency",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T19:10:31Z",
-      "files": [
-        "src/pkg/as4/client.go",
-        "src/pkg/as4/client_test.go"
-      ]
-    },
-    {
-      "id": "T025",
-      "title": "Inbox UI with filters and search",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T026",
-      "title": "Accept inbound invoice action with permission checks",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T027",
-      "title": "Reject inbound invoice with reason and ApplicationResponse",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T19:17:23Z",
-      "details": "Implemented rejection functionality with structured reason codes, UBL ApplicationResponse generation, AS4 response sending, audit logging, and integration with monthly reporting queue.",
-      "files": [
-        "src/internal/models/rejection.go",
-        "src/pkg/errors/rejection.go",
-        "src/internal/repo/inbound.go",
-        "src/pkg/ubl/response.go",
-        "src/internal/service/inbound.go",
-        "src/internal/service/inbound_rejection_test.go"
-      ]
-    },
-    {
-      "id": "T028",
-      "title": "Store rejection evidence and link to original invoice",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T19:26:55Z",
-      "files": [
-        "src/internal/models/rejection.go",
-        "src/internal/service/inbound.go",
-        "src/pkg/ubl/response.go",
-        "src/internal/service/inbound_rejection_test.go"
-      ]
-    },
-    {
-      "id": "T029",
-      "title": "Certificate management for fiscalization signing",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T030",
-      "title": "Fiscalization dataset extraction for issuer",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T031",
-      "title": "Submit issuer fiscalization requests and persist responses",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T032",
-      "title": "Recipient fiscalization scheduler within 5 working days",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T033",
-      "title": "Fiscalization dashboard for status and SLA risk",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T034",
-      "title": "Fallback flow when recipient is not in AMS with eIzvjestavanje queue",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T035",
-      "title": "Monthly rejection report generator and submission",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T036",
-      "title": "Monthly payment report generator and submission",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T037",
-      "title": "Report submission evidence storage and audit trail",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T038",
-      "title": "Immutable artifact storage for XML, receipts, fiscalization, reports",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T039",
-      "title": "Accountant pack export with manifest and hashes",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T040",
-      "title": "Accountant portal multi-tenant view and exports",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T041",
-      "title": "EU-only data residency enforcement controls",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T042",
-      "title": "ISO27001 control mapping and evidence repository",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T043",
-      "title": "GDPR Article 32 documentation pack and incident response plan",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T044",
-      "title": "Conformance portal access setup and runbook",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T045",
-      "title": "Run optional conformance tests in demo environment",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T046",
-      "title": "Run final conformance tests and release gate",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T047",
-      "title": "Certificate expiry monitoring and alerting",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T048",
-      "title": "AI invoice line drafting with human confirmation",
-      "priority": 3,
-      "status": "todo"
-    },
-    {
-      "id": "T049",
-      "title": "AI KPD suggestion with human confirmation",
-      "priority": 3,
-      "status": "todo"
-    },
-    {
-      "id": "T050",
-      "title": "Validation error explanation assistant",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T051",
-      "title": "AI data minimization and EU processing enforcement",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T052",
-      "title": "Bank integration architecture and vendor selection",
-      "priority": 3,
-      "status": "todo"
-    },
-    {
-      "id": "T053",
-      "title": "Statement ingestion and normalization",
-      "priority": 3,
-      "status": "todo"
-    },
-    {
-      "id": "T054",
-      "title": "Payment matching engine",
-      "priority": 3,
-      "status": "todo"
-    },
-    {
-      "id": "T055",
-      "title": "Generate payment report drafts from bank matches",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T056",
-      "title": "Job queue and retries framework",
-      "priority": 1,
-      "status": "done",
-      "updated_at": "2026-01-20T17:13:25Z",
-      "files": [
-        "src/internal/config/queue.go",
-        "src/internal/models/job.go",
-        "src/internal/queue/example_test.go",
-        "src/internal/queue/middleware.go",
-        "src/internal/queue/queue.go",
-        "src/internal/queue/storage.go",
-        "src/internal/queue/worker.go",
-        "src/pkg/errors/queue.go",
-        "src/pkg/logging/queue.go"
-      ]
-    },
-    {
-      "id": "T057",
-      "title": "Observability baseline for logs, metrics, and tracing",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T058",
-      "title": "Backups, restore, and disaster recovery tests",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T059",
-      "title": "Confirm Croatia profile requirements for CustomizationID and extensions",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T060",
-      "title": "Confirm required invoice formats (UBL vs CII)",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T061",
-      "title": "Confirm recipient fiscalization WS behavior and message types",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T062",
-      "title": "Confirm required document types (credit notes, cancellations, attachments)",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T063",
-      "title": "Regression tests for invoice date vs issue date vs due date handling",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T064",
-      "title": "Regression tests for issuer vs recipient fiscalization flows",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T065",
-      "title": "Regression tests for invoice numbering across years and duplicates",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T066",
-      "title": "Inbound XML validation quarantine and error handling tests",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T067",
-      "title": "Security tests for tenant isolation and IDOR prevention",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T068",
-      "title": "Tests for AMS and MPS routing correctness to avoid wrong access point",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T069",
-      "title": "Support self-billing invoices and timing rules",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T070",
-      "title": "Workflow for delayed eRacun after fallback PDF issuance",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T071",
-      "title": "VAT calculation rules and rounding tests per line vs total",
-      "priority": 1,
-      "status": "todo"
-    },
-    {
-      "id": "T072",
-      "title": "Add unrecognized invoice rejection reason and audit handling",
-      "priority": 2,
-      "status": "todo"
-    },
-    {
-      "id": "T073",
-      "title": "B2G eRacun integration with FINA central platform",
-      "priority": 3,
-      "status": "todo"
-    },
-    {
-      "id": "T074",
-      "title": "B2G registration workflow and signed documentation upload",
-      "priority": 3,
-      "status": "todo"
-    },
-    {
-      "id": "T075",
-      "title": "B2G conformance testing and certification steps",
-      "priority": 3,
-      "status": "todo"
-    }
+  "id": "T001",
+  "title": "Multi-tenant data model and isolation",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T17:17:42Z",
+  "files": [
+    "src/internal/models/audit.go",
+    "src/internal/models/tenant.go",
+    "src/internal/models/user.go",
+    "src/internal/repo/tenant.go",
+    "src/internal/repo/user.go",
+    "src/internal/service/audit.go",
+    "src/internal/service/isolation.go",
+    "src/internal/service/isolation_test.go",
+    "src/internal/service/tenant.go",
+    "src/pkg/errors/multi_tenant.go",
+    "src/pkg/errors/tenant.go"
   ]
+}
+{
+  "id": "T002",
+  "title": "Authentication and session management for web and mobile",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T17:21:02Z",
+  "files": [
+    "src/go.mod",
+    "src/internal/config/auth.go",
+    "src/internal/models/auth.go",
+    "src/internal/service/auth.go",
+    "src/internal/service/auth_test.go",
+    "src/pkg/errors/auth.go"
+  ]
+}
+{
+  "id": "T003",
+  "title": "Role-based access control for Owner/Admin/User/Accountant",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T17:25:25Z",
+  "files": [
+    "src/internal/service/rbac.go",
+    "src/internal/service/rbac_test.go",
+    "src/pkg/errors/authorization.go"
+  ]
+}
+{
+  "id": "T004",
+  "title": "Immutable audit log for all material actions",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T17:30:59Z",
+  "files": [
+    "src/internal/repo/audit.go",
+    "src/internal/service/audit.go",
+    "src/internal/service/audit_test.go",
+    "src/pkg/errors/audit.go",
+    "to-do.json"
+  ]
+}
+{
+  "id": "T005",
+  "title": "Admin settings and feature flags for demo vs prod",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T006",
+  "title": "Canonical invoice data model for outbound and inbound",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T17:34:42Z",
+  "files": [
+    "src/internal/models/invoice.go",
+    "src/pkg/errors/invoice.go",
+    "src/internal/service/invoice.go",
+    "src/internal/service/invoice_test.go"
+  ]
+}
+{
+  "id": "T007",
+  "title": "Product and service catalog with KPD mapping",
+  "priority": 1,
+  "status": "done",
+  "files": [
+    "src/internal/models/catalog.go",
+    "src/pkg/errors/catalog.go",
+    "src/internal/repo/catalog.go",
+    "src/internal/service/catalog.go",
+    "src/internal/service/catalog_test.go",
+    "src/internal/models/audit.go"
+  ]
+}
+{
+  "id": "T007",
+  "title": "Product and service catalog with KPD mapping",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T17:37:54Z",
+  "files": [
+    "src/internal/models/catalog.go",
+    "src/pkg/errors/catalog.go",
+    "src/internal/repo/catalog.go",
+    "src/internal/service/catalog.go",
+    "src/internal/service/catalog_test.go",
+    "src/internal/models/audit.go"
+  ]
+}
+{
+  "id": "T008",
+  "title": "Invoice numbering scheme configuration and uniqueness",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T009",
+  "title": "Mobile-first create invoice flow under 60 seconds",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20 17:43:34 ",
+  "files": [
+    "src/internal/repo/invoice.go",
+    "src/internal/service/invoice.go",
+    "src/internal/service/invoice_test.go"
+  ]
+}
+{
+  "id": "T010",
+  "title": "Customer directory with OIB validation",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T17:51:24Z",
+  "files": [
+    "src/internal/models/customer.go",
+    "src/internal/models/audit.go",
+    "src/pkg/errors/customer.go",
+    "src/internal/repo/customer.go",
+    "src/internal/service/customer.go",
+    "src/internal/service/customer_test.go"
+  ]
+}
+{
+  "id": "T011",
+  "title": "PDF rendering for human-readable invoice view",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T012",
+  "title": "Invoice delivery, fiscalization, and reporting state machines",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T17:58:51Z",
+  "files": [
+    "src/internal/models/invoice_state.go",
+    "src/internal/models/invoice_state_test.go",
+    "src/internal/service/invoice.go",
+    "to-do.json"
+  ]
+}
+{
+  "id": "T013",
+  "title": "UBL invoice XML generator with profile versioning",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T18:03:19Z",
+  "files": [
+    "src/pkg/ubl/profile.go",
+    "src/pkg/ubl/generator.go",
+    "src/pkg/ubl/types.go",
+    "src/pkg/ubl/generator_test.go",
+    "src/pkg/errors/ubl.go"
+  ]
+}
+{
+  "id": "T014",
+  "title": "XML schema validation pipeline for UBL and local rules",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T18:07:45Z",
+  "files": [
+    "src/pkg/ubl/validator.go",
+    "src/pkg/ubl/validator_test.go",
+    "src/pkg/errors/ubl.go"
+  ]
+}
+{
+  "id": "T015",
+  "title": "Business rule validation and send readiness checklist",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T18:16:44Z",
+  "files": [
+    "src/internal/service/invoice.go",
+    "src/internal/service/invoice_test.go",
+    "to-do.json"
+  ]
+}
+{
+  "id": "T016",
+  "title": "Parse inbound UBL into canonical model and preserve originals",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T017",
+  "title": "AMS resolver library with DNS NAPTR algorithm",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T18:19:11Z",
+  "files": [
+    "src/pkg/ams/resolver.go",
+    "src/pkg/ams/resolver_test.go",
+    "src/pkg/errors/ams.go"
+  ]
+}
+{
+  "id": "T018",
+  "title": "MPS client for recipient endpoint lookup",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T18:22:03Z",
+  "files": [
+    "src/pkg/mps/client.go",
+    "src/pkg/mps/client_test.go",
+    "src/pkg/mps/errors.go"
+  ]
+}
+{
+  "id": "T019",
+  "title": "Can I send as eRacun API and UI",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T18:33:37Z",
+  "details": "Implemented DeliveryService that combines AMS resolver and MPS client to determine eRačun deliverability. The service provides CheckDeliverability API that returns structured deliverability results with reason codes and UI guidance.",
+  "files": [
+    "src/internal/service/delivery.go",
+    "src/internal/service/delivery_test.go",
+    "src/pkg/mps/client.go",
+    "to-do.json"
+  ]
+}
+{
+  "id": "T020",
+  "title": "MPS server for metadata publishing and AMS registration",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T18:37:46Z",
+  "details": "Implemented MPS server with REST endpoints for participant metadata publishing and AMS registration. Server provides SMP protocol compliant metadata responses with Croatian OIB extensions.",
+  "files": [
+    "src/pkg/mps/server.go",
+    "src/pkg/mps/server_test.go"
+  ]
+}
+{
+  "id": "T021",
+  "title": "Select AS4 gateway approach and document the decision",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T18:40:28Z",
+  "files": [
+    "docs/adr/0001-as4-gateway-approach.md",
+    "to-do.json"
+  ]
+}
+{
+  "id": "T022",
+  "title": "AS4 outbound send with trackingIdentifier",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T18:44:35Z",
+  "files": [
+    "src/pkg/as4/client.go",
+    "src/pkg/as4/client_test.go",
+    "src/pkg/as4/errors.go",
+    "src/internal/service/outbound.go",
+    "src/internal/service/outbound_test.go"
+  ]
+}
+{
+  "id": "T023",
+  "title": "AS4 inbound receive, persist payload, create inbox item",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T18:52:59Z",
+  "files": [
+    "src/internal/models/inbound.go",
+    "src/internal/models/invoice.go",
+    "src/internal/models/invoice_state.go",
+    "src/internal/models/audit.go",
+    "src/internal/repo/inbound.go",
+    "src/internal/service/inbound.go",
+    "src/internal/service/inbound_test.go",
+    "src/pkg/ubl/types.go"
+  ]
+}
+{
+  "id": "T024",
+  "title": "AS4 failure handling, retries, and idempotency",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T19:10:31Z",
+  "files": [
+    "src/pkg/as4/client.go",
+    "src/pkg/as4/client_test.go"
+  ]
+}
+{
+  "id": "T025",
+  "title": "Inbox UI with filters and search",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T026",
+  "title": "Accept inbound invoice action with permission checks",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T027",
+  "title": "Reject inbound invoice with reason and ApplicationResponse",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T19:17:23Z",
+  "details": "Implemented rejection functionality with structured reason codes, UBL ApplicationResponse generation, AS4 response sending, audit logging, and integration with monthly reporting queue.",
+  "files": [
+    "src/internal/models/rejection.go",
+    "src/pkg/errors/rejection.go",
+    "src/internal/repo/inbound.go",
+    "src/pkg/ubl/response.go",
+    "src/internal/service/inbound.go",
+    "src/internal/service/inbound_rejection_test.go"
+  ]
+}
+{
+  "id": "T028",
+  "title": "Store rejection evidence and link to original invoice",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T19:27:49Z",
+  "files": [
+    "src/internal/models/rejection.go",
+    "src/internal/service/inbound.go",
+    "src/internal/service/inbound_rejection_test.go",
+    "src/pkg/ubl/response.go",
+    "to-do.json"
+  ]
+}
+{
+  "id": "T029",
+  "title": "Certificate management for fiscalization signing",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T20:31:00Z",
+  "details": "Implemented certificate management infrastructure including models, repository, service layer, configuration, and error types. Supports filesystem storage with extensible HSM/KMS/Vault backends. Includes certificate validation, expiry monitoring, rotation support, and usage auditing.",
+  "files": [
+    "src/internal/config/certificate.go",
+    "src/internal/models/certificate.go",
+    "src/pkg/errors/certificate.go",
+    "src/internal/repo/certificate.go",
+    "src/internal/service/certificate.go",
+    "src/internal/service/certificate_test.go"
+  ]
+}
+{
+  "id": "T030",
+  "title": "Fiscalization dataset extraction for issuer",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T031",
+  "title": "Submit issuer fiscalization requests and persist responses",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T032",
+  "title": "Recipient fiscalization scheduler within 5 working days",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T033",
+  "title": "Fiscalization dashboard for status and SLA risk",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T034",
+  "title": "Fallback flow when recipient is not in AMS with eIzvjestavanje queue",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T035",
+  "title": "Monthly rejection report generator and submission",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T036",
+  "title": "Monthly payment report generator and submission",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T037",
+  "title": "Report submission evidence storage and audit trail",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T038",
+  "title": "Immutable artifact storage for XML, receipts, fiscalization, reports",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T039",
+  "title": "Accountant pack export with manifest and hashes",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T040",
+  "title": "Accountant portal multi-tenant view and exports",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T041",
+  "title": "EU-only data residency enforcement controls",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T042",
+  "title": "ISO27001 control mapping and evidence repository",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T043",
+  "title": "GDPR Article 32 documentation pack and incident response plan",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T044",
+  "title": "Conformance portal access setup and runbook",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T045",
+  "title": "Run optional conformance tests in demo environment",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T046",
+  "title": "Run final conformance tests and release gate",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T047",
+  "title": "Certificate expiry monitoring and alerting",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T048",
+  "title": "AI invoice line drafting with human confirmation",
+  "priority": 3,
+  "status": "todo"
+}
+{
+  "id": "T049",
+  "title": "AI KPD suggestion with human confirmation",
+  "priority": 3,
+  "status": "todo"
+}
+{
+  "id": "T050",
+  "title": "Validation error explanation assistant",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T051",
+  "title": "AI data minimization and EU processing enforcement",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T052",
+  "title": "Bank integration architecture and vendor selection",
+  "priority": 3,
+  "status": "todo"
+}
+{
+  "id": "T053",
+  "title": "Statement ingestion and normalization",
+  "priority": 3,
+  "status": "todo"
+}
+{
+  "id": "T054",
+  "title": "Payment matching engine",
+  "priority": 3,
+  "status": "todo"
+}
+{
+  "id": "T055",
+  "title": "Generate payment report drafts from bank matches",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T056",
+  "title": "Job queue and retries framework",
+  "priority": 1,
+  "status": "done",
+  "updated_at": "2026-01-20T17:13:25Z",
+  "files": [
+    "src/internal/config/queue.go",
+    "src/internal/models/job.go",
+    "src/internal/queue/example_test.go",
+    "src/internal/queue/middleware.go",
+    "src/internal/queue/queue.go",
+    "src/internal/queue/storage.go",
+    "src/internal/queue/worker.go",
+    "src/pkg/errors/queue.go",
+    "src/pkg/logging/queue.go"
+  ]
+}
+{
+  "id": "T057",
+  "title": "Observability baseline for logs, metrics, and tracing",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T058",
+  "title": "Backups, restore, and disaster recovery tests",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T059",
+  "title": "Confirm Croatia profile requirements for CustomizationID and extensions",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T060",
+  "title": "Confirm required invoice formats (UBL vs CII)",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T061",
+  "title": "Confirm recipient fiscalization WS behavior and message types",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T062",
+  "title": "Confirm required document types (credit notes, cancellations, attachments)",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T063",
+  "title": "Regression tests for invoice date vs issue date vs due date handling",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T064",
+  "title": "Regression tests for issuer vs recipient fiscalization flows",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T065",
+  "title": "Regression tests for invoice numbering across years and duplicates",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T066",
+  "title": "Inbound XML validation quarantine and error handling tests",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T067",
+  "title": "Security tests for tenant isolation and IDOR prevention",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T068",
+  "title": "Tests for AMS and MPS routing correctness to avoid wrong access point",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T069",
+  "title": "Support self-billing invoices and timing rules",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T070",
+  "title": "Workflow for delayed eRacun after fallback PDF issuance",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T071",
+  "title": "VAT calculation rules and rounding tests per line vs total",
+  "priority": 1,
+  "status": "todo"
+}
+{
+  "id": "T072",
+  "title": "Add unrecognized invoice rejection reason and audit handling",
+  "priority": 2,
+  "status": "todo"
+}
+{
+  "id": "T073",
+  "title": "B2G eRacun integration with FINA central platform",
+  "priority": 3,
+  "status": "todo"
+}
+{
+  "id": "T074",
+  "title": "B2G registration workflow and signed documentation upload",
+  "priority": 3,
+  "status": "todo"
+}
+{
+  "id": "T075",
+  "title": "B2G conformance testing and certification steps",
+  "priority": 3,
+  "status": "todo"
 }
