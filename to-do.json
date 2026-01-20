@@ -62,7 +62,14 @@
       "id": "T004",
       "title": "Immutable audit log for all material actions",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T18:30:00Z",
+      "files": [
+        "src/internal/repo/audit.go",
+        "src/internal/service/audit.go",
+        "src/internal/service/audit_test.go",
+        "src/pkg/errors/audit.go"
+      ]
     },
     {
       "id": "T005",
