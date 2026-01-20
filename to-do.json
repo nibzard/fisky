@@ -460,7 +460,15 @@
       "id": "T033",
       "title": "Fiscalization dashboard for status and SLA risk",
       "priority": 2,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T23:33:58Z",
+      "files": [
+        "src/internal/service/fiscalization_dashboard.go",
+        "src/internal/service/fiscalization_dashboard_test.go",
+        "src/pkg/errors/fiscalization.go",
+        "src/pkg/logging/fiscalization.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T034",

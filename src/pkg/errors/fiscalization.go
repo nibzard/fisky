@@ -278,3 +278,19 @@ func (e *ErrFiscalizationInvalidInvoice) Is(target error) bool {
 	_, ok := target.(*ErrFiscalizationInvalidInvoice)
 	return ok
 }
+
+// ErrFiscalizationNotFound is returned when a fiscalization record cannot be found
+type ErrFiscalizationNotFound struct {
+	TenantID        string
+	FiscalizationID string
+	Type            string // "issuer" or "recipient"
+}
+
+func (e *ErrFiscalizationNotFound) Error() string {
+	return fmt.Sprintf("fiscalization not found: tenant=%s id=%s type=%s", e.TenantID, e.FiscalizationID, e.Type)
+}
+
+func (e *ErrFiscalizationNotFound) Is(target error) bool {
+	_, ok := target.(*ErrFiscalizationNotFound)
+	return ok
+}

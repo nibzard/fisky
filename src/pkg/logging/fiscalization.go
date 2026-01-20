@@ -130,3 +130,34 @@ func (l *FiscalizationLogger) LogEvidenceStored(ctx context.Context, invoiceID, 
 	}
 	l.base.Info(ctx, "fiscalization_evidence_stored", attrs)
 }
+
+// Dashboard logging methods
+
+// LogDashboardQuery logs when dashboard data is queried
+func (l *FiscalizationLogger) LogDashboardQuery(ctx context.Context, tenantID string, opts interface{}) {
+	attrs := map[string]interface{}{
+		"tenant_id": tenantID,
+		"options":   opts,
+	}
+	l.base.Debug(ctx, "fiscalization_dashboard_query", attrs)
+}
+
+// LogDashboardError logs when dashboard operation fails
+func (l *FiscalizationLogger) LogDashboardError(ctx context.Context, tenantID, operation string, err error) {
+	attrs := map[string]interface{}{
+		"tenant_id": tenantID,
+		"operation": operation,
+		"error":     err.Error(),
+	}
+	l.base.Error(ctx, "fiscalization_dashboard_error", attrs)
+}
+
+// LogDashboardSummaryGenerated logs when a dashboard summary is generated
+func (l *FiscalizationLogger) LogDashboardSummaryGenerated(ctx context.Context, tenantID string, summary map[string]interface{}) {
+	attrs := make(map[string]interface{})
+	for k, v := range summary {
+		attrs[k] = v
+	}
+	attrs["tenant_id"] = tenantID
+	l.base.Info(ctx, "fiscalization_dashboard_summary_generated", attrs)
+}
