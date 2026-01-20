@@ -571,7 +571,14 @@
       "id": "T040",
       "title": "Accountant portal multi-tenant view and exports",
       "priority": 2,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T23:43:03Z",
+      "files": [
+        "src/internal/models/accountant_portal.go",
+        "src/internal/service/accountant_portal.go",
+        "src/internal/service/accountant_portal_test.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T041",
