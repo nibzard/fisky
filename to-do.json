@@ -338,7 +338,14 @@
       "id": "T025",
       "title": "Inbox UI with filters and search",
       "priority": 2,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T23:22:47Z",
+      "files": [
+        "src/internal/models/inbox.go",
+        "src/internal/service/inbox.go",
+        "src/internal/service/inbox_test.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T026",
