@@ -271,7 +271,7 @@
       "title": "Select AS4 gateway approach and document the decision",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T18:39:56Z",
+      "updated_at": "2026-01-20T18:40:28Z",
       "files": [
         "docs/adr/0001-as4-gateway-approach.md",
         "to-do.json"
@@ -281,7 +281,15 @@
       "id": "T022",
       "title": "AS4 outbound send with trackingIdentifier",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T18:44:35Z",
+      "files": [
+        "src/pkg/as4/client.go",
+        "src/pkg/as4/client_test.go",
+        "src/pkg/as4/errors.go",
+        "src/internal/service/outbound.go",
+        "src/internal/service/outbound_test.go"
+      ]
     },
     {
       "id": "T023",
