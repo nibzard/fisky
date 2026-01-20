@@ -81,8 +81,10 @@ const (
 	AuditActionReportQueued             AuditAction = "report.queued"
 
 	// Export actions
+	AuditActionExportCreated   AuditAction = "export.created"
 	AuditActionExportGenerated AuditAction = "export.generated"
 	AuditActionExportDownloaded AuditAction = "export.downloaded"
+	AuditActionExportDeleted   AuditAction = "export.deleted"
 
 	// Catalog actions
 	AuditActionCatalogCreated AuditAction = "catalog.created"

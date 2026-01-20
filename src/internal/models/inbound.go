@@ -173,6 +173,17 @@ func (m *InboundMessage) GetRecipientOIB() string {
 	return extractOIBFromParticipantID(m.FinalRecipient)
 }
 
+// InboundInvoice represents an inbound invoice for the export service.
+// This is a simplified view combining InboundMessage and Invoice data.
+type InboundInvoice struct {
+	ID              string
+	TenantID        string
+	InboundNumber   string
+	Status          InboundStatus
+	ReceivedAt      time.Time
+	RejectionReason string
+}
+
 // extractOIBFromParticipantID extracts the OIB from an ISO6523 participant identifier
 // Format: iso6523-actorid-upis::9934:<OIB>
 func extractOIBFromParticipantID(identifier string) string {

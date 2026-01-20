@@ -495,23 +495,35 @@
       "title": "Immutable artifact storage for XML, receipts, fiscalization, reports",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-20T21:03:56Z",
+      "updated_at": "2026-01-20T21:04:56Z",
       "files": [
+        "src/internal/config/storage.go",
         "src/internal/models/artifact.go",
         "src/internal/repo/artifact.go",
         "src/internal/service/artifact.go",
         "src/internal/service/artifact_test.go",
-        "src/internal/config/storage.go",
+        "src/pkg/errors/artifact.go",
         "src/pkg/storage/storage.go",
-        "src/pkg/storage/storage_test.go",
-        "src/pkg/errors/artifact.go"
+        "src/pkg/storage/storage_test.go"
       ]
     },
     {
       "id": "T039",
       "title": "Accountant pack export with manifest and hashes",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T22:10:00Z",
+      "details": "Implemented accountant pack export service with ZIP archive generation, manifest with file hashes, integrity verification, and comprehensive test coverage. Includes models for export tracking, repository interfaces, and configurable export options.",
+      "files": [
+        "src/internal/models/export.go",
+        "src/internal/repo/export.go",
+        "src/internal/service/export.go",
+        "src/internal/service/export_test.go",
+        "src/pkg/errors/export.go",
+        "src/internal/models/audit.go",
+        "src/internal/models/inbound.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T040",
