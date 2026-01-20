@@ -249,6 +249,26 @@ func TestRejectInvoice_Success(t *testing.T) {
 		t.Errorf("Expected rejected by 'user_123', got '%s'", rejection.RejectedBy)
 	}
 
+	if rejection.OriginalMessageID != inboundMsg.MessageID {
+		t.Errorf("Expected original message ID %s, got %s", inboundMsg.MessageID, rejection.OriginalMessageID)
+	}
+
+	if rejection.ResponseMessageID == "" {
+		t.Error("Expected response message ID to be set")
+	}
+
+	if rejection.ResponseTrackingIdentifier == "" {
+		t.Error("Expected response tracking identifier to be set")
+	}
+
+	if rejection.ResponseHash == "" {
+		t.Error("Expected response hash to be set")
+	}
+
+	if rejection.ResponseHashAlgo != "SHA-256" {
+		t.Errorf("Expected response hash algo SHA-256, got %s", rejection.ResponseHashAlgo)
+	}
+
 	// Verify reporting status was updated
 	if updatedInvoice.StatusReporting != models.ReportingStatusQueuedRejection {
 		t.Errorf("Expected reporting status queued_rejection, got %s", updatedInvoice.StatusReporting)

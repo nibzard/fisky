@@ -132,6 +132,9 @@ type Rejection struct {
 	// InboundMessage ID that delivered this invoice
 	InboundMessageID string `json:"inbound_message_id,omitempty" db:"inbound_message_id"`
 
+	// Original AS4 message ID for the invoice being rejected
+	OriginalMessageID string `json:"original_message_id,omitempty" db:"original_message_id"`
+
 	// Rejection reason code
 	Reason RejectionReason `json:"reason" db:"reason"`
 
@@ -149,6 +152,12 @@ type Rejection struct {
 
 	// Storage location for the ApplicationResponse XML
 	ResponseLocation string `json:"response_location,omitempty" db:"response_location"`
+
+	// Hash of the ApplicationResponse XML for evidence
+	ResponseHash string `json:"response_hash,omitempty" db:"response_hash"`
+
+	// Hash algorithm used for the response evidence
+	ResponseHashAlgo string `json:"response_hash_algo,omitempty" db:"response_hash_algo"`
 
 	// Whether this rejection is queued for monthly reporting
 	QueuedForReporting bool `json:"queued_for_reporting" db:"queued_for_reporting"`
@@ -190,12 +199,20 @@ func (r *Rejection) NeedsReporting() bool {
 	return !r.QueuedForReporting
 }
 
-// MarkResponseSent marks the rejection response as sent
-func (r *Rejection) MarkResponseSent(messageID, trackingID, location string) {
-	r.ResponseSent = true
+// MarkResponsePrepared records the generated rejection response evidence
+func (r *Rejection) MarkResponsePrepared(messageID, trackingID, location, hash, hashAlgo string) {
 	r.ResponseMessageID = messageID
 	r.ResponseTrackingIdentifier = trackingID
 	r.ResponseLocation = location
+	r.ResponseHash = hash
+	r.ResponseHashAlgo = hashAlgo
+	now := time.Now()
+	r.UpdatedAt = now
+}
+
+// MarkResponseSent marks the rejection response as sent
+func (r *Rejection) MarkResponseSent() {
+	r.ResponseSent = true
 	now := time.Now()
 	r.ResponseSentAt = &now
 	r.UpdatedAt = now

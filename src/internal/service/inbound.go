@@ -829,6 +829,15 @@ type RejectResult struct {
 	Timestamp time.Time
 }
 
+type responseEvidence struct {
+	MessageID  string
+	TrackingID string
+	Location   string
+	Hash       string
+	HashAlgo   string
+	Sent       bool
+}
+
 // RejectInvoice rejects an inbound invoice with a specified reason and sends an ApplicationResponse.
 // This method:
 // 1. Validates the invoice can be rejected (must be inbound and in received status)
@@ -927,6 +936,7 @@ func (s *InboundService) RejectInvoice(ctx context.Context, invoiceID string, re
 
 	if inboundMsg != nil {
 		rejection.InboundMessageID = inboundMsg.ID
+		rejection.OriginalMessageID = inboundMsg.MessageID
 	}
 
 	// Store rejection record
@@ -938,27 +948,38 @@ func (s *InboundService) RejectInvoice(ctx context.Context, invoiceID string, re
 	}
 	result.RejectionID = rejectionID
 
-	// Generate and send ApplicationResponse
-	if s.as4Client != nil && inboundMsg != nil {
-		responseMessageID, trackingID, location, err := s.sendApplicationResponse(ctx, invoice, inboundMsg, reason, notes, actorID)
-		if err != nil {
-			// Update rejection with failed status
-			rejection.ResponseSent = false
-			_ = s.rejectionRepo.Update(ctx, rejection)
+	// Generate and store ApplicationResponse evidence
+	if inboundMsg != nil {
+		if s.ublGenerator == nil {
+			s.ublGenerator = ubl.NewResponseGenerator()
+		}
 
+		evidence, err := s.sendApplicationResponse(ctx, invoice, inboundMsg, reason, notes, actorID)
+		if evidence != nil {
+			rejection.MarkResponsePrepared(
+				evidence.MessageID,
+				evidence.TrackingID,
+				evidence.Location,
+				evidence.Hash,
+				evidence.HashAlgo,
+			)
+			if evidence.Sent {
+				rejection.MarkResponseSent()
+			}
+			if s.rejectionRepo != nil {
+				_ = s.rejectionRepo.Update(ctx, rejection)
+			}
+
+			result.ResponseMessageID = evidence.MessageID
+			result.ResponseSent = evidence.Sent
+		}
+		if err != nil {
 			result.Error = fmt.Sprintf("failed to send ApplicationResponse: %v", err)
 			return result, &errors.ErrResponseSendFailed{
 				InvoiceID: invoiceID,
 				Err:       err,
 			}
 		}
-
-		// Update rejection with sent details
-		rejection.MarkResponseSent(responseMessageID, trackingID, location)
-		_ = s.rejectionRepo.Update(ctx, rejection)
-
-		result.ResponseMessageID = responseMessageID
-		result.ResponseSent = true
 	}
 
 	// Update invoice status to rejected
@@ -1010,9 +1031,14 @@ func (s *InboundService) RejectInvoice(ctx context.Context, invoiceID string, re
 }
 
 // sendApplicationResponse generates and sends a UBL ApplicationResponse via AS4
-func (s *InboundService) sendApplicationResponse(ctx context.Context, invoice *models.Invoice, inboundMsg *models.InboundMessage, reason models.RejectionReason, notes, actorID string) (messageID, trackingID, location string, err error) {
+func (s *InboundService) sendApplicationResponse(ctx context.Context, invoice *models.Invoice, inboundMsg *models.InboundMessage, reason models.RejectionReason, notes, actorID string) (*responseEvidence, error) {
+	evidence := &responseEvidence{
+		HashAlgo: "SHA-256",
+	}
+
 	// Generate response ID
 	responseID := fmt.Sprintf("response-%s-%d", invoice.ID, time.Now().UnixNano())
+	evidence.MessageID = responseID
 
 	// Format issue date for the original invoice
 	invoiceIssueDate := invoice.IssueDate.Format("2006-01-02")
@@ -1037,16 +1063,20 @@ func (s *InboundService) sendApplicationResponse(ctx context.Context, invoice *m
 		Timestamp:         time.Now(),
 	})
 	if err != nil {
-		return "", "", "", fmt.Errorf("failed to generate ApplicationResponse: %w", err)
+		return nil, fmt.Errorf("failed to generate ApplicationResponse: %w", err)
 	}
 
 	// Store the ApplicationResponse XML
 	if s.inboundStorage != nil {
-		location, _, err = s.inboundStorage.StoreReceipt(ctx, responseID, responseXML)
+		location, _, err := s.inboundStorage.StoreReceipt(ctx, responseID, responseXML)
 		if err != nil {
-			return "", "", "", fmt.Errorf("failed to store ApplicationResponse: %w", err)
+			return nil, fmt.Errorf("failed to store ApplicationResponse: %w", err)
 		}
+		evidence.Location = location
 	}
+
+	hash := sha256.Sum256(responseXML)
+	evidence.Hash = hex.EncodeToString(hash[:])
 
 	// Send via AS4 back to the sender
 	// The original sender becomes the final recipient for the response
@@ -1055,6 +1085,7 @@ func (s *InboundService) sendApplicationResponse(ctx context.Context, invoice *m
 
 	// For the response, we swap: we are now the original sender, and the original sender is the final recipient
 	trackingID := as4.GenerateTrackingIdentifier(s.ourOIB)
+	evidence.TrackingID = trackingID
 
 	req := &as4.SendRequest{
 		TrackingIdentifier:  trackingID,
@@ -1066,19 +1097,18 @@ func (s *InboundService) sendApplicationResponse(ctx context.Context, invoice *m
 		ConversationID:      inboundMsg.ConversationID,
 	}
 
-	// Note: In a full implementation, we would discover the sender's AS4 endpoint via MPS
-	// For now, we'll return success without actually sending via AS4
-	// if s.as4Client != nil {
-	// 	resp, err := s.as4Client.Send(ctx, req)
-	// 	if err != nil {
-	// 		return "", "", location, fmt.Errorf("AS4 send failed: %w", err)
-	// 	}
-	// 	messageID = resp.MessageID
-	// }
+	// Note: In a full implementation, we would discover the sender's AS4 endpoint via MPS.
+	// For now, only attempt send if an endpoint is configured.
+	if s.as4Client != nil && req.RecipientAS4Endpoint != "" {
+		resp, err := s.as4Client.Send(ctx, req)
+		if err != nil {
+			return evidence, fmt.Errorf("AS4 send failed: %w", err)
+		}
+		evidence.MessageID = resp.MessageID
+		evidence.Sent = true
+	}
 
-	messageID = responseID
-
-	return messageID, trackingID, location, nil
+	return evidence, nil
 }
 
 // partyFromCanonical converts a canonical Party to UBL Party

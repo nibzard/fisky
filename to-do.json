@@ -351,7 +351,14 @@
       "id": "T028",
       "title": "Store rejection evidence and link to original invoice",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T19:26:55Z",
+      "files": [
+        "src/internal/models/rejection.go",
+        "src/internal/service/inbound.go",
+        "src/pkg/ubl/response.go",
+        "src/internal/service/inbound_rejection_test.go"
+      ]
     },
     {
       "id": "T029",

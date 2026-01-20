@@ -148,7 +148,7 @@ func (g *ResponseGenerator) GenerateApplicationResponse(params *ResponseParams) 
 				IssueDate:       params.InvoiceIssueDate,
 			},
 			RecipientParty: params.RecipientParty,
-			SupplierParty:  params.supplierParty,
+			SupplierParty:  params.SupplierParty,
 		},
 	}
 
@@ -199,7 +199,7 @@ func (g *ResponseGenerator) GenerateAcceptanceResponse(params *ResponseParams) (
 				IssueDate:       params.InvoiceIssueDate,
 			},
 			RecipientParty: params.RecipientParty,
-			SupplierParty:  params.supplierParty,
+			SupplierParty:  params.SupplierParty,
 		},
 	}
 
