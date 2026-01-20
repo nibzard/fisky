@@ -782,7 +782,11 @@
       "id": "T061",
       "title": "Confirm recipient fiscalization WS behavior and message types",
       "priority": 1,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-20T22:42:50Z",
+      "files": [
+        "docs/standards/croatia-fiscalization-ws.md"
+      ]
     },
     {
       "id": "T062",
