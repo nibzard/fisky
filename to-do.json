@@ -893,16 +893,22 @@
       "title": "Regression tests for invoice numbering across years and duplicates",
       "priority": 2,
       "status": "done",
-      "updated_at": "2026-01-21T00:17:19Z",
+      "updated_at": "2026-01-21T00:17:49Z",
       "files": [
-        "src/internal/service/numbering_test.go"
+        "src/internal/service/numbering_test.go",
+        "to-do.json"
       ]
     },
     {
       "id": "T066",
       "title": "Inbound XML validation quarantine and error handling tests",
       "priority": 2,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-21T00:21:40Z",
+      "details": "Implemented comprehensive tests for inbound XML validation quarantine and error handling. Tests cover: malformed XML, missing required fields, invalid OIB formats, missing KPD codes, invalid date formats, unsupported message types, quarantine status transitions, error recording, retry after quarantine, multiple validation errors, XML injection attempts, empty payloads, huge payloads, and CreditNote validation.",
+      "files": [
+        "src/internal/service/inbound_quarantine_test.go"
+      ]
     },
     {
       "id": "T067",
