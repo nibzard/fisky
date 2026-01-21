@@ -94,10 +94,12 @@ type Invoice struct {
 	RecipientFiscalizationID string `json:"recipient_fiscalization_id,omitempty" db:"recipient_fiscalization_id"`
 
 	// Fallback flow (when recipient not in AMS)
-	FallbackReason     string     `json:"fallback_reason,omitempty" db:"fallback_reason"`           // Why fallback was triggered
-	FallbackMethod     string     `json:"fallback_method,omitempty" db:"fallback_method"`           // e.g., "paper", "pdf_email"
-	FallbackIssuedAt   *time.Time `json:"fallback_issued_at,omitempty" db:"fallback_issued_at"`     // When fallback was issued
-	eIzvjestavanjeID   string     `json:"eizvjestavanje_id,omitempty" db:"eizvjestavanje_id"`       // eIzvještavanje submission ID
+	FallbackReason       string     `json:"fallback_reason,omitempty" db:"fallback_reason"`               // Why fallback was triggered
+	FallbackMethod       string     `json:"fallback_method,omitempty" db:"fallback_method"`               // e.g., "paper", "pdf_email"
+	FallbackIssuedAt     *time.Time `json:"fallback_issued_at,omitempty" db:"fallback_issued_at"`         // When fallback was issued
+	eIzvjestavanjeID     string     `json:"eizvjestavanje_id,omitempty" db:"eizvjestavanje_id"`           // eIzvještavanje submission ID
+	ConvertedToERacunAt  *time.Time `json:"converted_to_eracun_at,omitempty" db:"converted_to_eracun_at"` // When converted from fallback to eRačun
+	ConversionNote       string     `json:"conversion_note,omitempty" db:"conversion_note"`               // Notes about the conversion
 
 	// User who created/last modified
 	CreatedBy string `json:"created_by" db:"created_by"`
@@ -481,4 +483,17 @@ func (i *Invoice) IsFiscalized() bool {
 // IsRecipientFiscalized returns true if recipient fiscalization is complete
 func (i *Invoice) IsRecipientFiscalized() bool {
 	return i.StatusFiscalizationRecipient == FiscalizationStatusAccepted
+}
+
+// InFallbackFlow returns true if this invoice is in the fallback flow
+func (i *Invoice) InFallbackFlow() bool {
+	return i.StatusDelivery == DeliveryStatusFallbackPending ||
+		i.StatusDelivery == DeliveryStatusFallbackIssued ||
+		i.StatusDelivery == DeliveryStatusFallbackReported
+}
+
+// CanConvertToERacun returns true if this invoice can be converted from fallback to eRačun
+func (i *Invoice) CanConvertToERacun() bool {
+	return i.StatusDelivery == DeliveryStatusFallbackIssued ||
+		i.StatusDelivery == DeliveryStatusFallbackReported
 }

@@ -17,9 +17,10 @@ import (
 // - Can issue a paper invoice instead
 // - Must send data via eIzvještavanje
 type FallbackService struct {
-	invoiceRepo InvoiceRepository
-	queue       *queue.Queue
-	auditLogger AuditLogger
+	invoiceRepo     InvoiceRepository
+	queue           *queue.Queue
+	auditLogger     AuditLogger
+	deliveryService *DeliveryService
 }
 
 // NewFallbackService creates a new fallback service
@@ -27,11 +28,13 @@ func NewFallbackService(
 	invoiceRepo InvoiceRepository,
 	q *queue.Queue,
 	auditLogger AuditLogger,
+	deliveryService *DeliveryService,
 ) *FallbackService {
 	return &FallbackService{
-		invoiceRepo: invoiceRepo,
-		queue:       q,
-		auditLogger: auditLogger,
+		invoiceRepo:     invoiceRepo,
+		queue:           q,
+		auditLogger:     auditLogger,
+		deliveryService: deliveryService,
 	}
 }
 
@@ -350,18 +353,24 @@ type FallbackStatus struct {
 	eIzvjestavanjeID   string                      `json:"eizvjestavanje_id,omitempty"`
 	CanIssueFallback   bool                        `json:"can_issue_fallback"`
 	CanQueueReport     bool                        `json:"can_queue_report"`
+	CanConvertToERacun bool                        `json:"can_convert_to_eracun"`
+	ConvertedToERacunAt *time.Time                 `json:"converted_to_eracun_at,omitempty"`
+	ConversionNote     string                      `json:"conversion_note,omitempty"`
 }
 
 // GetFallbackStatus returns detailed fallback status for an invoice
 func (s *FallbackService) GetFallbackStatus(invoice *models.Invoice) *FallbackStatus {
 	status := &FallbackStatus{
-		InvoiceID:       invoice.ID,
-		Status:          invoice.StatusDelivery,
-		ReportingStatus: invoice.StatusReporting,
-		FallbackReason:  invoice.FallbackReason,
-		FallbackMethod:  invoice.FallbackMethod,
-		FallbackIssuedAt: invoice.FallbackIssuedAt,
-		eIzvjestavanjeID: invoice.eIzvjestavanjeID,
+		InvoiceID:           invoice.ID,
+		Status:              invoice.StatusDelivery,
+		ReportingStatus:     invoice.StatusReporting,
+		FallbackReason:      invoice.FallbackReason,
+		FallbackMethod:      invoice.FallbackMethod,
+		FallbackIssuedAt:    invoice.FallbackIssuedAt,
+		eIzvjestavanjeID:    invoice.eIzvjestavanjeID,
+		CanConvertToERacun:  invoice.CanConvertToERacun(),
+		ConvertedToERacunAt: invoice.ConvertedToERacunAt,
+		ConversionNote:      invoice.ConversionNote,
 	}
 
 	// Determine what actions are available
@@ -372,4 +381,154 @@ func (s *FallbackService) GetFallbackStatus(invoice *models.Invoice) *FallbackSt
 		invoice.StatusDelivery == models.DeliveryStatusFallbackIssued
 
 	return status
+}
+
+// ConvertToERacunResult represents the result of converting a fallback invoice to eRačun
+type ConvertToERacunResult struct {
+	// Success indicates if conversion was successful
+	Success bool
+
+	// InvoiceID is the invoice that was converted
+	InvoiceID string
+
+	// CanConvert indicates if the invoice is eligible for conversion
+	CanConvert bool
+
+	// Reason explains why conversion is not possible
+	Reason string
+
+	// Status is the new delivery status after conversion
+	Status models.DeliveryStatus
+
+	// Timestamp is when the conversion was initiated
+	Timestamp time.Time
+}
+
+// CheckConvertToERacunEligibility checks if a fallback invoice can now be sent as eRačun
+// by verifying that the recipient has registered in AMS
+func (s *FallbackService) CheckConvertToERacunEligibility(ctx context.Context, invoice *models.Invoice, deliveryService *DeliveryService) (*ConvertToERacunResult, error) {
+	result := &ConvertToERacunResult{
+		InvoiceID: invoice.ID,
+		Timestamp: time.Now(),
+	}
+
+	// Check if invoice is in fallback flow
+	if !invoice.InFallbackFlow() {
+		result.Reason = "Invoice is not in fallback flow"
+		return result, nil
+	}
+
+	// Check if invoice can be converted
+	if !invoice.CanConvertToERacun() {
+		result.Reason = "Invoice cannot be converted from fallback (status: " + string(invoice.StatusDelivery) + ")"
+		return result, nil
+	}
+
+	// Check recipient deliverability
+	if deliveryService == nil {
+		result.Reason = "Delivery service not available"
+		return result, nil
+	}
+
+	deliverability, err := deliveryService.CheckDeliverability(ctx, invoice.Customer.OIB, true)
+	if err != nil {
+		result.Reason = "Failed to check recipient deliverability: " + err.Error()
+		return result, nil
+	}
+
+	if !deliverability.Deliverable {
+		result.Reason = "Recipient still not discoverable in AMS: " + deliverability.Reason
+		return result, nil
+	}
+
+	// Recipient is now discoverable!
+	result.CanConvert = true
+	result.Success = true
+	result.Status = models.DeliveryStatusReadyToSend
+	result.Reason = "Recipient is now discoverable in AMS"
+
+	return result, nil
+}
+
+// PrepareForERacunSend prepares a fallback invoice for sending as eRačun
+// This transitions the invoice from fallback_issued/fallback_reported to ready_to_send
+func (s *FallbackService) PrepareForERacunSend(ctx context.Context, invoice *models.Invoice, actorID string, conversionNote string) (*ConvertToERacunResult, error) {
+	result := &ConvertToERacunResult{
+		InvoiceID: invoice.ID,
+		Timestamp: time.Now(),
+	}
+
+	// Check if invoice can be converted
+	if !invoice.CanConvertToERacun() {
+		result.Reason = "Invoice cannot be converted from fallback (status: " + string(invoice.StatusDelivery) + ")"
+		return result, fmt.Errorf("cannot convert invoice: %s", result.Reason)
+	}
+
+	// Check recipient deliverability
+	if s.deliveryService == nil {
+		result.Reason = "Delivery service not configured"
+		return result, fmt.Errorf("delivery service not configured")
+	}
+
+	deliverability, err := s.deliveryService.CheckDeliverability(ctx, invoice.Customer.OIB, true)
+	if err != nil {
+		result.Reason = "Failed to check recipient deliverability: " + err.Error()
+		return result, fmt.Errorf("deliverability check failed: %w", err)
+	}
+
+	if !deliverability.Deliverable {
+		result.Reason = "Recipient still not discoverable in AMS: " + deliverability.Reason
+		return result, fmt.Errorf("recipient not discoverable: %s", deliverability.Reason)
+	}
+
+	// Transition to ready_to_send
+	if err := invoice.TransitionDeliveryStatus(models.DeliveryStatusReadyToSend); err != nil {
+		result.Reason = "Status transition failed: " + err.Error()
+		return result, fmt.Errorf("status transition failed: %w", err)
+	}
+
+	// Record conversion metadata
+	now := time.Now()
+	invoice.ConvertedToERacunAt = &now
+	if conversionNote != "" {
+		invoice.ConversionNote = conversionNote
+	}
+	invoice.UpdatedAt = now
+
+	// Save updated invoice
+	if s.invoiceRepo != nil {
+		if err := s.invoiceRepo.Update(ctx, invoice); err != nil {
+			result.Reason = "Failed to save invoice: " + err.Error()
+			return result, fmt.Errorf("failed to save invoice: %w", err)
+		}
+	}
+
+	result.Success = true
+	result.CanConvert = true
+	result.Status = models.DeliveryStatusReadyToSend
+	result.Reason = "Invoice converted from fallback to eRačun"
+
+	// Log audit event
+	if s.auditLogger != nil {
+		details := map[string]interface{}{
+			"previous_status":   "fallback",
+			"new_status":        "ready_to_send",
+			"fallback_reason":   invoice.FallbackReason,
+			"fallback_method":   invoice.FallbackMethod,
+			"fallback_issued_at": invoice.FallbackIssuedAt,
+			"conversion_note":   conversionNote,
+			"recipient_oib":     invoice.Customer.OIB,
+		}
+		_ = s.auditLogger.Log(ctx, &models.AuditLog{
+			ActorID:     actorID,
+			TenantID:    invoice.TenantID,
+			Action:      models.AuditActionInvoiceConvertedToERacun,
+			TargetType:  "invoice",
+			TargetID:    invoice.ID,
+			Success:     true,
+			Details:     details,
+		})
+	}
+
+	return result, nil
 }

@@ -30,8 +30,11 @@ var deliveryTransitions = map[DeliveryStatus]map[DeliveryStatus]struct{}{
 	},
 	DeliveryStatusFallbackIssued: {
 		DeliveryStatusFallbackReported: {},
+		DeliveryStatusReadyToSend:      {}, // Recipient registered in AMS, can now send as eRačun
 	},
-	DeliveryStatusFallbackReported: {},
+	DeliveryStatusFallbackReported: {
+		DeliveryStatusReadyToSend: {}, // Recipient registered in AMS, can now send as eRačun
+	},
 
 	// Inbound transitions
 	DeliveryStatusReceived: {

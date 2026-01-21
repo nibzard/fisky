@@ -57,15 +57,16 @@ const (
 	AuditActionPasswordChanged   AuditAction = "user.password_changed"
 
 	// Invoice actions
-	AuditActionInvoiceCreated   AuditAction = "invoice.created"
-	AuditActionInvoiceUpdated   AuditAction = "invoice.updated"
-	AuditActionInvoiceDeleted   AuditAction = "invoice.deleted"
-	AuditActionInvoiceSent      AuditAction = "invoice.sent"
-	AuditActionInvoiceReceived  AuditAction = "invoice.received"
-	AuditActionInvoiceAccepted  AuditAction = "invoice.accepted"
-	AuditActionInvoiceRejected  AuditAction = "invoice.rejected"
-	AuditActionInvoiceFallback     AuditAction = "invoice.fallback"
+	AuditActionInvoiceCreated        AuditAction = "invoice.created"
+	AuditActionInvoiceUpdated        AuditAction = "invoice.updated"
+	AuditActionInvoiceDeleted        AuditAction = "invoice.deleted"
+	AuditActionInvoiceSent           AuditAction = "invoice.sent"
+	AuditActionInvoiceReceived       AuditAction = "invoice.received"
+	AuditActionInvoiceAccepted       AuditAction = "invoice.accepted"
+	AuditActionInvoiceRejected       AuditAction = "invoice.rejected"
+	AuditActionInvoiceFallback       AuditAction = "invoice.fallback"
 	AuditActionInvoiceFallbackIssued AuditAction = "invoice.fallback_issued"
+	AuditActionInvoiceConvertedToERacun AuditAction = "invoice.converted_to_eracun"
 
 	// Fiscalization actions
 	AuditActionFiscalizationSubmitted AuditAction = "fiscalization.submitted"
