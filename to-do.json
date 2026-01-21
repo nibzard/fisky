@@ -892,7 +892,11 @@
       "id": "T065",
       "title": "Regression tests for invoice numbering across years and duplicates",
       "priority": 2,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-21T00:17:19Z",
+      "files": [
+        "src/internal/service/numbering_test.go"
+      ]
     },
     {
       "id": "T066",

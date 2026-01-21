@@ -5,6 +5,7 @@ import (
 	stderrors "errors"
 	"sync"
 	"testing"
+	"time"
 
 	"fisky/src/internal/models"
 	"fisky/src/pkg/errors"
@@ -285,6 +286,104 @@ func TestNumberingService_GenerateNextNumber_PerYearReset(t *testing.T) {
 	}
 	if len(num1) < 9 { // YYYY-NNN minimum
 		t.Errorf("GenerateNextNumber() = %v, too short for year format", num1)
+	}
+}
+
+func TestNumberingService_SequencePerYearIsolation(t *testing.T) {
+	ctx := context.Background()
+	repo := newMockNumberingRepo()
+	svc := NewNumberingService(repo)
+
+	tenantID := "tenant1"
+	yearA := 2025
+	yearB := 2026
+
+	seqA1, err := svc.getNextSequence(ctx, tenantID, yearA)
+	if err != nil {
+		t.Fatalf("getNextSequence() error = %v", err)
+	}
+	if seqA1 != 1 {
+		t.Fatalf("getNextSequence() year %d = %d, want 1", yearA, seqA1)
+	}
+
+	seqA2, err := svc.getNextSequence(ctx, tenantID, yearA)
+	if err != nil {
+		t.Fatalf("getNextSequence() error = %v", err)
+	}
+	if seqA2 != 2 {
+		t.Fatalf("getNextSequence() year %d = %d, want 2", yearA, seqA2)
+	}
+
+	seqB1, err := svc.getNextSequence(ctx, tenantID, yearB)
+	if err != nil {
+		t.Fatalf("getNextSequence() error = %v", err)
+	}
+	if seqB1 != 1 {
+		t.Fatalf("getNextSequence() year %d = %d, want 1", yearB, seqB1)
+	}
+
+	seqB2, err := svc.getNextSequence(ctx, tenantID, yearB)
+	if err != nil {
+		t.Fatalf("getNextSequence() error = %v", err)
+	}
+	if seqB2 != 2 {
+		t.Fatalf("getNextSequence() year %d = %d, want 2", yearB, seqB2)
+	}
+
+	seqA3, err := svc.getNextSequence(ctx, tenantID, yearA)
+	if err != nil {
+		t.Fatalf("getNextSequence() error = %v", err)
+	}
+	if seqA3 != 3 {
+		t.Fatalf("getNextSequence() year %d = %d, want 3", yearA, seqA3)
+	}
+
+	storedA, err := repo.GetSequence(ctx, tenantID, yearA)
+	if err != nil {
+		t.Fatalf("GetSequence() error = %v", err)
+	}
+	if storedA != 3 {
+		t.Fatalf("GetSequence() year %d = %d, want 3", yearA, storedA)
+	}
+
+	storedB, err := repo.GetSequence(ctx, tenantID, yearB)
+	if err != nil {
+		t.Fatalf("GetSequence() error = %v", err)
+	}
+	if storedB != 2 {
+		t.Fatalf("GetSequence() year %d = %d, want 2", yearB, storedB)
+	}
+}
+
+func TestNumberingService_GenerateNextNumber_Duplicate(t *testing.T) {
+	ctx := context.Background()
+	repo := newMockNumberingRepo()
+	svc := NewNumberingService(repo)
+
+	config := models.InvoiceNumberingConfig{
+		Prefix:        "INV-",
+		SequenceStart: 1,
+		PerYearReset:  true,
+		Padding:       4,
+	}
+
+	tenant := &models.Tenant{
+		ID:                         "tenant1",
+		Name:                       "Test Tenant",
+		OIB:                        "12345678901",
+		InvoiceNumberingConfig: config,
+	}
+
+	year := time.Now().Year()
+	expected := svc.buildNumber(config, year, 1)
+	repo.addExisting(tenant.ID, expected)
+
+	_, err := svc.GenerateNextNumber(ctx, tenant)
+	if err == nil {
+		t.Fatalf("GenerateNextNumber() expected duplicate error, got nil")
+	}
+	if !stderrors.Is(err, errors.ErrDuplicateInvoiceNumber) {
+		t.Fatalf("GenerateNextNumber() error = %v, want %v", err, errors.ErrDuplicateInvoiceNumber)
 	}
 }
 
