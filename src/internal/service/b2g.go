@@ -11,6 +11,7 @@ import (
 
 	"fisky/src/internal/config"
 	"fisky/src/internal/models"
+	"fisky/src/internal/repo"
 	b2gerrors "fisky/src/pkg/errors/b2g"
 	"fisky/src/pkg/fina"
 	"fisky/src/pkg/ubl"
@@ -19,64 +20,25 @@ import (
 // B2GService handles B2G (Business-to-Government) e-invoicing operations
 // with FINA's central platform for public procurement (javna nabava).
 type B2GService struct {
-	client               *fina.Client
-	config               *config.B2GConfig
-	b2gRepo              B2GRepository
-	registrationRepo     B2GRegistrationRepository
-	workflowRepo         B2GWorkflowRepository
-	documentRepo         B2GDocumentRepository
-	auditService         AuditService
-	artifactService      ArtifactService
-}
-
-// B2GRepository defines the persistence interface for B2G invoices
-type B2GRepository interface {
-	CreateInvoice(ctx context.Context, invoice *models.B2GInvoice) error
-	GetInvoiceByID(ctx context.Context, id string) (*models.B2GInvoice, error)
-	GetInvoiceBySupplierID(ctx context.Context, tenantID string, supplierInvoiceID string, invoiceYear int) (*models.B2GInvoice, error)
-	UpdateInvoice(ctx context.Context, invoice *models.B2GInvoice) error
-	UpdateInvoiceWithFinaID(ctx context.Context, id, finaInvoiceID string, invoiceTimestamp time.Time) error
-	UpdateInvoiceStatus(ctx context.Context, id string, status *models.B2GDocumentStatus, lastError string) error
-}
-
-// B2GRegistrationRepository defines the persistence interface for B2G registration
-type B2GRegistrationRepository interface {
-	GetRegistration(ctx context.Context, tenantID string) (*models.B2GRegistration, error)
-	CreateRegistration(ctx context.Context, registration *models.B2GRegistration) error
-	UpdateRegistration(ctx context.Context, registration *models.B2GRegistration) error
-	SetRegistered(ctx context.Context, tenantID, certificateSerial string) error
-	UpdateTestConnection(ctx context.Context, tenantID string, timestamp time.Time) error
-}
-
-// AuditService defines the audit logging interface
-type AuditService interface {
-	LogAction(ctx context.Context, entry *AuditEntry) error
-}
-
-// ArtifactService defines the artifact storage interface
-type ArtifactService interface {
-	StoreArtifact(ctx context.Context, tenantID, invoiceID, artifactType string, content []byte) (string, error)
-}
-
-// AuditEntry represents an audit log entry
-type AuditEntry struct {
-	TenantID     string
-	UserID       string
-	Action       string
-	ResourceType string
-	ResourceID   string
-	Details      map[string]interface{}
+	client           *fina.Client
+	config           *config.B2GConfig
+	b2gRepo          repo.B2GRepository
+	registrationRepo repo.B2GRegistrationRepository
+	workflowRepo     repo.B2GWorkflowRepository
+	documentRepo     repo.B2GDocumentRepository
+	auditLogger      AuditLogger
+	artifactService  *ArtifactService
 }
 
 // NewB2GService creates a new B2G service
 func NewB2GService(
 	cfg *config.B2GConfig,
-	b2gRepo B2GRepository,
-	registrationRepo B2GRegistrationRepository,
-	workflowRepo B2GWorkflowRepository,
-	documentRepo B2GDocumentRepository,
-	auditService AuditService,
-	artifactService ArtifactService,
+	b2gRepo repo.B2GRepository,
+	registrationRepo repo.B2GRegistrationRepository,
+	workflowRepo repo.B2GWorkflowRepository,
+	documentRepo repo.B2GDocumentRepository,
+	auditLogger AuditLogger,
+	artifactService *ArtifactService,
 ) (*B2GService, error) {
 	client, err := fina.NewClient(cfg)
 	if err != nil {
@@ -84,14 +46,14 @@ func NewB2GService(
 	}
 
 	return &B2GService{
-		client:           client,
-		config:           cfg,
-		b2gRepo:          b2gRepo,
+		client:          client,
+		config:          cfg,
+		b2gRepo:         b2gRepo,
 		registrationRepo: registrationRepo,
-		workflowRepo:     workflowRepo,
-		documentRepo:     documentRepo,
-		auditService:     auditService,
-		artifactService:  artifactService,
+		workflowRepo:    workflowRepo,
+		documentRepo:    documentRepo,
+		auditLogger:     auditLogger,
+		artifactService: artifactService,
 	}, nil
 }
 
@@ -126,7 +88,7 @@ func (s *B2GService) SendInvoice(ctx context.Context, tenantID, userID string, r
 	envelope := fina.Base64Encode(string(ublXML))
 
 	// Store the UBL XML as an artifact
-	artifactID, err := s.artifactService.StoreArtifact(ctx, tenantID, req.SupplierInvoiceID, "b2g_ubl_outbound", ublXML)
+	artifactID, err := s.storeArtifact(ctx, tenantID, req.SupplierInvoiceID, "b2g_ubl_outbound", ublXML)
 	if err != nil {
 		// Log error but don't fail - this is for archiving
 		_ = err
@@ -169,18 +131,11 @@ func (s *B2GService) SendInvoice(ctx context.Context, tenantID, userID string, r
 		_ = s.b2gRepo.UpdateInvoiceStatus(ctx, b2gInvoice.ID, nil, err.Error())
 
 		// Log audit event
-		_ = s.auditService.LogAction(ctx, &AuditEntry{
-			TenantID:     tenantID,
-			UserID:       userID,
-			Action:       "b2g_invoice_send_failed",
-			ResourceType: "b2g_invoice",
-			ResourceID:   b2gInvoice.ID,
-			Details: map[string]interface{}{
-				"supplier_invoice_id": req.SupplierInvoiceID,
-				"buyer_id":            req.BuyerID,
-				"error":               err.Error(),
-				"artifact_id":         artifactID,
-			},
+		_ = s.auditLogger.LogAction(ctx, models.AuditActionB2GInvoiceSendFailed, "b2g_invoice", b2gInvoice.ID, false, map[string]interface{}{
+			"supplier_invoice_id": req.SupplierInvoiceID,
+			"buyer_id":            req.BuyerID,
+			"error":               err.Error(),
+			"artifact_id":         artifactID,
 		})
 
 		return nil, err
@@ -201,19 +156,12 @@ func (s *B2GService) SendInvoice(ctx context.Context, tenantID, userID string, r
 	}
 
 	// Log audit event
-	_ = s.auditService.LogAction(ctx, &AuditEntry{
-		TenantID:     tenantID,
-		UserID:       userID,
-		Action:       "b2g_invoice_sent",
-		ResourceType: "b2g_invoice",
-		ResourceID:   b2gInvoice.ID,
-		Details: map[string]interface{}{
-			"supplier_invoice_id": req.SupplierInvoiceID,
-			"buyer_id":            req.BuyerID,
-			"fina_message_id":     finaResp.MessageAckID,
-			"ack_status":          string(finaResp.AckStatus),
-			"artifact_id":         artifactID,
-		},
+	_ = s.auditLogger.LogAction(ctx, models.AuditActionB2GInvoiceSent, "b2g_invoice", b2gInvoice.ID, true, map[string]interface{}{
+		"supplier_invoice_id": req.SupplierInvoiceID,
+		"buyer_id":            req.BuyerID,
+		"fina_message_id":     finaResp.MessageAckID,
+		"ack_status":          string(finaResp.AckStatus),
+		"artifact_id":         artifactID,
 	})
 
 	return &SendB2GInvoiceResult{
@@ -333,16 +281,10 @@ func (s *B2GService) RegisterTenant(ctx context.Context, tenantID, userID, suppl
 	}
 
 	// Log audit event
-	_ = s.auditService.LogAction(ctx, &AuditEntry{
-		TenantID:     tenantID,
-		UserID:       userID,
-		Action:       "b2g_registration_created",
-		ResourceType: "b2g_registration",
-		Details: map[string]interface{}{
-			"supplier_id":        supplierID,
-			"additional_id":      additionalID,
-			"certificate_serial": certificateSerial,
-		},
+	_ = s.auditLogger.LogAction(ctx, "b2g.registration.created", "b2g_registration", tenantID, true, map[string]interface{}{
+		"supplier_id":        supplierID,
+		"additional_id":      additionalID,
+		"certificate_serial": certificateSerial,
 	})
 
 	return nil
@@ -572,15 +514,8 @@ func (s *B2GService) StartRegistrationWorkflow(ctx context.Context, tenantID, us
 	}
 
 	// Log audit event
-	_ = s.auditService.LogAction(ctx, &AuditEntry{
-		TenantID:     tenantID,
-		UserID:       userID,
-		Action:       "b2g_registration_workflow_started",
-		ResourceType: "b2g_registration_workflow",
-		ResourceID:   workflow.ID,
-		Details: map[string]interface{}{
-			"current_step": workflow.CurrentStep,
-		},
+	_ = s.auditLogger.LogAction(ctx, "b2g.workflow.started", "b2g_registration_workflow", workflow.ID, true, map[string]interface{}{
+		"current_step": workflow.CurrentStep,
 	})
 
 	return workflow, nil
@@ -630,17 +565,10 @@ func (s *B2GService) ConfigureRegistrationStep(ctx context.Context, tenantID, us
 	s.RegisterTenant(ctx, tenantID, userID, supplierID, additionalID, certificateSerial)
 
 	// Log audit event
-	_ = s.auditService.LogAction(ctx, &AuditEntry{
-		TenantID:     tenantID,
-		UserID:       userID,
-		Action:       "b2g_registration_configured",
-		ResourceType: "b2g_registration_workflow",
-		ResourceID:   workflow.ID,
-		Details: map[string]interface{}{
-			"supplier_id":        supplierID,
-			"additional_id":      additionalID,
-			"certificate_serial": certificateSerial,
-		},
+	_ = s.auditLogger.LogAction(ctx, "b2g.workflow.configured", "b2g_registration_workflow", workflow.ID, true, map[string]interface{}{
+		"supplier_id":        supplierID,
+		"additional_id":      additionalID,
+		"certificate_serial": certificateSerial,
 	})
 
 	return nil
@@ -681,13 +609,7 @@ func (s *B2GService) TestConnectionStep(ctx context.Context, tenantID, userID st
 	}
 
 	// Log audit event
-	_ = s.auditService.LogAction(ctx, &AuditEntry{
-		TenantID:     tenantID,
-		UserID:       userID,
-		Action:       "b2g_connection_test_passed",
-		ResourceType: "b2g_registration_workflow",
-		ResourceID:   workflow.ID,
-	})
+	_ = s.auditLogger.LogAction(ctx, "b2g.connection_test.passed", "b2g_registration_workflow", workflow.ID, true, nil)
 
 	return nil
 }
@@ -713,7 +635,7 @@ func (s *B2GService) UploadDocument(ctx context.Context, tenantID, userID string
 
 	// Store the document in artifact storage
 	checksum := computeSHA256(req.Content)
-	artifactID, err := s.artifactService.StoreArtifact(ctx, tenantID, checksum.String(), "b2g_document", req.Content)
+	artifactID, err := s.storeArtifact(ctx, tenantID, checksum.String(), "b2g_document", req.Content)
 	if err != nil {
 		return nil, fmt.Errorf("failed to store document: %w", err)
 	}
@@ -756,18 +678,11 @@ func (s *B2GService) UploadDocument(ctx context.Context, tenantID, userID string
 	}
 
 	// Log audit event
-	_ = s.auditService.LogAction(ctx, &AuditEntry{
-		TenantID:     tenantID,
-		UserID:       userID,
-		Action:       "b2g_document_uploaded",
-		ResourceType: "b2g_document",
-		ResourceID:   document.ID,
-		Details: map[string]interface{}{
-			"document_type": string(req.DocumentType),
-			"file_name":     req.FileName,
-			"file_size":     document.FileSize,
-			"checksum":      document.Checksum,
-		},
+	_ = s.auditLogger.LogAction(ctx, "b2g.document.uploaded", "b2g_document", document.ID, true, map[string]interface{}{
+		"document_type": string(req.DocumentType),
+		"file_name":     req.FileName,
+		"file_size":     document.FileSize,
+		"checksum":      document.Checksum,
 	})
 
 	return document, nil
@@ -847,15 +762,8 @@ func (s *B2GService) UploadDocumentsToOSPD(ctx context.Context, tenantID, userID
 	}
 
 	// Log audit event
-	_ = s.auditService.LogAction(ctx, &AuditEntry{
-		TenantID:     tenantID,
-		UserID:       userID,
-		Action:       "b2g_documents_uploaded_to_ospd",
-		ResourceType: "b2g_registration_workflow",
-		ResourceID:   workflow.ID,
-		Details: map[string]interface{}{
-			"uploaded_count": len(results.UploadedDocs),
-		},
+	_ = s.auditLogger.LogAction(ctx, "b2g.documents.uploaded_to_ospd", "b2g_registration_workflow", workflow.ID, true, map[string]interface{}{
+		"uploaded_count": len(results.UploadedDocs),
 	})
 
 	return results, nil
@@ -893,16 +801,9 @@ func (s *B2GService) CompleteRegistrationStep(ctx context.Context, tenantID, use
 	}
 
 	// Log audit event
-	_ = s.auditService.LogAction(ctx, &AuditEntry{
-		TenantID:     tenantID,
-		UserID:       userID,
-		Action:       "b2g_registration_completed",
-		ResourceType: "b2g_registration_workflow",
-		ResourceID:   workflow.ID,
-		Details: map[string]interface{}{
-			"supplier_id":        workflow.SupplierID,
-			"certificate_serial": workflow.CertificateSerial,
-		},
+	_ = s.auditLogger.LogAction(ctx, "b2g.registration.completed", "b2g_registration_workflow", workflow.ID, true, map[string]interface{}{
+		"supplier_id":        workflow.SupplierID,
+		"certificate_serial": workflow.CertificateSerial,
 	})
 
 	return nil
@@ -952,6 +853,21 @@ func (s *B2GService) GetWorkflowStatus(ctx context.Context, tenantID string) (*B
 }
 
 // Helper functions
+
+// storeArtifact stores content as an artifact using the ArtifactService
+func (s *B2GService) storeArtifact(ctx context.Context, tenantID, entityID, artifactType string, content []byte) (string, error) {
+	artifact, err := s.artifactService.Store(ctx, StoreOptions{
+		TenantID:    tenantID,
+		EntityID:    entityID,
+		EntityType:  "b2g",
+		Type:        models.ArtifactType(artifactType),
+		ContentType: "application/octet-stream",
+	}, content)
+	if err != nil {
+		return "", err
+	}
+	return artifact.ID, nil
+}
 
 // generateWorkflowID generates a unique workflow ID
 func generateWorkflowID(tenantID string) string {

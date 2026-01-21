@@ -146,11 +146,19 @@ func (m *mockB2GRegistrationRepository) UpdateTestConnection(ctx context.Context
 	return nil
 }
 
-type mockAuditService struct {
+type mockAuditLogger struct {
 	logError error
 }
 
-func (m *mockAuditService) LogAction(ctx context.Context, entry *AuditEntry) error {
+func (m *mockAuditLogger) Log(ctx context.Context, entry *models.AuditLog) error {
+	return m.logError
+}
+
+func (m *mockAuditLogger) LogAction(ctx context.Context, action models.AuditAction, targetType, targetID string, success bool, details map[string]interface{}) error {
+	return m.logError
+}
+
+func (m *mockAuditLogger) LogWithState(ctx context.Context, action models.AuditAction, targetType, targetID string, success bool, details, beforeState, afterState map[string]interface{}) error {
 	return m.logError
 }
 
@@ -159,14 +167,19 @@ type mockArtifactService struct {
 	artifactID string
 }
 
-func (m *mockArtifactService) StoreArtifact(ctx context.Context, tenantID, invoiceID, artifactType string, content []byte) (string, error) {
+func (m *mockArtifactService) Store(ctx context.Context, opts StoreOptions, content []byte) (*models.Artifact, error) {
 	if m.storeError != nil {
-		return "", m.storeError
+		return nil, m.storeError
 	}
-	if m.artifactID == "" {
-		return "artifact-" + invoiceID, nil
+	id := m.artifactID
+	if id == "" {
+		id = "artifact-" + opts.EntityID
 	}
-	return m.artifactID, nil
+	return &models.Artifact{
+		ID:       id,
+		TenantID: opts.TenantID,
+		Type:     opts.Type,
+	}, nil
 }
 
 // Mock workflow repository
@@ -329,10 +342,10 @@ func TestNewB2GService(t *testing.T) {
 	workflowRepo := newMockB2GWorkflowRepository()
 	documentRepo := newMockB2GDocumentRepository()
 	registrationRepo := newMockB2GRegistrationRepository()
-	auditService := &mockAuditService{}
+	auditLogger := &mockAuditLogger{}
 	artifactService := &mockArtifactService{}
 
-	service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditService, artifactService)
+	service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditLogger, artifactService)
 	if err != nil {
 		t.Fatalf("NewB2GService() error = %v", err)
 	}
@@ -394,14 +407,14 @@ func TestB2GService_RegisterTenant(t *testing.T) {
 		registrationRepo := newMockB2GRegistrationRepository()
 		workflowRepo := newMockB2GWorkflowRepository()
 		documentRepo := newMockB2GDocumentRepository()
-		auditService := &mockAuditService{}
+		auditLogger := &mockAuditLogger{}
 		artifactService := &mockArtifactService{}
 
 		if tt.existingReg != nil {
 			registrationRepo.registrations[tt.tenantID] = tt.existingReg
 		}
 
-		service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditService, artifactService)
+		service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditLogger, artifactService)
 		if err != nil {
 			t.Fatalf("NewB2GService() error = %v", err)
 		}
@@ -487,14 +500,14 @@ func TestB2GService_IsRegistered(t *testing.T) {
 		registrationRepo := newMockB2GRegistrationRepository()
 		workflowRepo := newMockB2GWorkflowRepository()
 		documentRepo := newMockB2GDocumentRepository()
-		auditService := &mockAuditService{}
+		auditLogger := &mockAuditLogger{}
 		artifactService := &mockArtifactService{}
 
 		if tt.registration != nil {
 			registrationRepo.registrations[tt.tenantID] = tt.registration
 		}
 
-		service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditService, artifactService)
+		service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditLogger, artifactService)
 		if err != nil {
 			t.Fatalf("NewB2GService() error = %v", err)
 		}
@@ -536,12 +549,12 @@ func TestB2GService_GetRegistration(t *testing.T) {
 	registrationRepo := newMockB2GRegistrationRepository()
 	workflowRepo := newMockB2GWorkflowRepository()
 	documentRepo := newMockB2GDocumentRepository()
-	auditService := &mockAuditService{}
+	auditLogger := &mockAuditLogger{}
 	artifactService := &mockArtifactService{}
 
 	registrationRepo.registrations[tenantID] = expectedReg
 
-	service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditService, artifactService)
+	service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditLogger, artifactService)
 	if err != nil {
 		t.Fatalf("NewB2GService() error = %v", err)
 	}
@@ -581,7 +594,7 @@ func TestB2GService_SendInvoice_NotRegistered(t *testing.T) {
 	registrationRepo := newMockB2GRegistrationRepository()
 	workflowRepo := newMockB2GWorkflowRepository()
 	documentRepo := newMockB2GDocumentRepository()
-	auditService := &mockAuditService{}
+	auditLogger := &mockAuditLogger{}
 	artifactService := &mockArtifactService{}
 
 	// Create an unregistered registration
@@ -591,7 +604,7 @@ func TestB2GService_SendInvoice_NotRegistered(t *testing.T) {
 		IsRegistered: false,
 	}
 
-	service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditService, artifactService)
+	service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditLogger, artifactService)
 	if err != nil {
 		t.Fatalf("NewB2GService() error = %v", err)
 	}
@@ -681,10 +694,10 @@ func TestB2GService_StartRegistrationWorkflow(t *testing.T) {
 	registrationRepo := newMockB2GRegistrationRepository()
 	workflowRepo := newMockB2GWorkflowRepository()
 	documentRepo := newMockB2GDocumentRepository()
-	auditService := &mockAuditService{}
+	auditLogger := &mockAuditLogger{}
 	artifactService := &mockArtifactService{}
 
-	service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditService, artifactService)
+	service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditLogger, artifactService)
 	if err != nil {
 		t.Fatalf("NewB2GService() error = %v", err)
 	}
@@ -728,7 +741,7 @@ func TestB2GService_UploadDocument(t *testing.T) {
 	registrationRepo := newMockB2GRegistrationRepository()
 	workflowRepo := newMockB2GWorkflowRepository()
 	documentRepo := newMockB2GDocumentRepository()
-	auditService := &mockAuditService{}
+	auditLogger := &mockAuditLogger{}
 	artifactService := &mockArtifactService{}
 
 	// Start a workflow first
@@ -741,7 +754,7 @@ func TestB2GService_UploadDocument(t *testing.T) {
 		ConnectionTested:  true,
 	})
 
-	service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditService, artifactService)
+	service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditLogger, artifactService)
 	if err != nil {
 		t.Fatalf("NewB2GService() error = %v", err)
 	}
@@ -805,7 +818,7 @@ func TestB2GService_GetWorkflowStatus(t *testing.T) {
 	registrationRepo := newMockB2GRegistrationRepository()
 	workflowRepo := newMockB2GWorkflowRepository()
 	documentRepo := newMockB2GDocumentRepository()
-	auditService := &mockAuditService{}
+	auditLogger := &mockAuditLogger{}
 	artifactService := &mockArtifactService{}
 
 	// Create a workflow in progress
@@ -824,7 +837,7 @@ func TestB2GService_GetWorkflowStatus(t *testing.T) {
 	}
 	workflowRepo.CreateWorkflow(context.Background(), workflow)
 
-	service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditService, artifactService)
+	service, err := NewB2GService(cfg, b2gRepo, registrationRepo, workflowRepo, documentRepo, auditLogger, artifactService)
 	if err != nil {
 		t.Fatalf("NewB2GService() error = %v", err)
 	}

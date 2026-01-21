@@ -1099,9 +1099,9 @@
         "src/internal/service/b2g_test.go",
         "src/internal/repo/b2g.go",
         "src/pkg/fina/client.go",
-        "src/pkg/fina/client_test.go"
+        "src/internal/models/audit.go"
       ],
-      "updated_at": "2026-01-21T12:00:00Z"
+      "updated_at": "2026-01-21T10:46:40Z"
     },
     {
       "id": "T078",

@@ -112,6 +112,17 @@ const (
 	AuditActionPaymentMatched    AuditAction = "payment.matched"
 	AuditActionPaymentRecorded   AuditAction = "payment.recorded"
 	AuditActionPaymentMatchRejected AuditAction = "payment.match_rejected"
+
+	// B2G (Business-to-Government) actions
+	AuditActionB2GInvoiceSent          AuditAction = "b2g.invoice.sent"
+	AuditActionB2GInvoiceSendFailed     AuditAction = "b2g.invoice.send_failed"
+	AuditActionB2GRegistrationCreated   AuditAction = "b2g.registration.created"
+	AuditActionB2GWorkflowStarted       AuditAction = "b2g.workflow.started"
+	AuditActionB2GWorkflowConfigured    AuditAction = "b2g.workflow.configured"
+	AuditActionB2GConnectionTestPassed  AuditAction = "b2g.connection_test.passed"
+	AuditActionB2GDocumentUploaded      AuditAction = "b2g.document.uploaded"
+	AuditActionB2GDocumentsUploadedToOSPD AuditAction = "b2g.documents.uploaded_to_ospd"
+	AuditActionB2GRegistrationCompleted AuditAction = "b2g.registration.completed"
 )
 
 // AuditEntry represents a simplified view for export

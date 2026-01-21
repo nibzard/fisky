@@ -17,7 +17,6 @@ import (
 
 	"fisky/src/internal/config"
 	"fisky/src/internal/models"
-	"fisky/src/pkg/errors"
 	b2gerrors "fisky/src/pkg/errors/b2g"
 )
 
