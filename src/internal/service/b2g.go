@@ -4,13 +4,13 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
 	"time"
 
 	"fisky/src/internal/config"
-	b2gmodels "fisky/src/internal/models/b2g"
-	apperrors "fisky/src/pkg/errors"
+	"fisky/src/internal/models"
 	b2gerrors "fisky/src/pkg/errors/b2g"
 	"fisky/src/pkg/fina"
 	"fisky/src/pkg/ubl"
@@ -23,25 +23,27 @@ type B2GService struct {
 	config               *config.B2GConfig
 	b2gRepo              B2GRepository
 	registrationRepo     B2GRegistrationRepository
+	workflowRepo         B2GWorkflowRepository
+	documentRepo         B2GDocumentRepository
 	auditService         AuditService
 	artifactService      ArtifactService
 }
 
 // B2GRepository defines the persistence interface for B2G invoices
 type B2GRepository interface {
-	CreateInvoice(ctx context.Context, invoice *b2gmodels.B2GInvoice) error
-	GetInvoiceByID(ctx context.Context, id string) (*b2gmodels.B2GInvoice, error)
-	GetInvoiceBySupplierID(ctx context.Context, tenantID string, supplierInvoiceID string, invoiceYear int) (*b2gmodels.B2GInvoice, error)
-	UpdateInvoice(ctx context.Context, invoice *b2gmodels.B2GInvoice) error
+	CreateInvoice(ctx context.Context, invoice *models.B2GInvoice) error
+	GetInvoiceByID(ctx context.Context, id string) (*models.B2GInvoice, error)
+	GetInvoiceBySupplierID(ctx context.Context, tenantID string, supplierInvoiceID string, invoiceYear int) (*models.B2GInvoice, error)
+	UpdateInvoice(ctx context.Context, invoice *models.B2GInvoice) error
 	UpdateInvoiceWithFinaID(ctx context.Context, id, finaInvoiceID string, invoiceTimestamp time.Time) error
-	UpdateInvoiceStatus(ctx context.Context, id string, status *b2gmodels.B2GDocumentStatus, lastError string) error
+	UpdateInvoiceStatus(ctx context.Context, id string, status *models.B2GDocumentStatus, lastError string) error
 }
 
 // B2GRegistrationRepository defines the persistence interface for B2G registration
 type B2GRegistrationRepository interface {
-	GetRegistration(ctx context.Context, tenantID string) (*b2gmodels.B2GRegistration, error)
-	CreateRegistration(ctx context.Context, registration *b2gmodels.B2GRegistration) error
-	UpdateRegistration(ctx context.Context, registration *b2gmodels.B2GRegistration) error
+	GetRegistration(ctx context.Context, tenantID string) (*models.B2GRegistration, error)
+	CreateRegistration(ctx context.Context, registration *models.B2GRegistration) error
+	UpdateRegistration(ctx context.Context, registration *models.B2GRegistration) error
 	SetRegistered(ctx context.Context, tenantID, certificateSerial string) error
 	UpdateTestConnection(ctx context.Context, tenantID string, timestamp time.Time) error
 }
@@ -71,6 +73,8 @@ func NewB2GService(
 	cfg *config.B2GConfig,
 	b2gRepo B2GRepository,
 	registrationRepo B2GRegistrationRepository,
+	workflowRepo B2GWorkflowRepository,
+	documentRepo B2GDocumentRepository,
 	auditService AuditService,
 	artifactService ArtifactService,
 ) (*B2GService, error) {
@@ -84,6 +88,8 @@ func NewB2GService(
 		config:           cfg,
 		b2gRepo:          b2gRepo,
 		registrationRepo: registrationRepo,
+		workflowRepo:     workflowRepo,
+		documentRepo:     documentRepo,
 		auditService:     auditService,
 		artifactService:  artifactService,
 	}, nil
@@ -128,7 +134,7 @@ func (s *B2GService) SendInvoice(ctx context.Context, tenantID, userID string, r
 
 	// Create B2G invoice record
 	now := time.Now()
-	b2gInvoice := &b2gmodels.B2GInvoice{
+	b2gInvoice := &models.B2GInvoice{
 		TenantID:          tenantID,
 		InvoiceID:         req.InvoiceID,
 		SupplierInvoiceID: req.SupplierInvoiceID,
@@ -146,7 +152,7 @@ func (s *B2GService) SendInvoice(ctx context.Context, tenantID, userID string, r
 	}
 
 	// Build FINA request
-	finaReq := &b2gmodels.B2GSendInvoiceRequest{
+	finaReq := &models.B2GSendInvoiceRequest{
 		MessageID:             b2gInvoice.MessageID,
 		SupplierInvoiceID:     req.SupplierInvoiceID,
 		BuyerID:               req.BuyerID,
@@ -269,7 +275,7 @@ func (s *B2GService) CheckConnection(ctx context.Context, tenantID string) error
 		return fmt.Errorf("B2G connection test failed: %w", err)
 	}
 
-	if resp.AckStatus != b2gmodels.B2GAckStatusAccepted {
+	if resp.AckStatus != models.B2GAckStatusAccepted {
 		return &b2gerrors.ErrB2GConnectionFailed{
 			Reason: fmt.Sprintf("echo rejected: [%d] %s", resp.AckStatusCode, resp.AckStatusText),
 		}
@@ -310,7 +316,7 @@ func (s *B2GService) RegisterTenant(ctx context.Context, tenantID, userID, suppl
 	} else {
 		// Create new registration
 		now := time.Now()
-		registration := &b2gmodels.B2GRegistration{
+		registration := &models.B2GRegistration{
 			TenantID:          tenantID,
 			SupplierID:        supplierID,
 			AdditionalID:      additionalID,
@@ -352,7 +358,7 @@ func (s *B2GService) IsRegistered(ctx context.Context, tenantID string) (bool, e
 }
 
 // GetRegistration retrieves the B2G registration for a tenant
-func (s *B2GService) GetRegistration(ctx context.Context, tenantID string) (*b2gmodels.B2GRegistration, error) {
+func (s *B2GService) GetRegistration(ctx context.Context, tenantID string) (*models.B2GRegistration, error) {
 	return s.registrationRepo.GetRegistration(ctx, tenantID)
 }
 
@@ -385,7 +391,7 @@ func generateMessageID() string {
 }
 
 // getFinaInvoiceID extracts the FINA invoice ID from the response
-func getFinaInvoiceID(resp *b2gmodels.B2GSendInvoiceResponse) string {
+func getFinaInvoiceID(resp *models.B2GSendInvoiceResponse) string {
 	if resp.CorrectInvoice != nil {
 		return resp.CorrectInvoice.InvoiceID
 	}
@@ -393,7 +399,7 @@ func getFinaInvoiceID(resp *b2gmodels.B2GSendInvoiceResponse) string {
 }
 
 // getInvoiceTimestamp extracts the invoice timestamp from the response
-func getInvoiceTimestamp(resp *b2gmodels.B2GSendInvoiceResponse) *time.Time {
+func getInvoiceTimestamp(resp *models.B2GSendInvoiceResponse) *time.Time {
 	if resp.CorrectInvoice != nil {
 		ts := resp.CorrectInvoice.InvoiceTimestamp
 		return &ts
@@ -402,7 +408,7 @@ func getInvoiceTimestamp(resp *b2gmodels.B2GSendInvoiceResponse) *time.Time {
 }
 
 // getErrors extracts error messages from the response
-func getErrors(resp *b2gmodels.B2GSendInvoiceResponse) []string {
+func getErrors(resp *models.B2GSendInvoiceResponse) []string {
 	if resp.IncorrectInvoice != nil {
 		return []string{resp.IncorrectInvoice.ErrorMessage}
 	}
@@ -489,68 +495,29 @@ type B2GInvoiceStatus struct {
 
 // B2GWorkflowRepository is the interface for workflow persistence
 type B2GWorkflowRepository interface {
-	GetWorkflow(ctx context.Context, tenantID string) (*b2gmodels.B2GRegistrationWorkflow, error)
-	CreateWorkflow(ctx context.Context, workflow *b2gmodels.B2GRegistrationWorkflow) error
-	UpdateWorkflow(ctx context.Context, workflow *b2gmodels.B2GRegistrationWorkflow) error
-	UpdateWorkflowStep(ctx context.Context, tenantID string, step b2gmodels.B2GRegistrationStep, error string) error
+	GetWorkflow(ctx context.Context, tenantID string) (*models.B2GRegistrationWorkflow, error)
+	CreateWorkflow(ctx context.Context, workflow *models.B2GRegistrationWorkflow) error
+	UpdateWorkflow(ctx context.Context, workflow *models.B2GRegistrationWorkflow) error
+	UpdateWorkflowStep(ctx context.Context, tenantID string, step models.B2GRegistrationStep, error string) error
 	SetWorkflowComplete(ctx context.Context, tenantID string) error
-	SetWorkflowFailed(ctx context.Context, tenantID string, step b2gmodels.B2GRegistrationStep, errorMsg string) error
+	SetWorkflowFailed(ctx context.Context, tenantID string, step models.B2GRegistrationStep, errorMsg string) error
 }
 
 // B2GDocumentRepository is the interface for document persistence
 type B2GDocumentRepository interface {
-	GetDocument(ctx context.Context, id string) (*b2gmodels.B2GSignedDocument, error)
-	GetDocumentByType(ctx context.Context, tenantID string, docType b2gmodels.B2GDocumentType) (*b2gmodels.B2GSignedDocument, error)
-	ListDocuments(ctx context.Context, tenantID string) ([]*b2gmodels.B2GSignedDocument, error)
-	CreateDocument(ctx context.Context, document *b2gmodels.B2GSignedDocument) error
-	UpdateDocument(ctx context.Context, document *b2gmodels.B2GSignedDocument) error
+	GetDocument(ctx context.Context, id string) (*models.B2GSignedDocument, error)
+	GetDocumentByType(ctx context.Context, tenantID string, docType models.B2GDocumentType) (*models.B2GSignedDocument, error)
+	ListDocuments(ctx context.Context, tenantID string) ([]*models.B2GSignedDocument, error)
+	CreateDocument(ctx context.Context, document *models.B2GSignedDocument) error
+	UpdateDocument(ctx context.Context, document *models.B2GSignedDocument) error
 	MarkUploadedToOSPD(ctx context.Context, id string, uploadDate time.Time) error
 	DeleteDocument(ctx context.Context, id string) error
-}
-
-// Update the B2GService struct to include the new repositories
-type B2GService struct {
-	client               *fina.Client
-	config               *config.B2GConfig
-	b2gRepo              B2GRepository
-	registrationRepo     B2GRegistrationRepository
-	workflowRepo         B2GWorkflowRepository
-	documentRepo         B2GDocumentRepository
-	auditService         AuditService
-	artifactService      ArtifactService
-}
-
-// Update NewB2GService to include the new repositories
-func NewB2GService(
-	cfg *config.B2GConfig,
-	b2gRepo B2GRepository,
-	registrationRepo B2GRegistrationRepository,
-	workflowRepo B2GWorkflowRepository,
-	documentRepo B2GDocumentRepository,
-	auditService AuditService,
-	artifactService ArtifactService,
-) (*B2GService, error) {
-	client, err := fina.NewClient(cfg)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create FINA client: %w", err)
-	}
-
-	return &B2GService{
-		client:           client,
-		config:           cfg,
-		b2gRepo:          b2gRepo,
-		registrationRepo: registrationRepo,
-		workflowRepo:     workflowRepo,
-		documentRepo:     documentRepo,
-		auditService:     auditService,
-		artifactService:  artifactService,
-	}, nil
 }
 
 // Registration workflow methods
 
 // StartRegistrationWorkflow starts a new B2G registration workflow for a tenant
-func (s *B2GService) StartRegistrationWorkflow(ctx context.Context, tenantID, userID string) (*b2gmodels.B2GRegistrationWorkflow, error) {
+func (s *B2GService) StartRegistrationWorkflow(ctx context.Context, tenantID, userID string) (*models.B2GRegistrationWorkflow, error) {
 	// Check if workflow already exists
 	existing, err := s.workflowRepo.GetWorkflow(ctx, tenantID)
 	if err == nil && existing != nil {
@@ -558,7 +525,7 @@ func (s *B2GService) StartRegistrationWorkflow(ctx context.Context, tenantID, us
 			// Return the completed workflow
 			return existing, nil
 		}
-		if existing.CurrentStep != b2gmodels.B2GStepFailed {
+		if existing.CurrentStep != models.B2GStepFailed {
 			// Workflow is in progress
 			return nil, &b2gerrors.ErrB2GWorkflowAlreadyStarted{TenantID: tenantID, CurrentStep: string(existing.CurrentStep)}
 		}
@@ -569,12 +536,12 @@ func (s *B2GService) StartRegistrationWorkflow(ctx context.Context, tenantID, us
 	registration, _ := s.registrationRepo.GetRegistration(ctx, tenantID)
 
 	now := time.Now()
-	workflow := &b2gmodels.B2GRegistrationWorkflow{
+	workflow := &models.B2GRegistrationWorkflow{
 		ID:                generateWorkflowID(tenantID),
 		TenantID:          tenantID,
-		CurrentStep:       b2gmodels.B2GStepInitial,
+		CurrentStep:       models.B2GStepInitial,
 		RequiredDocuments: getRequiredDocuments(),
-		DocumentStatuses:  make(map[b2gmodels.B2GDocumentType]bool),
+		DocumentStatuses:  make(map[models.B2GDocumentType]bool),
 		IsComplete:        false,
 		CreatedAt:         now,
 		UpdatedAt:         now,
@@ -591,12 +558,12 @@ func (s *B2GService) StartRegistrationWorkflow(ctx context.Context, tenantID, us
 		workflow.AdditionalID = registration.AdditionalID
 		workflow.CertificateSerial = registration.CertificateSerial
 		if registration.SupplierID != "" {
-			workflow.CurrentStep = b2gmodels.B2GStepConfiguration
+			workflow.CurrentStep = models.B2GStepConfiguration
 		}
 		if registration.LastTestDate != nil {
 			workflow.ConnectionTested = true
 			workflow.ConnectionTestDate = registration.LastTestDate
-			workflow.CurrentStep = b2gmodels.B2GStepConnectionTest
+			workflow.CurrentStep = models.B2GStepConnectionTest
 		}
 	}
 
@@ -620,7 +587,7 @@ func (s *B2GService) StartRegistrationWorkflow(ctx context.Context, tenantID, us
 }
 
 // GetRegistrationWorkflow retrieves the current registration workflow for a tenant
-func (s *B2GService) GetRegistrationWorkflow(ctx context.Context, tenantID string) (*b2gmodels.B2GRegistrationWorkflow, error) {
+func (s *B2GService) GetRegistrationWorkflow(ctx context.Context, tenantID string) (*models.B2GRegistrationWorkflow, error) {
 	workflow, err := s.workflowRepo.GetWorkflow(ctx, tenantID)
 	if err != nil {
 		return nil, &b2gerrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
@@ -636,7 +603,7 @@ func (s *B2GService) ConfigureRegistrationStep(ctx context.Context, tenantID, us
 	}
 
 	// Validate current step
-	if workflow.CurrentStep != b2gmodels.B2GStepInitial && workflow.CurrentStep != b2gmodels.B2GStepConfiguration {
+	if workflow.CurrentStep != models.B2GStepInitial && workflow.CurrentStep != models.B2GStepConfiguration {
 		return &b2gerrors.ErrB2GInvalidWorkflowStep{
 			CurrentStep: string(workflow.CurrentStep),
 			NextStep:    "configuration",
@@ -652,7 +619,7 @@ func (s *B2GService) ConfigureRegistrationStep(ctx context.Context, tenantID, us
 	workflow.SupplierID = supplierID
 	workflow.AdditionalID = additionalID
 	workflow.CertificateSerial = certificateSerial
-	workflow.CurrentStep = b2gmodels.B2GStepConfiguration
+	workflow.CurrentStep = models.B2GStepConfiguration
 	workflow.UpdatedAt = time.Now()
 
 	if err := s.workflowRepo.UpdateWorkflow(ctx, workflow); err != nil {
@@ -687,7 +654,7 @@ func (s *B2GService) TestConnectionStep(ctx context.Context, tenantID, userID st
 	}
 
 	// Validate current step
-	if workflow.CurrentStep != b2gmodels.B2GStepConfiguration {
+	if workflow.CurrentStep != models.B2GStepConfiguration {
 		return &b2gerrors.ErrB2GInvalidWorkflowStep{
 			CurrentStep: string(workflow.CurrentStep),
 			NextStep:    "connection_test",
@@ -697,7 +664,7 @@ func (s *B2GService) TestConnectionStep(ctx context.Context, tenantID, userID st
 	// Run connection test
 	if err := s.CheckConnection(ctx, tenantID); err != nil {
 		// Mark workflow as failed
-		step := b2gmodels.B2GStepConnectionTest
+		step := models.B2GStepConnectionTest
 		_ = s.workflowRepo.SetWorkflowFailed(ctx, tenantID, step, err.Error())
 		return fmt.Errorf("connection test failed: %w", err)
 	}
@@ -706,7 +673,7 @@ func (s *B2GService) TestConnectionStep(ctx context.Context, tenantID, userID st
 	now := time.Now()
 	workflow.ConnectionTested = true
 	workflow.ConnectionTestDate = &now
-	workflow.CurrentStep = b2gmodels.B2GStepConnectionTest
+	workflow.CurrentStep = models.B2GStepConnectionTest
 	workflow.UpdatedAt = now
 
 	if err := s.workflowRepo.UpdateWorkflow(ctx, workflow); err != nil {
@@ -726,7 +693,7 @@ func (s *B2GService) TestConnectionStep(ctx context.Context, tenantID, userID st
 }
 
 // UploadDocument uploads a signed document for B2G registration
-func (s *B2GService) UploadDocument(ctx context.Context, tenantID, userID string, req *UploadDocumentRequest) (*b2gmodels.B2GSignedDocument, error) {
+func (s *B2GService) UploadDocument(ctx context.Context, tenantID, userID string, req *UploadDocumentRequest) (*models.B2GSignedDocument, error) {
 	// Validate request
 	if err := validateUploadDocumentRequest(req); err != nil {
 		return nil, err
@@ -753,7 +720,7 @@ func (s *B2GService) UploadDocument(ctx context.Context, tenantID, userID string
 
 	// Create document record
 	now := time.Now()
-	document := &b2gmodels.B2GSignedDocument{
+	document := &models.B2GSignedDocument{
 		ID:            generateDocumentID(tenantID, req.DocumentType),
 		TenantID:      tenantID,
 		DocumentType:  req.DocumentType,
@@ -775,14 +742,14 @@ func (s *B2GService) UploadDocument(ctx context.Context, tenantID, userID string
 	// Update workflow if it exists
 	if workflow, err := s.workflowRepo.GetWorkflow(ctx, tenantID); err == nil {
 		if workflow.DocumentStatuses == nil {
-			workflow.DocumentStatuses = make(map[b2gmodels.B2GDocumentType]bool)
+			workflow.DocumentStatuses = make(map[models.B2GDocumentType]bool)
 		}
 		workflow.DocumentStatuses[req.DocumentType] = true
 		workflow.UpdatedAt = now
 
 		// Check if we can move to documentation_ready step
 		if allDocumentsUploaded(workflow) {
-			workflow.CurrentStep = b2gmodels.B2GStepDocumentationReady
+			workflow.CurrentStep = models.B2GStepDocumentationReady
 		}
 
 		_ = s.workflowRepo.UpdateWorkflow(ctx, workflow)
@@ -864,7 +831,7 @@ func (s *B2GService) UploadDocumentsToOSPD(ctx context.Context, tenantID, userID
 	// Check if all uploads succeeded
 	if len(results.FailedDocs) > 0 {
 		// Partial failure
-		workflow.CurrentStep = b2gmodels.B2GStepDocumentationReady
+		workflow.CurrentStep = models.B2GStepDocumentationReady
 		workflow.LastError = fmt.Sprintf("partial OSPD upload failed: %d documents", len(results.FailedDocs))
 		_ = s.workflowRepo.UpdateWorkflow(ctx, workflow)
 		return results, &b2gerrors.ErrB2GOSPDUploadFailed{
@@ -873,7 +840,7 @@ func (s *B2GService) UploadDocumentsToOSPD(ctx context.Context, tenantID, userID
 	}
 
 	// All uploads succeeded - update workflow
-	workflow.CurrentStep = b2gmodels.B2GStepDocumentationUploaded
+	workflow.CurrentStep = models.B2GStepDocumentationUploaded
 	workflow.UpdatedAt = now
 	if err := s.workflowRepo.UpdateWorkflow(ctx, workflow); err != nil {
 		return nil, fmt.Errorf("failed to update workflow: %w", err)
@@ -902,8 +869,8 @@ func (s *B2GService) CompleteRegistrationStep(ctx context.Context, tenantID, use
 	}
 
 	// Must be at documentation_uploaded or pending_approval step
-	if workflow.CurrentStep != b2gmodels.B2GStepDocumentationUploaded &&
-	   workflow.CurrentStep != b2gmodels.B2GStepPendingApproval {
+	if workflow.CurrentStep != models.B2GStepDocumentationUploaded &&
+	   workflow.CurrentStep != models.B2GStepPendingApproval {
 		return &b2gerrors.ErrB2GInvalidWorkflowStep{
 			CurrentStep: string(workflow.CurrentStep),
 			NextStep:    "registered",
@@ -911,7 +878,7 @@ func (s *B2GService) CompleteRegistrationStep(ctx context.Context, tenantID, use
 	}
 
 	now := time.Now()
-	workflow.CurrentStep = b2gmodels.B2GStepRegistered
+	workflow.CurrentStep = models.B2GStepRegistered
 	workflow.IsComplete = true
 	workflow.CompletedAt = &now
 	workflow.UpdatedAt = now
@@ -942,12 +909,12 @@ func (s *B2GService) CompleteRegistrationStep(ctx context.Context, tenantID, use
 }
 
 // GetDocuments retrieves all documents for a tenant
-func (s *B2GService) GetDocuments(ctx context.Context, tenantID string) ([]*b2gmodels.B2GSignedDocument, error) {
+func (s *B2GService) GetDocuments(ctx context.Context, tenantID string) ([]*models.B2GSignedDocument, error) {
 	return s.documentRepo.ListDocuments(ctx, tenantID)
 }
 
 // GetDocument retrieves a specific document by ID
-func (s *B2GService) GetDocument(ctx context.Context, tenantID, documentID string) (*b2gmodels.B2GSignedDocument, error) {
+func (s *B2GService) GetDocument(ctx context.Context, tenantID, documentID string) (*models.B2GSignedDocument, error) {
 	doc, err := s.documentRepo.GetDocument(ctx, documentID)
 	if err != nil {
 		return nil, &b2gerrors.ErrB2GDocumentNotFound{ID: documentID}
@@ -992,23 +959,23 @@ func generateWorkflowID(tenantID string) string {
 }
 
 // generateDocumentID generates a unique document ID
-func generateDocumentID(tenantID string, docType b2gmodels.B2GDocumentType) string {
+func generateDocumentID(tenantID string, docType models.B2GDocumentType) string {
 	return fmt.Sprintf("DOC-%s-%s-%d", tenantID, docType, time.Now().UnixNano())
 }
 
 // getRequiredDocuments returns the list of required document types for B2G registration
-func getRequiredDocuments() []b2gmodels.B2GDocumentType {
-	return []b2gmodels.B2GDocumentType{
-		b2gmodels.B2GDocScopeStatement,
-		b2gmodels.B2GDocGDPRStatement,
-		b2gmodels.B2GDocEUDataResidency,
-		b2gmodels.B2GDocISO27001,
-		b2gmodels.B2GDocTechnicalSpec,
+func getRequiredDocuments() []models.B2GDocumentType {
+	return []models.B2GDocumentType{
+		models.B2GDocScopeStatement,
+		models.B2GDocGDPRStatement,
+		models.B2GDocEUDataResidency,
+		models.B2GDocISO27001,
+		models.B2GDocTechnicalSpec,
 	}
 }
 
 // allDocumentsUploaded checks if all required documents have been uploaded
-func allDocumentsUploaded(workflow *b2gmodels.B2GRegistrationWorkflow) bool {
+func allDocumentsUploaded(workflow *models.B2GRegistrationWorkflow) bool {
 	if workflow.DocumentStatuses == nil {
 		return false
 	}
@@ -1021,8 +988,8 @@ func allDocumentsUploaded(workflow *b2gmodels.B2GRegistrationWorkflow) bool {
 }
 
 // getUploadedDocumentTypes returns the list of uploaded document types
-func getUploadedDocumentTypes(documents []*b2gmodels.B2GSignedDocument) []b2gmodels.B2GDocumentType {
-	types := make([]b2gmodels.B2GDocumentType, 0, len(documents))
+func getUploadedDocumentTypes(documents []*models.B2GSignedDocument) []models.B2GDocumentType {
+	types := make([]models.B2GDocumentType, 0, len(documents))
 	for _, doc := range documents {
 		types = append(types, doc.DocumentType)
 	}
@@ -1030,15 +997,15 @@ func getUploadedDocumentTypes(documents []*b2gmodels.B2GSignedDocument) []b2gmod
 }
 
 // calculateProgressPercent calculates the progress percentage of the workflow
-func calculateProgressPercent(workflow *b2gmodels.B2GRegistrationWorkflow) int {
-	steps := []b2gmodels.B2GRegistrationStep{
-		b2gmodels.B2GStepInitial,
-		b2gmodels.B2GStepConfiguration,
-		b2gmodels.B2GStepConnectionTest,
-		b2gmodels.B2GStepDocumentationReady,
-		b2gmodels.B2GStepDocumentationUploaded,
-		b2gmodels.B2GStepPendingApproval,
-		b2gmodels.B2GStepRegistered,
+func calculateProgressPercent(workflow *models.B2GRegistrationWorkflow) int {
+	steps := []models.B2GRegistrationStep{
+		models.B2GStepInitial,
+		models.B2GStepConfiguration,
+		models.B2GStepConnectionTest,
+		models.B2GStepDocumentationReady,
+		models.B2GStepDocumentationUploaded,
+		models.B2GStepPendingApproval,
+		models.B2GStepRegistered,
 	}
 
 	for i, step := range steps {
@@ -1050,7 +1017,7 @@ func calculateProgressPercent(workflow *b2gmodels.B2GRegistrationWorkflow) int {
 }
 
 // stepPtrToString converts a step pointer to string
-func stepPtrToString(step *b2gmodels.B2GRegistrationStep) string {
+func stepPtrToString(step *models.B2GRegistrationStep) string {
 	if step == nil {
 		return ""
 	}
@@ -1079,14 +1046,14 @@ func validateUploadDocumentRequest(req *UploadDocumentRequest) error {
 
 // validateDocumentSignature validates the digital signature on a document
 // In production, this would use a proper signature verification library
-func validateDocumentSignature(ctx context.Context, content []byte, docType b2gmodels.B2GDocumentType) (*b2gmodels.B2GSignatureInfo, error) {
+func validateDocumentSignature(ctx context.Context, content []byte, docType models.B2GDocumentType) (*models.B2GSignatureInfo, error) {
 	// For now, return a minimal signature info
 	// In production, this would:
 	// 1. Verify the PDF/Document signature using a crypto library
 	// 2. Extract certificate information
 	// 3. Validate the certificate chain
 	// 4. Check if it's a qualified certificate
-	return &b2gmodels.B2GSignatureInfo{
+	return &models.B2GSignatureInfo{
 		SignerOIB:              "",
 		SignerName:             "",
 		CertificateSerial:      "",
@@ -1099,17 +1066,12 @@ func validateDocumentSignature(ctx context.Context, content []byte, docType b2gm
 
 // computeSHA256 computes the SHA-256 checksum of data
 func computeSHA256(data []byte) []byte {
-	// Import crypto/sha256 at the top of the file
-	// For now, return a placeholder
-	h := make([]byte, 32)
-	for i := range data {
-		h[i%32] ^= data[i]
-	}
-	return h
+	h := sha256.Sum256(data)
+	return h[:]
 }
 
 // simulateOSPDUpload simulates uploading a document to FINA's OSPD system
-func simulateOSPDUpload(ctx context.Context, doc *b2gmodels.B2GSignedDocument) error {
+func simulateOSPDUpload(ctx context.Context, doc *models.B2GSignedDocument) error {
 	// In production, this would make an HTTP request to FINA's OSPD upload API
 	// For now, simulate success
 	return nil
@@ -1119,7 +1081,7 @@ func simulateOSPDUpload(ctx context.Context, doc *b2gmodels.B2GSignedDocument) e
 
 // UploadDocumentRequest represents a request to upload a signed document
 type UploadDocumentRequest struct {
-	DocumentType b2gmodels.B2GDocumentType
+	DocumentType models.B2GDocumentType
 	FileName     string
 	Content      []byte
 }
@@ -1147,8 +1109,8 @@ type B2GWorkflowStatus struct {
 	CompletedAt        *time.Time
 	ConnectionTested   bool
 	ConnectionTestDate *time.Time
-	RequiredDocuments  []b2gmodels.B2GDocumentType
-	UploadedDocuments  []b2gmodels.B2GDocumentType
+	RequiredDocuments  []models.B2GDocumentType
+	UploadedDocuments  []models.B2GDocumentType
 	TotalDocuments     int
 	UploadedCount      int
 	ProgressPercent    int

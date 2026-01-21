@@ -1086,19 +1086,22 @@
         "src/internal/service/customer.go",
         "src/internal/service/customer_test.go"
       ],
-      "updated_at": "2026-01-21T10:33:06Z"
+      "updated_at": "2026-01-21T10:36:22Z"
     },
     {
       "id": "T077",
       "title": "Fix B2G integration compile issues and type collisions",
       "priority": 1,
-      "status": "todo",
+      "status": "done",
       "details": "B2G code imports non-existent internal/models/b2g, defines duplicate B2GService/NewB2GService and conflicting AuditService/ArtifactService types, and uses placeholder checksum logic with unused imports. Consolidate definitions, use models package, implement SHA-256 checksum helper, and update tests.",
       "files": [
         "src/internal/service/b2g.go",
         "src/internal/service/b2g_test.go",
-        "src/internal/repo/b2g.go"
-      ]
+        "src/internal/repo/b2g.go",
+        "src/pkg/fina/client.go",
+        "src/pkg/fina/client_test.go"
+      ],
+      "updated_at": "2026-01-21T12:00:00Z"
     },
     {
       "id": "T078",

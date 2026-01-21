@@ -7,16 +7,15 @@ import (
 	"testing"
 	"time"
 
-	b2gmodels "fisky/src/internal/models/b2g"
+	"fisky/src/internal/models"
 	"fisky/src/internal/config"
-	"fisky/src/pkg/errors"
 	b2gerrors "fisky/src/pkg/errors/b2g"
 )
 
 // Mock implementations
 
 type mockB2GRepository struct {
-	invoices          map[string]*b2gmodels.B2GInvoice
+	invoices          map[string]*models.B2GInvoice
 	createError       error
 	getError          error
 	updateError       error
@@ -26,11 +25,11 @@ type mockB2GRepository struct {
 
 func newMockB2GRepository() *mockB2GRepository {
 	return &mockB2GRepository{
-		invoices: make(map[string]*b2gmodels.B2GInvoice),
+		invoices: make(map[string]*models.B2GInvoice),
 	}
 }
 
-func (m *mockB2GRepository) CreateInvoice(ctx context.Context, invoice *b2gmodels.B2GInvoice) error {
+func (m *mockB2GRepository) CreateInvoice(ctx context.Context, invoice *models.B2GInvoice) error {
 	if m.createError != nil {
 		return m.createError
 	}
@@ -41,14 +40,14 @@ func (m *mockB2GRepository) CreateInvoice(ctx context.Context, invoice *b2gmodel
 	return nil
 }
 
-func (m *mockB2GRepository) GetInvoiceByID(ctx context.Context, id string) (*b2gmodels.B2GInvoice, error) {
+func (m *mockB2GRepository) GetInvoiceByID(ctx context.Context, id string) (*models.B2GInvoice, error) {
 	if m.getError != nil {
 		return nil, m.getError
 	}
 	return m.invoices[id], nil
 }
 
-func (m *mockB2GRepository) GetInvoiceBySupplierID(ctx context.Context, tenantID string, supplierInvoiceID string, invoiceYear int) (*b2gmodels.B2GInvoice, error) {
+func (m *mockB2GRepository) GetInvoiceBySupplierID(ctx context.Context, tenantID string, supplierInvoiceID string, invoiceYear int) (*models.B2GInvoice, error) {
 	if m.getError != nil {
 		return nil, m.getError
 	}
@@ -60,7 +59,7 @@ func (m *mockB2GRepository) GetInvoiceBySupplierID(ctx context.Context, tenantID
 	return nil, errors.New("invoice not found")
 }
 
-func (m *mockB2GRepository) UpdateInvoice(ctx context.Context, invoice *b2gmodels.B2GInvoice) error {
+func (m *mockB2GRepository) UpdateInvoice(ctx context.Context, invoice *models.B2GInvoice) error {
 	if m.updateError != nil {
 		return m.updateError
 	}
@@ -80,7 +79,7 @@ func (m *mockB2GRepository) UpdateInvoiceWithFinaID(ctx context.Context, id, fin
 	return nil
 }
 
-func (m *mockB2GRepository) UpdateInvoiceStatus(ctx context.Context, id string, status *b2gmodels.B2GDocumentStatus, lastError string) error {
+func (m *mockB2GRepository) UpdateInvoiceStatus(ctx context.Context, id string, status *models.B2GDocumentStatus, lastError string) error {
 	if m.updateStatusError != nil {
 		return m.updateStatusError
 	}
@@ -93,7 +92,7 @@ func (m *mockB2GRepository) UpdateInvoiceStatus(ctx context.Context, id string, 
 }
 
 type mockB2GRegistrationRepository struct {
-	registrations map[string]*b2gmodels.B2GRegistration
+	registrations map[string]*models.B2GRegistration
 	createError   error
 	getError      error
 	updateError   error
@@ -101,18 +100,18 @@ type mockB2GRegistrationRepository struct {
 
 func newMockB2GRegistrationRepository() *mockB2GRegistrationRepository {
 	return &mockB2GRegistrationRepository{
-		registrations: make(map[string]*b2gmodels.B2GRegistration),
+		registrations: make(map[string]*models.B2GRegistration),
 	}
 }
 
-func (m *mockB2GRegistrationRepository) GetRegistration(ctx context.Context, tenantID string) (*b2gmodels.B2GRegistration, error) {
+func (m *mockB2GRegistrationRepository) GetRegistration(ctx context.Context, tenantID string) (*models.B2GRegistration, error) {
 	if m.getError != nil {
 		return nil, m.getError
 	}
 	return m.registrations[tenantID], nil
 }
 
-func (m *mockB2GRegistrationRepository) CreateRegistration(ctx context.Context, registration *b2gmodels.B2GRegistration) error {
+func (m *mockB2GRegistrationRepository) CreateRegistration(ctx context.Context, registration *models.B2GRegistration) error {
 	if m.createError != nil {
 		return m.createError
 	}
@@ -120,7 +119,7 @@ func (m *mockB2GRegistrationRepository) CreateRegistration(ctx context.Context, 
 	return nil
 }
 
-func (m *mockB2GRegistrationRepository) UpdateRegistration(ctx context.Context, registration *b2gmodels.B2GRegistration) error {
+func (m *mockB2GRegistrationRepository) UpdateRegistration(ctx context.Context, registration *models.B2GRegistration) error {
 	if m.updateError != nil {
 		return m.updateError
 	}
@@ -173,7 +172,7 @@ func (m *mockArtifactService) StoreArtifact(ctx context.Context, tenantID, invoi
 // Mock workflow repository
 
 type mockB2GWorkflowRepository struct {
-	workflows     map[string]*b2gmodels.B2GRegistrationWorkflow
+	workflows     map[string]*models.B2GRegistrationWorkflow
 	createError   error
 	getError      error
 	updateError   error
@@ -181,18 +180,18 @@ type mockB2GWorkflowRepository struct {
 
 func newMockB2GWorkflowRepository() *mockB2GWorkflowRepository {
 	return &mockB2GWorkflowRepository{
-		workflows: make(map[string]*b2gmodels.B2GRegistrationWorkflow),
+		workflows: make(map[string]*models.B2GRegistrationWorkflow),
 	}
 }
 
-func (m *mockB2GWorkflowRepository) GetWorkflow(ctx context.Context, tenantID string) (*b2gmodels.B2GRegistrationWorkflow, error) {
+func (m *mockB2GWorkflowRepository) GetWorkflow(ctx context.Context, tenantID string) (*models.B2GRegistrationWorkflow, error) {
 	if m.getError != nil {
 		return nil, m.getError
 	}
 	return m.workflows[tenantID], nil
 }
 
-func (m *mockB2GWorkflowRepository) CreateWorkflow(ctx context.Context, workflow *b2gmodels.B2GRegistrationWorkflow) error {
+func (m *mockB2GWorkflowRepository) CreateWorkflow(ctx context.Context, workflow *models.B2GRegistrationWorkflow) error {
 	if m.createError != nil {
 		return m.createError
 	}
@@ -200,7 +199,7 @@ func (m *mockB2GWorkflowRepository) CreateWorkflow(ctx context.Context, workflow
 	return nil
 }
 
-func (m *mockB2GWorkflowRepository) UpdateWorkflow(ctx context.Context, workflow *b2gmodels.B2GRegistrationWorkflow) error {
+func (m *mockB2GWorkflowRepository) UpdateWorkflow(ctx context.Context, workflow *models.B2GRegistrationWorkflow) error {
 	if m.updateError != nil {
 		return m.updateError
 	}
@@ -208,7 +207,7 @@ func (m *mockB2GWorkflowRepository) UpdateWorkflow(ctx context.Context, workflow
 	return nil
 }
 
-func (m *mockB2GWorkflowRepository) UpdateWorkflowStep(ctx context.Context, tenantID string, step b2gmodels.B2GRegistrationStep, errorMsg string) error {
+func (m *mockB2GWorkflowRepository) UpdateWorkflowStep(ctx context.Context, tenantID string, step models.B2GRegistrationStep, errorMsg string) error {
 	if workflow, ok := m.workflows[tenantID]; ok {
 		workflow.CurrentStep = step
 		if errorMsg != "" {
@@ -221,7 +220,7 @@ func (m *mockB2GWorkflowRepository) UpdateWorkflowStep(ctx context.Context, tena
 
 func (m *mockB2GWorkflowRepository) SetWorkflowComplete(ctx context.Context, tenantID string) error {
 	if workflow, ok := m.workflows[tenantID]; ok {
-		workflow.CurrentStep = b2gmodels.B2GStepRegistered
+		workflow.CurrentStep = models.B2GStepRegistered
 		workflow.IsComplete = true
 		now := time.Now()
 		workflow.CompletedAt = &now
@@ -230,9 +229,9 @@ func (m *mockB2GWorkflowRepository) SetWorkflowComplete(ctx context.Context, ten
 	return nil
 }
 
-func (m *mockB2GWorkflowRepository) SetWorkflowFailed(ctx context.Context, tenantID string, step b2gmodels.B2GRegistrationStep, errorMsg string) error {
+func (m *mockB2GWorkflowRepository) SetWorkflowFailed(ctx context.Context, tenantID string, step models.B2GRegistrationStep, errorMsg string) error {
 	if workflow, ok := m.workflows[tenantID]; ok {
-		workflow.CurrentStep = b2gmodels.B2GStepFailed
+		workflow.CurrentStep = models.B2GStepFailed
 		workflow.FailedAtStep = &step
 		workflow.LastError = errorMsg
 		workflow.UpdatedAt = time.Now()
@@ -243,25 +242,25 @@ func (m *mockB2GWorkflowRepository) SetWorkflowFailed(ctx context.Context, tenan
 // Mock document repository
 
 type mockB2GDocumentRepository struct {
-	documents   map[string]*b2gmodels.B2GSignedDocument
+	documents   map[string]*models.B2GSignedDocument
 	createError error
 	getError    error
 }
 
 func newMockB2GDocumentRepository() *mockB2GDocumentRepository {
 	return &mockB2GDocumentRepository{
-		documents: make(map[string]*b2gmodels.B2GSignedDocument),
+		documents: make(map[string]*models.B2GSignedDocument),
 	}
 }
 
-func (m *mockB2GDocumentRepository) GetDocument(ctx context.Context, id string) (*b2gmodels.B2GSignedDocument, error) {
+func (m *mockB2GDocumentRepository) GetDocument(ctx context.Context, id string) (*models.B2GSignedDocument, error) {
 	if m.getError != nil {
 		return nil, m.getError
 	}
 	return m.documents[id], nil
 }
 
-func (m *mockB2GDocumentRepository) GetDocumentByType(ctx context.Context, tenantID string, docType b2gmodels.B2GDocumentType) (*b2gmodels.B2GSignedDocument, error) {
+func (m *mockB2GDocumentRepository) GetDocumentByType(ctx context.Context, tenantID string, docType models.B2GDocumentType) (*models.B2GSignedDocument, error) {
 	if m.getError != nil {
 		return nil, m.getError
 	}
@@ -273,11 +272,11 @@ func (m *mockB2GDocumentRepository) GetDocumentByType(ctx context.Context, tenan
 	return nil, errors.New("document not found")
 }
 
-func (m *mockB2GDocumentRepository) ListDocuments(ctx context.Context, tenantID string) ([]*b2gmodels.B2GSignedDocument, error) {
+func (m *mockB2GDocumentRepository) ListDocuments(ctx context.Context, tenantID string) ([]*models.B2GSignedDocument, error) {
 	if m.getError != nil {
 		return nil, m.getError
 	}
-	var result []*b2gmodels.B2GSignedDocument
+	var result []*models.B2GSignedDocument
 	for _, doc := range m.documents {
 		if doc.TenantID == tenantID {
 			result = append(result, doc)
@@ -286,7 +285,7 @@ func (m *mockB2GDocumentRepository) ListDocuments(ctx context.Context, tenantID 
 	return result, nil
 }
 
-func (m *mockB2GDocumentRepository) CreateDocument(ctx context.Context, document *b2gmodels.B2GSignedDocument) error {
+func (m *mockB2GDocumentRepository) CreateDocument(ctx context.Context, document *models.B2GSignedDocument) error {
 	if m.createError != nil {
 		return m.createError
 	}
@@ -297,7 +296,7 @@ func (m *mockB2GDocumentRepository) CreateDocument(ctx context.Context, document
 	return nil
 }
 
-func (m *mockB2GDocumentRepository) UpdateDocument(ctx context.Context, document *b2gmodels.B2GSignedDocument) error {
+func (m *mockB2GDocumentRepository) UpdateDocument(ctx context.Context, document *models.B2GSignedDocument) error {
 	m.documents[document.ID] = document
 	return nil
 }
@@ -354,7 +353,7 @@ func TestB2GService_RegisterTenant(t *testing.T) {
 		supplierID      string
 		additionalID    string
 		certificateSerial string
-		existingReg     *b2gmodels.B2GRegistration
+		existingReg     *models.B2GRegistration
 		wantErr         bool
 	}{
 		{
@@ -371,7 +370,7 @@ func TestB2GService_RegisterTenant(t *testing.T) {
 			supplierID:        "9934:12345678901",
 			additionalID:      "0088:38545468711",
 			certificateSerial: "CERT-002",
-			existingReg: &b2gmodels.B2GRegistration{
+			existingReg: &models.B2GRegistration{
 				ID:           "reg-001",
 				TenantID:     "tenant-001",
 				SupplierID:   "9934:00000000000",
@@ -439,14 +438,14 @@ func TestB2GService_IsRegistered(t *testing.T) {
 	tests := []struct {
 		name        string
 		tenantID    string
-		registration *b2gmodels.B2GRegistration
+		registration *models.B2GRegistration
 		want        bool
 		wantErr     bool
 	}{
 		{
 			name: "registered tenant",
 			tenantID: "tenant-001",
-			registration: &b2gmodels.B2GRegistration{
+			registration: &models.B2GRegistration{
 				TenantID:     "tenant-001",
 				SupplierID:   "9934:12345678901",
 				IsRegistered: true,
@@ -457,7 +456,7 @@ func TestB2GService_IsRegistered(t *testing.T) {
 		{
 			name:     "unregistered tenant",
 			tenantID: "tenant-002",
-			registration: &b2gmodels.B2GRegistration{
+			registration: &models.B2GRegistration{
 				TenantID:     "tenant-002",
 				SupplierID:   "9934:12345678901",
 				IsRegistered: false,
@@ -517,7 +516,7 @@ func TestB2GService_IsRegistered(t *testing.T) {
 
 func TestB2GService_GetRegistration(t *testing.T) {
 	tenantID := "tenant-001"
-	expectedReg := &b2gmodels.B2GRegistration{
+	expectedReg := &models.B2GRegistration{
 		ID:           "reg-001",
 		TenantID:     tenantID,
 		SupplierID:   "9934:12345678901",
@@ -586,7 +585,7 @@ func TestB2GService_SendInvoice_NotRegistered(t *testing.T) {
 	artifactService := &mockArtifactService{}
 
 	// Create an unregistered registration
-	registrationRepo.registrations["tenant-001"] = &b2gmodels.B2GRegistration{
+	registrationRepo.registrations["tenant-001"] = &models.B2GRegistration{
 		TenantID:     "tenant-001",
 		SupplierID:   "9934:12345678901",
 		IsRegistered: false,
@@ -705,8 +704,8 @@ func TestB2GService_StartRegistrationWorkflow(t *testing.T) {
 		t.Errorf("TenantID = %s, want %s", workflow.TenantID, tenantID)
 	}
 
-	if workflow.CurrentStep != b2gmodels.B2GStepInitial {
-		t.Errorf("CurrentStep = %s, want %s", workflow.CurrentStep, b2gmodels.B2GStepInitial)
+	if workflow.CurrentStep != models.B2GStepInitial {
+		t.Errorf("CurrentStep = %s, want %s", workflow.CurrentStep, models.B2GStepInitial)
 	}
 
 	if len(workflow.RequiredDocuments) == 0 {
@@ -733,12 +732,12 @@ func TestB2GService_UploadDocument(t *testing.T) {
 	artifactService := &mockArtifactService{}
 
 	// Start a workflow first
-	workflowRepo.CreateWorkflow(context.Background(), &b2gmodels.B2GRegistrationWorkflow{
+	workflowRepo.CreateWorkflow(context.Background(), &models.B2GRegistrationWorkflow{
 		ID:                "wf-001",
 		TenantID:          tenantID,
-		CurrentStep:       b2gmodels.B2GStepConnectionTest,
+		CurrentStep:       models.B2GStepConnectionTest,
 		RequiredDocuments: getRequiredDocuments(),
-		DocumentStatuses:  make(map[b2gmodels.B2GDocumentType]bool),
+		DocumentStatuses:  make(map[models.B2GDocumentType]bool),
 		ConnectionTested:  true,
 	})
 
@@ -751,7 +750,7 @@ func TestB2GService_UploadDocument(t *testing.T) {
 
 	// Test uploading a document
 	req := &UploadDocumentRequest{
-		DocumentType: b2gmodels.B2GDocScopeStatement,
+		DocumentType: models.B2GDocScopeStatement,
 		FileName:     "scope-statement.pdf",
 		Content:      []byte("mock pdf content"),
 	}
@@ -765,8 +764,8 @@ func TestB2GService_UploadDocument(t *testing.T) {
 		t.Fatal("UploadDocument() returned nil document")
 	}
 
-	if document.DocumentType != b2gmodels.B2GDocScopeStatement {
-		t.Errorf("DocumentType = %s, want %s", document.DocumentType, b2gmodels.B2GDocScopeStatement)
+	if document.DocumentType != models.B2GDocScopeStatement {
+		t.Errorf("DocumentType = %s, want %s", document.DocumentType, models.B2GDocScopeStatement)
 	}
 
 	if document.TenantID != tenantID {
@@ -775,7 +774,7 @@ func TestB2GService_UploadDocument(t *testing.T) {
 
 	// Test uploading duplicate document should fail
 	req2 := &UploadDocumentRequest{
-		DocumentType: b2gmodels.B2GDocScopeStatement,
+		DocumentType: models.B2GDocScopeStatement,
 		FileName:     "scope-statement-2.pdf",
 		Content:      []byte("mock pdf content 2"),
 	}
@@ -810,15 +809,15 @@ func TestB2GService_GetWorkflowStatus(t *testing.T) {
 	artifactService := &mockArtifactService{}
 
 	// Create a workflow in progress
-	workflow := &b2gmodels.B2GRegistrationWorkflow{
+	workflow := &models.B2GRegistrationWorkflow{
 		ID:                "wf-001",
 		TenantID:          tenantID,
-		CurrentStep:       b2gmodels.B2GStepConnectionTest,
+		CurrentStep:       models.B2GStepConnectionTest,
 		SupplierID:        "9934:12345678901",
 		ConnectionTested:  true,
 		ConnectionTestDate: &now,
 		RequiredDocuments: getRequiredDocuments(),
-		DocumentStatuses:  make(map[b2gmodels.B2GDocumentType]bool),
+		DocumentStatuses:  make(map[models.B2GDocumentType]bool),
 		IsComplete:        false,
 		CreatedAt:         now,
 		UpdatedAt:         now,
@@ -841,8 +840,8 @@ func TestB2GService_GetWorkflowStatus(t *testing.T) {
 		t.Fatal("GetWorkflowStatus() returned nil status")
 	}
 
-	if status.CurrentStep != string(b2gmodels.B2GStepConnectionTest) {
-		t.Errorf("CurrentStep = %s, want %s", status.CurrentStep, b2gmodels.B2GStepConnectionTest)
+	if status.CurrentStep != string(models.B2GStepConnectionTest) {
+		t.Errorf("CurrentStep = %s, want %s", status.CurrentStep, models.B2GStepConnectionTest)
 	}
 
 	if !status.ConnectionTested {

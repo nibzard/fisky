@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	b2gmodels "fisky/src/internal/models/b2g"
+	"fisky/src/internal/models"
 	"fisky/src/internal/config"
 	b2gerrors "fisky/src/pkg/errors/b2g"
 )
@@ -172,14 +172,14 @@ func (m *mockHTTPClient) Do(req interface{}) (*interface{}, error) {
 
 func TestB2GAckStatusCode_String(t *testing.T) {
 	tests := []struct {
-		code b2gmodels.B2GAckStatusCode
+		code models.B2GAckStatusCode
 		want string
 	}{
-		{b2gmodels.B2GAckStatusCodeAccepted, "Message Received"},
-		{b2gmodels.B2GAckStatusCodeInvalidXML, "Invalid XML message"},
-		{b2gmodels.B2GAckStatusCodeInvalidSignature, "Invalid message signature"},
-		{b2gmodels.B2GAckStatusCodeSystemError, "Web service system error"},
-		{b2gmodels.B2GAckStatusCode(0), "Unknown status code"},
+		{models.B2GAckStatusCodeAccepted, "Message Received"},
+		{models.B2GAckStatusCodeInvalidXML, "Invalid XML message"},
+		{models.B2GAckStatusCodeInvalidSignature, "Invalid message signature"},
+		{models.B2GAckStatusCodeSystemError, "Web service system error"},
+		{models.B2GAckStatusCode(0), "Unknown status code"},
 	}
 
 	for _, tt := range tests {
@@ -197,15 +197,15 @@ func TestB2GAckStatusCode_String(t *testing.T) {
 func TestB2GMessageTypes(t *testing.T) {
 	tests := []struct {
 		name     string
-		msgType  b2gmodels.B2GMessageType
+		msgType  models.B2GMessageType
 		expected string
 	}{
-		{"Echo", b2gmodels.B2GMessageEcho, "9999"},
-		{"EchoAck", b2gmodels.B2GMessageEchoAck, "10000"},
-		{"SendInvoice", b2gmodels.B2GMessageSendInvoice, "9001"},
-		{"SendInvoiceAck", b2gmodels.B2GMessageSendInvoiceAck, "9002"},
-		{"GetStatus", b2gmodels.B2GMessageGetStatus, "9011"},
-		{"GetStatusAck", b2gmodels.B2GMessageGetStatusAck, "9012"},
+		{"Echo", models.B2GMessageEcho, "9999"},
+		{"EchoAck", models.B2GMessageEchoAck, "10000"},
+		{"SendInvoice", models.B2GMessageSendInvoice, "9001"},
+		{"SendInvoiceAck", models.B2GMessageSendInvoiceAck, "9002"},
+		{"GetStatus", models.B2GMessageGetStatus, "9011"},
+		{"GetStatusAck", models.B2GMessageGetStatusAck, "9012"},
 	}
 
 	for _, tt := range tests {
@@ -226,11 +226,11 @@ func TestBuildEchoSOAP(t *testing.T) {
 		erpID:        "TEST_ERP",
 	}
 
-	req := &b2gmodels.B2GEchoRequest{
-		B2GMessage: b2gmodels.B2GMessage{
+	req := &models.B2GEchoRequest{
+		B2GMessage: models.B2GMessage{
 			MessageID:   "TEST-MSG-001",
 			SupplierID:  "9934:12345678901",
-			MessageType: b2gmodels.B2GMessageEcho,
+			MessageType: models.B2GMessageEcho,
 		},
 		Echo: "Ping",
 	}
@@ -262,11 +262,11 @@ func TestBuildSendInvoiceSOAP(t *testing.T) {
 		erpID:        "TEST_ERP",
 	}
 
-	req := &b2gmodels.B2GSendInvoiceRequest{
-		B2GMessage: b2gmodels.B2GMessage{
+	req := &models.B2GSendInvoiceRequest{
+		B2GMessage: models.B2GMessage{
 			MessageID:   "TEST-MSG-002",
 			SupplierID:  "9934:12345678901",
-			MessageType: b2gmodels.B2GMessageSendInvoice,
+			MessageType: models.B2GMessageSendInvoice,
 		},
 		XMLStandard:             "UBL",
 		SpecificationIdentifier: "urn:cen.eu:en16931:2017",
@@ -302,11 +302,11 @@ func TestBuildGetStatusSOAP(t *testing.T) {
 		erpID:        "TEST_ERP",
 	}
 
-	req := &b2gmodels.B2GGetStatusRequest{
-		B2GMessage: b2gmodels.B2GMessage{
+	req := &models.B2GGetStatusRequest{
+		B2GMessage: models.B2GMessage{
 			MessageID:   "TEST-MSG-003",
 			SupplierID:  "9934:12345678901",
-			MessageType: b2gmodels.B2GMessageGetStatus,
+			MessageType: models.B2GMessageGetStatus,
 		},
 		SupplierInvoiceID: "INV-2024-001",
 		InvoiceYear:       2024,
@@ -558,11 +558,11 @@ func BenchmarkBuildEchoSOAP(b *testing.B) {
 		erpID:        "TEST_ERP",
 	}
 
-	req := &b2gmodels.B2GEchoRequest{
-		B2GMessage: b2gmodels.B2GMessage{
+	req := &models.B2GEchoRequest{
+		B2GMessage: models.B2GMessage{
 			MessageID:   "TEST-MSG-001",
 			SupplierID:  "9934:12345678901",
-			MessageType: b2gmodels.B2GMessageEcho,
+			MessageType: models.B2GMessageEcho,
 		},
 		Echo: "Ping",
 	}

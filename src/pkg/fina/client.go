@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"fisky/src/internal/config"
-	b2gmodels "fisky/src/internal/models/b2g"
+	"fisky/src/internal/models"
 	"fisky/src/pkg/errors"
 	b2gerrors "fisky/src/pkg/errors/b2g"
 )
@@ -56,17 +56,17 @@ func NewClient(cfg *config.B2GConfig) (*Client, error) {
 }
 
 // Echo sends an echo message to test connectivity with FINA
-func (c *Client) Echo(ctx context.Context, echo string) (*b2gmodels.B2GEchoResponse, error) {
+func (c *Client) Echo(ctx context.Context, echo string) (*models.B2GEchoResponse, error) {
 	if echo == "" {
 		echo = "Ping"
 	}
 
-	req := &b2gmodels.B2GEchoRequest{
-		B2GMessage: b2gmodels.B2GMessage{
+	req := &models.B2GEchoRequest{
+		B2GMessage: models.B2GMessage{
 			MessageID:    generateMessageID(),
 			SupplierID:   c.supplierID,
 			AdditionalID: c.additionalID,
-			MessageType:  b2gmodels.B2GMessageEcho,
+			MessageType:  models.B2GMessageEcho,
 		},
 		Echo: echo,
 	}
@@ -85,7 +85,7 @@ func (c *Client) Echo(ctx context.Context, echo string) (*b2gmodels.B2GEchoRespo
 }
 
 // SendInvoice sends a B2G invoice to FINA
-func (c *Client) SendInvoice(ctx context.Context, req *b2gmodels.B2GSendInvoiceRequest) (*b2gmodels.B2GSendInvoiceResponse, error) {
+func (c *Client) SendInvoice(ctx context.Context, req *models.B2GSendInvoiceRequest) (*models.B2GSendInvoiceResponse, error) {
 	// Validate request
 	if err := c.validateSendInvoiceRequest(req); err != nil {
 		return nil, err
@@ -97,7 +97,7 @@ func (c *Client) SendInvoice(ctx context.Context, req *b2gmodels.B2GSendInvoiceR
 	}
 	req.SupplierID = c.supplierID
 	req.AdditionalID = c.additionalID
-	req.MessageType = b2gmodels.B2GMessageSendInvoice
+	req.MessageType = models.B2GMessageSendInvoice
 	req.SpecificationIdentifier = c.config.SpecificationIdentifier()
 
 	// Validate XML standard
@@ -119,7 +119,7 @@ func (c *Client) SendInvoice(ctx context.Context, req *b2gmodels.B2GSendInvoiceR
 }
 
 // GetInvoiceStatus retrieves the status of a B2G invoice from FINA
-func (c *Client) GetInvoiceStatus(ctx context.Context, supplierInvoiceID string, invoiceYear int, documentCurrencyCode *string) (*b2gmodels.B2GGetStatusResponse, error) {
+func (c *Client) GetInvoiceStatus(ctx context.Context, supplierInvoiceID string, invoiceYear int, documentCurrencyCode *string) (*models.B2GGetStatusResponse, error) {
 	if supplierInvoiceID == "" {
 		return nil, &b2gerrors.ErrB2GInvalidMessage{Field: "SupplierInvoiceID"}
 	}
@@ -127,12 +127,12 @@ func (c *Client) GetInvoiceStatus(ctx context.Context, supplierInvoiceID string,
 		return nil, &b2gerrors.ErrB2GInvalidMessage{Field: "InvoiceYear", Message: "must be a positive year"}
 	}
 
-	req := &b2gmodels.B2GGetStatusRequest{
-		B2GMessage: b2gmodels.B2GMessage{
+	req := &models.B2GGetStatusRequest{
+		B2GMessage: models.B2GMessage{
 			MessageID:    generateMessageID(),
 			SupplierID:   c.supplierID,
 			AdditionalID: c.additionalID,
-			MessageType:  b2gmodels.B2GMessageGetStatus,
+			MessageType:  models.B2GMessageGetStatus,
 		},
 		SupplierInvoiceID: supplierInvoiceID,
 		InvoiceYear:       invoiceYear,
@@ -153,7 +153,7 @@ func (c *Client) GetInvoiceStatus(ctx context.Context, supplierInvoiceID string,
 }
 
 // validateSendInvoiceRequest validates the send invoice request
-func (c *Client) validateSendInvoiceRequest(req *b2gmodels.B2GSendInvoiceRequest) error {
+func (c *Client) validateSendInvoiceRequest(req *models.B2GSendInvoiceRequest) error {
 	if req == nil {
 		return &b2gerrors.ErrB2GInvalidMessage{Message: "request is nil"}
 	}
@@ -220,7 +220,7 @@ func (c *Client) sendSOAP(ctx context.Context, endpoint string, soapEnv []byte) 
 }
 
 // parseEchoResponse parses the echo response from FINA
-func (c *Client) parseEchoResponse(soapBody []byte) (*b2gmodels.B2GEchoResponse, error) {
+func (c *Client) parseEchoResponse(soapBody []byte) (*models.B2GEchoResponse, error) {
 	var env soapEnvelope
 	if err := xml.Unmarshal(soapBody, &env); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal SOAP response: %w", err)
@@ -239,7 +239,7 @@ func (c *Client) parseEchoResponse(soapBody []byte) (*b2gmodels.B2GEchoResponse,
 }
 
 // parseSendInvoiceResponse parses the send invoice response from FINA
-func (c *Client) parseSendInvoiceResponse(soapBody []byte) (*b2gmodels.B2GSendInvoiceResponse, error) {
+func (c *Client) parseSendInvoiceResponse(soapBody []byte) (*models.B2GSendInvoiceResponse, error) {
 	var env soapEnvelope
 	if err := xml.Unmarshal(soapBody, &env); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal SOAP response: %w", err)
@@ -255,11 +255,11 @@ func (c *Client) parseSendInvoiceResponse(soapBody []byte) (*b2gmodels.B2GSendIn
 	}
 
 	// Handle error statuses
-	if ack.AckStatus != b2gmodels.B2GAckStatusAccepted {
+	if ack.AckStatus != models.B2GAckStatusAccepted {
 		switch ack.AckStatusCode {
-		case b2gmodels.B2GAckStatusCodeInvalidSignature:
+		case models.B2GAckStatusCodeInvalidSignature:
 			return nil, &b2gerrors.ErrB2GInvalidSignature{Reason: ack.AckStatusText}
-		case b2gmodels.B2GAckStatusCodeSystemError:
+		case models.B2GAckStatusCodeSystemError:
 			return nil, &b2gerrors.ErrB2GSystemError{MessageID: ack.MessageAckID, Details: ack.AckStatusText}
 		default:
 			return nil, &b2gerrors.ErrB2GMessageRejected{
@@ -275,7 +275,7 @@ func (c *Client) parseSendInvoiceResponse(soapBody []byte) (*b2gmodels.B2GSendIn
 }
 
 // parseGetStatusResponse parses the get status response from FINA
-func (c *Client) parseGetStatusResponse(soapBody []byte) (*b2gmodels.B2GGetStatusResponse, error) {
+func (c *Client) parseGetStatusResponse(soapBody []byte) (*models.B2GGetStatusResponse, error) {
 	var env soapEnvelope
 	if err := xml.Unmarshal(soapBody, &env); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal SOAP response: %w", err)
@@ -291,7 +291,7 @@ func (c *Client) parseGetStatusResponse(soapBody []byte) (*b2gmodels.B2GGetStatu
 	}
 
 	// Handle error statuses
-	if resp.AckStatus != b2gmodels.B2GAckStatusAccepted {
+	if resp.AckStatus != models.B2GAckStatusAccepted {
 		return nil, &b2gerrors.ErrB2GMessageRejected{
 			MessageID:   resp.MessageAckID,
 			StatusCode:  int(resp.AckStatusCode),
@@ -375,12 +375,12 @@ type wsSecurity struct {
 type soapBody struct {
 	XMLName        xml.Name                  `xml:"http://schemas.xmlsoap.org/soap/envelope/ Body"`
 	Fault          *soapFault                `xml:"Fault,omitempty"`
-	EchoRequest    *b2gmodels.B2GEchoRequest `xml:"EchoMsg,omitempty"`
-	EchoAck        *b2gmodels.B2GEchoResponse `xml:"EchoAckMsg,omitempty"`
-	SendInvoiceReq *b2gmodels.B2GSendInvoiceRequest `xml:"SendB2GOutgoingInvoiceMsg,omitempty"`
-	SendInvoiceAck *b2gmodels.B2GSendInvoiceResponse `xml:"SendB2GOutgoingInvoiceAckMsg,omitempty"`
-	GetStatusReq   *b2gmodels.B2GGetStatusRequest `xml:"GetB2GOutgoingInvoiceStatusMsg,omitempty"`
-	GetStatusAck   *b2gmodels.B2GGetStatusResponse `xml:"GetB2GOutgoingInvoiceStatusAckMsg,omitempty"`
+	EchoRequest    *models.B2GEchoRequest `xml:"EchoMsg,omitempty"`
+	EchoAck        *models.B2GEchoResponse `xml:"EchoAckMsg,omitempty"`
+	SendInvoiceReq *models.B2GSendInvoiceRequest `xml:"SendB2GOutgoingInvoiceMsg,omitempty"`
+	SendInvoiceAck *models.B2GSendInvoiceResponse `xml:"SendB2GOutgoingInvoiceAckMsg,omitempty"`
+	GetStatusReq   *models.B2GGetStatusRequest `xml:"GetB2GOutgoingInvoiceStatusMsg,omitempty"`
+	GetStatusAck   *models.B2GGetStatusResponse `xml:"GetB2GOutgoingInvoiceStatusAckMsg,omitempty"`
 }
 
 type soapFault struct {
@@ -390,7 +390,7 @@ type soapFault struct {
 }
 
 // buildEchoSOAP builds the SOAP envelope for an echo request
-func (c *Client) buildEchoSOAP(req *b2gmodels.B2GEchoRequest) ([]byte, error) {
+func (c *Client) buildEchoSOAP(req *models.B2GEchoRequest) ([]byte, error) {
 	env := soapEnvelope{
 		Body: soapBody{
 			EchoRequest: req,
@@ -400,7 +400,7 @@ func (c *Client) buildEchoSOAP(req *b2gmodels.B2GEchoRequest) ([]byte, error) {
 }
 
 // buildSendInvoiceSOAP builds the SOAP envelope for a send invoice request
-func (c *Client) buildSendInvoiceSOAP(req *b2gmodels.B2GSendInvoiceRequest) ([]byte, error) {
+func (c *Client) buildSendInvoiceSOAP(req *models.B2GSendInvoiceRequest) ([]byte, error) {
 	env := soapEnvelope{
 		Body: soapBody{
 			SendInvoiceReq: req,
@@ -410,7 +410,7 @@ func (c *Client) buildSendInvoiceSOAP(req *b2gmodels.B2GSendInvoiceRequest) ([]b
 }
 
 // buildGetStatusSOAP builds the SOAP envelope for a get status request
-func (c *Client) buildGetStatusSOAP(req *b2gmodels.B2GGetStatusRequest) ([]byte, error) {
+func (c *Client) buildGetStatusSOAP(req *models.B2GGetStatusRequest) ([]byte, error) {
 	env := soapEnvelope{
 		Body: soapBody{
 			GetStatusReq: req,
