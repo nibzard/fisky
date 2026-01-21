@@ -104,6 +104,7 @@ func NewProfileRegistry() *ProfileRegistry {
 	// Register default profiles
 	r.Register(croatiaERacunProfile())
 	r.Register(croatiaERacunDemoProfile())
+	r.Register(croatiaB2GProfile())
 
 	return r
 }
@@ -151,6 +152,34 @@ func (r *ProfileRegistry) GetForEnvironment(demo bool) (*Profile, error) {
 	}
 	return r.Get("croatia-eracun-1.0")
 }
+
+// croatiaB2GProfile returns the Croatia B2G (Business-to-Government) profile for public procurement
+func croatiaB2GProfile() *Profile {
+	return &Profile{
+		ID:          "croatia-b2g-1.0",
+		CustomizationID: "urn:cen.eu:en16931:2017#compliant#urn:mfin.gov.hr:cius-2025:1.0#conformant#urn:mfin.gov.hr:ext-2025:1.0",
+		ProfileID:   "P1",
+		CountryCode: "HR",
+		ParticipantIDScheme: "0192", // ISO6523 ICD for OIB in Croatia
+		Namespaces: Namespaces{
+			UBL:  "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2",
+			CAC:  "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
+			CBC:  "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
+			Extension: "urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1",
+			Additional: map[string]string{
+				"xsi": "http://www.w3.org/2001/XMLSchema-instance",
+				"ext": "urn:mfin.gov.hr:schema:xsd:HRExtensionAggregateComponents-1",
+			},
+		},
+	}
+}
+
+// Profile constants
+const (
+	ProfileCroatiaERacun   = "croatia-eracun-1.0"
+	ProfileCroatiaDemo     = "croatia-eracun-demo-1.0"
+	ProfileCroatiaB2G      = "croatia-b2g-1.0"
+)
 
 // Default global profile registry
 var defaultRegistry = NewProfileRegistry()
