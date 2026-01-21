@@ -939,7 +939,7 @@
       "title": "Support self-billing invoices and timing rules",
       "priority": 2,
       "status": "done",
-      "updated_at": "2026-01-21T00:35:11Z",
+      "updated_at": "2026-01-21T00:35:40Z",
       "files": [
         "src/internal/service/fiscalization.go",
         "src/internal/service/fiscalization_test.go",
@@ -951,7 +951,15 @@
       "id": "T070",
       "title": "Workflow for delayed eRacun after fallback PDF issuance",
       "priority": 2,
-      "status": "todo"
+      "status": "done",
+      "updated_at": 1768956064.26091,
+      "files": [
+        "src/internal/models/audit.go",
+        "src/internal/models/invoice.go",
+        "src/internal/models/invoice_state.go",
+        "src/internal/service/fallback.go",
+        "src/internal/service/fallback_test.go"
+      ]
     },
     {
       "id": "T071",
