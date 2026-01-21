@@ -756,7 +756,14 @@
       "id": "T055",
       "title": "Generate payment report drafts from bank matches",
       "priority": 2,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-21T00:05:26Z",
+      "files": [
+        "src/internal/models/payment_match.go",
+        "src/internal/service/payment_report.go",
+        "src/internal/service/payment_report_test.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T056",

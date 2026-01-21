@@ -197,6 +197,84 @@ func (s *PaymentReportService) GeneratePaymentReportDraft(
 	return draft, nil
 }
 
+// GeneratePaymentReportDraftFromMatches builds a draft report from reconciled bank matches.
+func (s *PaymentReportService) GeneratePaymentReportDraftFromMatches(
+	ctx context.Context,
+	tenantID, period, actorID string,
+	matches []*models.PaymentMatch,
+) (*PaymentReportDraft, error) {
+	now := s.nowUTC()
+	normalizedPeriod, err := normalizeReportPeriod(period, now)
+	if err != nil {
+		return nil, err
+	}
+
+	payments, err := paymentsFromMatches(tenantID, normalizedPeriod, actorID, matches)
+	if err != nil {
+		return nil, err
+	}
+
+	payload, _, payloadBytes, err := s.buildPaymentReportFromPayments(ctx, tenantID, normalizedPeriod, actorID, now, payments)
+	if err != nil {
+		return nil, err
+	}
+
+	reportID := paymentReportID(tenantID, normalizedPeriod)
+	evidence, err := s.storeReport(
+		ctx,
+		tenantID,
+		reportID,
+		normalizedPeriod,
+		payload.GeneratedBy,
+		models.ReportEvidenceDraft,
+		payloadBytes,
+		nil,
+		"",
+		now,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	totalAmount := 0.0
+	for _, p := range payments {
+		totalAmount += p.Amount
+	}
+
+	draft := &PaymentReportDraft{
+		ReportID:      reportID,
+		TenantID:      tenantID,
+		Period:        normalizedPeriod,
+		GeneratedAt:   now,
+		GeneratedBy:   payload.GeneratedBy,
+		TotalPayments: len(payments),
+		TotalAmount:   totalAmount,
+		Entries:       payload.Entries,
+		Evidence:      evidence,
+		Payload:       payloadBytes,
+	}
+
+	if s.auditLogger != nil {
+		_ = s.auditLogger.Log(ctx, &models.AuditLog{
+			ActorID:    payload.GeneratedBy,
+			TenantID:   tenantID,
+			Action:     models.AuditActionReportPaymentGenerated,
+			TargetType: "payment_report",
+			TargetID:   reportID,
+			Success:    true,
+			Details: map[string]interface{}{
+				"period":         normalizedPeriod,
+				"total_payments": len(payments),
+				"total_amount":   totalAmount,
+				"location":       evidence.Location,
+				"hash":           evidence.Hash,
+			},
+		})
+	}
+
+	return draft, nil
+}
+
 // SubmitPaymentReport submits the report and marks payments as reported.
 func (s *PaymentReportService) SubmitPaymentReport(
 	ctx context.Context,
@@ -437,8 +515,20 @@ func (s *PaymentReportService) buildPaymentReport(
 		return nil, nil, nil, fmt.Errorf("failed to load pending payments: %w", err)
 	}
 
+	return s.buildPaymentReportFromPayments(ctx, tenantID, period, actorID, now, payments)
+}
+
+func (s *PaymentReportService) buildPaymentReportFromPayments(
+	ctx context.Context,
+	tenantID, period, actorID string,
+	now time.Time,
+	payments []*models.Payment,
+) (*paymentReportPayload, []*models.Payment, []byte, error) {
 	bundles := make([]paymentBundle, 0, len(payments))
 	for _, payment := range payments {
+		if payment == nil {
+			return nil, nil, nil, fmt.Errorf("payment is required")
+		}
 		bundle := paymentBundle{payment: payment}
 		if s.invoiceRepo != nil && payment.InvoiceID != "" {
 			invoice, err := s.invoiceRepo.GetByID(ctx, tenantID, payment.InvoiceID)
@@ -512,6 +602,82 @@ func (s *PaymentReportService) buildPaymentReport(
 	}
 
 	return payload, payments, payloadBytes, nil
+}
+
+func paymentsFromMatches(tenantID, period, actorID string, matches []*models.PaymentMatch) ([]*models.Payment, error) {
+	if len(matches) == 0 {
+		return nil, nil
+	}
+
+	periodStart, err := time.Parse("2006-01", period)
+	if err != nil {
+		return nil, fmt.Errorf("invalid reporting period: %w", err)
+	}
+	periodEnd := periodStart.AddDate(0, 1, 0)
+
+	payments := make([]*models.Payment, 0, len(matches))
+	for _, match := range matches {
+		if match == nil {
+			return nil, fmt.Errorf("payment match is required")
+		}
+		if match.ID == "" {
+			return nil, fmt.Errorf("payment match missing id")
+		}
+		if match.InvoiceID == "" {
+			return nil, fmt.Errorf("payment match %s missing invoice id", match.ID)
+		}
+		if match.TenantID != "" && tenantID != "" && match.TenantID != tenantID {
+			return nil, fmt.Errorf("payment match %s tenant mismatch", match.ID)
+		}
+		if match.PaidAt.IsZero() {
+			return nil, fmt.Errorf("payment match %s missing paid_at", match.ID)
+		}
+
+		paidAt := match.PaidAt.UTC()
+		if paidAt.Before(periodStart) || !paidAt.Before(periodEnd) {
+			continue
+		}
+
+		reference := match.Reference
+		if reference == "" {
+			reference = match.TransactionID
+		}
+
+		resolvedTenantID := match.TenantID
+		if resolvedTenantID == "" {
+			resolvedTenantID = tenantID
+		}
+
+		recordedBy := match.MatchedBy
+		if recordedBy == "" {
+			recordedBy = coalesceActor(actorID)
+		}
+
+		createdAt := match.MatchedAt
+		if createdAt.IsZero() {
+			createdAt = paidAt
+		}
+
+		payment := &models.Payment{
+			ID:          match.ID,
+			TenantID:    resolvedTenantID,
+			InvoiceID:   match.InvoiceID,
+			Amount:      match.Amount,
+			PaidAt:      paidAt,
+			Method:      match.Method,
+			Reference:   reference,
+			BankAccount: match.BankAccount,
+			PayerName:   match.PayerName,
+			PayerOIB:    match.PayerOIB,
+			RecordedBy:  recordedBy,
+			CreatedAt:   createdAt,
+			UpdatedAt:   createdAt,
+		}
+
+		payments = append(payments, payment)
+	}
+
+	return payments, nil
 }
 
 func (s *PaymentReportService) storeReport(

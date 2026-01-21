@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -252,6 +253,150 @@ func TestPaymentReportServiceGenerateDraft(t *testing.T) {
 	}
 	if auditLogger.entries[0].Action != models.AuditActionReportPaymentGenerated {
 		t.Errorf("unexpected audit action: %s", auditLogger.entries[0].Action)
+	}
+}
+
+func TestPaymentReportServiceGenerateDraftFromMatches(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 2, 5, 10, 0, 0, 0, time.UTC)
+	period := "2026-01"
+
+	matches := []*models.PaymentMatch{
+		{
+			ID:          "match-1",
+			TenantID:    "tenant-1",
+			InvoiceID:   "inv-1",
+			Amount:      120.50,
+			PaidAt:      now.AddDate(0, -1, -2),
+			Method:      "bank_transfer",
+			Reference:   "REF-001",
+			BankAccount: "HR1234567890123456",
+			PayerName:   "Customer One",
+			PayerOIB:    "98765432109",
+			MatchedBy:   "system",
+		},
+		{
+			ID:            "match-2",
+			TenantID:      "tenant-1",
+			InvoiceID:     "inv-2",
+			Amount:        88.25,
+			PaidAt:        now.AddDate(0, -1, -1),
+			Method:        "card",
+			TransactionID: "TXN-002",
+			PayerName:     "Customer Two",
+		},
+		{
+			ID:        "match-3",
+			TenantID:  "tenant-1",
+			InvoiceID: "inv-3",
+			Amount:    10.00,
+			PaidAt:    now.AddDate(0, 0, -4),
+		},
+	}
+
+	invoiceRepo := &mockReportInvoiceRepo{
+		invoices: map[string]*models.Invoice{
+			"inv-1": {
+				ID:            "inv-1",
+				TenantID:      "tenant-1",
+				InvoiceNumber: "INV-001",
+				IssueDate:     now.AddDate(0, -1, -5),
+				Currency:      "EUR",
+				Totals: models.InvoiceTotals{
+					GrossAmount: 120.5,
+				},
+				Customer: models.Party{
+					OIB:  "98765432109",
+					Name: "Customer One",
+				},
+			},
+			"inv-2": {
+				ID:            "inv-2",
+				TenantID:      "tenant-1",
+				InvoiceNumber: "INV-002",
+				IssueDate:     now.AddDate(0, -1, -4),
+				Currency:      "EUR",
+				Totals: models.InvoiceTotals{
+					GrossAmount: 88.25,
+				},
+				Customer: models.Party{
+					OIB:  "11111111111",
+					Name: "Customer Two",
+				},
+			},
+		},
+	}
+
+	storage := &mockPaymentReportStorage{}
+	evidenceRepo := &mockReportEvidenceRepo{}
+	auditLogger := &mockReportAuditLogger{}
+
+	service := NewPaymentReportService(nil, invoiceRepo, storage, nil, nil, evidenceRepo, auditLogger)
+	service.now = func() time.Time { return now }
+
+	draft, err := service.GeneratePaymentReportDraftFromMatches(ctx, "tenant-1", period, "user-1", matches)
+	if err != nil {
+		t.Fatalf("GeneratePaymentReportDraftFromMatches error: %v", err)
+	}
+
+	if draft.ReportID != "payment-report-tenant-1-2026-01" {
+		t.Errorf("unexpected report ID: %s", draft.ReportID)
+	}
+	if draft.TotalPayments != 2 {
+		t.Errorf("expected 2 payments, got %d", draft.TotalPayments)
+	}
+	if draft.TotalAmount != 208.75 {
+		t.Errorf("expected total amount 208.75, got %.2f", draft.TotalAmount)
+	}
+	if len(draft.Entries) != 2 {
+		t.Fatalf("expected 2 entries, got %d", len(draft.Entries))
+	}
+	if draft.Entries[0].PaymentID != "match-1" {
+		t.Errorf("expected first entry to be match-1, got %s", draft.Entries[0].PaymentID)
+	}
+	if draft.Entries[1].Reference != "TXN-002" {
+		t.Errorf("expected fallback reference TXN-002, got %s", draft.Entries[1].Reference)
+	}
+	if draft.Evidence.Location != "store://payment-report-tenant-1-2026-01-draft" {
+		t.Errorf("unexpected evidence location: %s", draft.Evidence.Location)
+	}
+	if len(storage.stored) != 1 {
+		t.Fatalf("expected 1 stored payload, got %d", len(storage.stored))
+	}
+	if len(evidenceRepo.entries) != 1 {
+		t.Fatalf("expected 1 evidence record, got %d", len(evidenceRepo.entries))
+	}
+	if len(auditLogger.entries) != 1 {
+		t.Fatalf("expected 1 audit entry, got %d", len(auditLogger.entries))
+	}
+	if auditLogger.entries[0].Action != models.AuditActionReportPaymentGenerated {
+		t.Errorf("unexpected audit action: %s", auditLogger.entries[0].Action)
+	}
+}
+
+func TestPaymentReportServiceGenerateDraftFromMatchesRejectsTenantMismatch(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 2, 5, 10, 0, 0, 0, time.UTC)
+
+	matches := []*models.PaymentMatch{
+		{
+			ID:        "match-1",
+			TenantID:  "tenant-2",
+			InvoiceID: "inv-1",
+			Amount:    12.50,
+			PaidAt:    now.AddDate(0, -1, -2),
+		},
+	}
+
+	service := NewPaymentReportService(nil, nil, nil, nil, nil, nil, nil)
+	service.now = func() time.Time { return now }
+
+	_, err := service.GeneratePaymentReportDraftFromMatches(ctx, "tenant-1", "2026-01", "user-1", matches)
+	if err == nil {
+		t.Fatal("expected tenant mismatch error, got nil")
+	}
+	if !strings.Contains(err.Error(), "tenant mismatch") {
+		t.Fatalf("unexpected error: %v", err)
 	}
 }
 
