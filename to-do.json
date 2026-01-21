@@ -779,7 +779,7 @@
       "title": "Payment matching engine",
       "priority": 3,
       "status": "done",
-      "updated_at": "2026-01-21T07:31:29Z",
+      "updated_at": "2026-01-21T07:33:28Z",
       "details": "Implemented payment matching engine with confidence scoring. Matches bank transactions to outbound invoices using multiple strategies: exact amount, virtual account reference, invoice number, OIB, and payer name. Supports partial payments and provides manual confirmation/rejection workflows. Includes comprehensive tests.",
       "files": [
         "src/internal/service/payment_matching.go",
