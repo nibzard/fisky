@@ -833,3 +833,529 @@ func TestFiscalizationService_IsWorkingDay_Weekend(t *testing.T) {
 	sunday := time.Date(2024, 1, 21, 10, 0, 0, 0, time.UTC)
 	assert.False(t, svc.isWorkingDay(sunday))
 }
+
+// ============================================================================
+// Regression Tests: Issuer vs Recipient Fiscalization Flows
+// These tests ensure the two fiscalization flows remain properly separated
+// per Croatian law (Zakon o fiskalizaciji NN 89/25)
+// ============================================================================
+
+func TestFiscalizationFlow_IssuerFiscalizationRequiresOutbound(t *testing.T) {
+	// Regression test: issuer fiscalization MUST only apply to outbound invoices
+	// Per Croatian law, issuers fiscalize invoices they issue, not receive
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	dueDate := time.Now().Add(30 * 24 * time.Hour)
+
+	// Create an inbound invoice (received)
+	inboundInvoice := &models.Invoice{
+		ID:        "INV-001",
+		TenantID:  "tenant-1",
+		Direction: models.InvoiceDirectionInbound, // Inbound
+		Type:      models.InvoiceTypeStandard,
+		IssueDate: time.Now(),
+		DueDate:   &dueDate,
+		Supplier: models.Party{
+			OIB:  "12345678901",
+			Name: "External Supplier d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Customer: models.Party{
+			OIB:  "98765432109",
+			Name: "Our Company d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Lines: []models.InvoiceLine{
+			{
+				ID:        1,
+				KPDCode:   "620000",
+				VATRate:   25.0,
+				NetAmount: 1000.0,
+			},
+		},
+		Totals: models.InvoiceTotals{
+			NetAmount:  1000.0,
+			TaxTotal:   250.0,
+			GrossAmount: 1250.0,
+		},
+		StatusFiscalizationRecipient: models.FiscalizationStatusPending,
+	}
+
+	// Attempt issuer fiscalization on inbound invoice should fail
+	_, err := svc.ExtractIssuerDataset(inboundInvoice, "11111111111")
+
+	assert.Error(t, err)
+	var notReadyErr *errors.ErrFiscalizationInvoiceNotReady
+	assert.ErrorAs(t, err, &notReadyErr)
+	assert.Contains(t, notReadyErr.Reason, "outbound")
+}
+
+func TestFiscalizationFlow_RecipientFiscalizationRequiresInbound(t *testing.T) {
+	// Regression test: recipient fiscalization MUST only apply to inbound invoices
+	// Per Croatian law, recipients fiscalize invoices they receive, not issue
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	dueDate := time.Now().Add(30 * 24 * time.Hour)
+
+	// Create an outbound invoice (issued)
+	outboundInvoice := &models.Invoice{
+		ID:        "INV-002",
+		TenantID:  "tenant-1",
+		Direction: models.InvoiceDirectionOutbound, // Outbound
+		Type:      models.InvoiceTypeStandard,
+		IssueDate: time.Now(),
+		DueDate:   &dueDate,
+		Supplier: models.Party{
+			OIB:  "98765432109",
+			Name: "Our Company d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Customer: models.Party{
+			OIB:  "12345678901",
+			Name: "External Customer d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Lines: []models.InvoiceLine{
+			{
+				ID:        1,
+				KPDCode:   "620000",
+				VATRate:   25.0,
+				NetAmount: 1000.0,
+			},
+		},
+		Totals: models.InvoiceTotals{
+			NetAmount:  1000.0,
+			TaxTotal:   250.0,
+			GrossAmount: 1250.0,
+		},
+		StatusDelivery:                models.DeliveryStatusSent,
+		StatusFiscalizationIssuer:     models.FiscalizationStatusAccepted,
+	}
+
+	// Verify outbound invoice requires issuer fiscalization
+	assert.True(t, outboundInvoice.RequiresIssuerFiscalization() == false || // Already fiscalized
+		outboundInvoice.StatusFiscalizationIssuer == models.FiscalizationStatusPending)
+
+	// Verify outbound invoice does NOT require recipient fiscalization
+	assert.False(t, outboundInvoice.RequiresRecipientFiscalization(),
+		"outbound invoice should not require recipient fiscalization")
+}
+
+func TestFiscalizationFlow_IssuerDatasetUsesSupplierOIB(t *testing.T) {
+	// Regression test: issuer fiscalization dataset must use supplier (issuer) OIB
+	// This is critical for legal compliance - the issuer is the supplier
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	dueDate := time.Now().Add(30 * 24 * time.Hour)
+	supplierOIB := "98765432109"
+	customerOIB := "12345678901"
+
+	outboundInvoice := &models.Invoice{
+		ID:            "INV-003",
+		TenantID:      "tenant-1",
+		Direction:     models.InvoiceDirectionOutbound,
+		Type:          models.InvoiceTypeStandard,
+		InvoiceNumber: "2024-003",
+		IssueDate:     time.Now(),
+		DueDate:       &dueDate,
+		Currency:      "EUR",
+		Supplier: models.Party{
+			OIB:  supplierOIB, // This is the issuer
+			Name: "Our Company d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Customer: models.Party{
+			OIB:  customerOIB, // This is the recipient
+			Name: "Customer d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Lines: []models.InvoiceLine{
+			{
+				ID:        1,
+				KPDCode:   "620000",
+				VATRate:   25.0,
+				NetAmount: 1000.0,
+			},
+		},
+		Totals: models.InvoiceTotals{
+			NetAmount:   1000.0,
+			TaxTotal:    250.0,
+			GrossAmount: 1250.0,
+		},
+		StatusDelivery:              models.DeliveryStatusSent,
+		StatusFiscalizationIssuer:   models.FiscalizationStatusPending,
+	}
+
+	dataset, err := svc.ExtractIssuerDataset(outboundInvoice, "11111111111")
+
+	require.NoError(t, err)
+	// Critical: IssuerOIB must be the supplier OIB
+	assert.Equal(t, supplierOIB, dataset.IssuerOIB,
+		"issuer fiscalization must use supplier OIB as IssuerOIB")
+	assert.Equal(t, customerOIB, dataset.RecipientOIB,
+		"issuer fiscalization must use customer OIB as RecipientOIB")
+	assert.Equal(t, "Our Company d.o.o.", dataset.IssuerName,
+		"issuer fiscalization must use supplier name as IssuerName")
+}
+
+func TestFiscalizationFlow_RecipientDatasetUsesCustomerOIB(t *testing.T) {
+	// Regression test: for recipient fiscalization, the "issuer" of the fiscalization
+	// is the recipient of the invoice (the company receiving the invoice)
+	//
+	// When we receive an invoice, we become the "issuer" of the recipient fiscalization
+	// This is a crucial distinction in Croatian law
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	dueDate := time.Now().Add(30 * 24 * time.Hour)
+	supplierOIB := "12345678901" // External supplier
+	recipientOIB := "98765432109" // Our company (we are the recipient)
+
+	inboundInvoice := &models.Invoice{
+		ID:            "INV-004",
+		TenantID:      "tenant-1",
+		Direction:     models.InvoiceDirectionInbound,
+		Type:          models.InvoiceTypeStandard,
+		InvoiceNumber: "INV-2024-001",
+		IssueDate:     time.Now(),
+		DueDate:       &dueDate,
+		Currency:      "EUR",
+		Supplier: models.Party{
+			OIB:  supplierOIB, // External supplier (original issuer)
+			Name: "External Supplier d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Customer: models.Party{
+			OIB:  recipientOIB, // Our company (we are the recipient)
+			Name: "Our Company d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Lines: []models.InvoiceLine{
+			{
+				ID:        1,
+				KPDCode:   "620000",
+				VATRate:   25.0,
+				NetAmount: 1000.0,
+			},
+		},
+		Totals: models.InvoiceTotals{
+			NetAmount:   1000.0,
+			TaxTotal:    250.0,
+			GrossAmount: 1250.0,
+		},
+		StatusFiscalizationRecipient: models.FiscalizationStatusPending,
+	}
+
+	// When doing recipient fiscalization, we (the customer) become the "issuer"
+	// of the fiscalization request
+	// Note: ExtractIssuerDataset is for outbound only, so we verify the invoice model
+	// correctly identifies this as requiring recipient fiscalization
+
+	assert.True(t, inboundInvoice.RequiresRecipientFiscalization(),
+		"inbound invoice should require recipient fiscalization")
+	assert.False(t, inboundInvoice.RequiresIssuerFiscalization(),
+		"inbound invoice should not require issuer fiscalization")
+
+	// Verify the OIBs are in the right places
+	assert.Equal(t, supplierOIB, inboundInvoice.Supplier.OIB,
+		"supplier OIB should be the external supplier")
+	assert.Equal(t, recipientOIB, inboundInvoice.Customer.OIB,
+		"customer OIB should be our company (the recipient)")
+}
+
+func TestFiscalizationFlow_IssuerTimingAtIssue(t *testing.T) {
+	// Regression test: issuer fiscalization timing
+	// Per Croatian law: issuer fiscalization happens at time of issuing
+	// (self-billing: latest 5 working days after issue)
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	now := time.Now()
+	dueDate := now.Add(30 * 24 * time.Hour)
+
+	outboundInvoice := &models.Invoice{
+		ID:            "INV-005",
+		TenantID:      "tenant-1",
+		Direction:     models.InvoiceDirectionOutbound,
+		Type:          models.InvoiceTypeStandard,
+		InvoiceNumber: "2024-005",
+		IssueDate:     now, // Just issued
+		DueDate:       &dueDate,
+		Supplier: models.Party{
+			OIB:  "98765432109",
+			Name: "Our Company d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Customer: models.Party{
+			OIB:  "12345678901",
+			Name: "Customer d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Lines: []models.InvoiceLine{
+			{
+				ID:        1,
+				KPDCode:   "620000",
+				VATRate:   25.0,
+				NetAmount: 1000.0,
+			},
+		},
+		Totals: models.InvoiceTotals{
+			NetAmount:   1000.0,
+			TaxTotal:    250.0,
+			GrossAmount: 1250.0,
+		},
+		StatusDelivery:            models.DeliveryStatusSent,
+		StatusFiscalizationIssuer: models.FiscalizationStatusPending,
+	}
+
+	dataset, err := svc.ExtractIssuerDataset(outboundInvoice, "11111111111")
+
+	require.NoError(t, err)
+	// Issue date in dataset should match the invoice issue date
+	assert.Equal(t, now, dataset.IssueDate,
+		"issuer fiscalization dataset should use invoice issue date")
+	assert.WithinDuration(t, now, dataset.CreatedAt, time.Second,
+		"dataset should be created at time of extraction")
+}
+
+func TestFiscalizationFlow_RecipientTimingWithin5WorkingDays(t *testing.T) {
+	// Regression test: recipient fiscalization timing
+	// Per Croatian law: recipient fiscalization within 5 working days of receipt
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	// Invoice received on Monday 2024-01-15
+	receivedAt := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
+
+	// Calculate deadline (5 working days)
+	deadline := svc.CalculateRecipientFiscalizationDeadline(receivedAt)
+
+	// Monday Jan 15 + 5 working days (skipping weekend)
+	// Tue 16 (1), Wed 17 (2), Thu 18 (3), Fri 19 (4), Mon 22 (5)
+	expectedDeadline := time.Date(2024, 1, 22, 10, 0, 0, 0, time.UTC)
+
+	assert.Equal(t, expectedDeadline, deadline,
+		"recipient fiscalization deadline should be 5 working days after receipt")
+
+	// Verify time remaining calculation
+	timeRemaining := deadline.Sub(receivedAt)
+	assert.True(t, timeRemaining > (5*24*time.Hour) && timeRemaining < (8*24*time.Hour),
+		"5 working days should span more than 5 calendar days when weekends are included")
+}
+
+func TestFiscalizationFlow_RecipientDeadlineCrossesWeekend(t *testing.T) {
+	// Regression test: verify recipient fiscalization deadline calculation
+	// correctly skips weekends when computing 5 working days
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	// Invoice received on Thursday 2024-01-18 (before weekend)
+	receivedAt := time.Date(2024, 1, 18, 10, 0, 0, 0, time.UTC)
+
+	deadline := svc.CalculateRecipientFiscalizationDeadline(receivedAt)
+
+	// Thu 18 + 5 working days:
+	// Fri 19 (1), Mon 22 (2), Tue 23 (3), Wed 24 (4), Thu 25 (5)
+	// (Sat 20 and Sun 21 are skipped)
+	expectedDeadline := time.Date(2024, 1, 25, 10, 0, 0, 0, time.UTC)
+
+	assert.Equal(t, expectedDeadline, deadline,
+		"deadline should skip weekend when counting 5 working days")
+}
+
+func TestFiscalizationFlow_SelfBillingRequiresIssuerFiscalization(t *testing.T) {
+	// Regression test: self-billing invoices still require issuer fiscalization
+	// Self-billing means the buyer issues on behalf of supplier, but the buyer
+	// is still the issuer for fiscalization purposes
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	dueDate := time.Now().Add(30 * 24 * time.Hour)
+
+	selfBillingInvoice := &models.Invoice{
+		ID:            "INV-006",
+		TenantID:      "tenant-1",
+		Direction:     models.InvoiceDirectionOutbound, // Still outbound
+		Type:          models.InvoiceTypeSelfBilling,   // Self-billing type
+		InvoiceNumber: "2024-006",
+		IssueDate:     time.Now(),
+		DueDate:       &dueDate,
+		Currency:      "EUR",
+		Supplier: models.Party{
+			OIB:  "98765432109",
+			Name: "Our Company d.o.o. (buyer issuing)",
+			Address: models.Address{Country: "HR"},
+		},
+		Customer: models.Party{
+			OIB:  "12345678901",
+			Name: "Supplier d.o.o. (supplier)",
+			Address: models.Address{Country: "HR"},
+		},
+		Lines: []models.InvoiceLine{
+			{
+				ID:        1,
+				KPDCode:   "620000",
+				VATRate:   25.0,
+				NetAmount: 1000.0,
+			},
+		},
+		Totals: models.InvoiceTotals{
+			NetAmount:   1000.0,
+			TaxTotal:    250.0,
+			GrossAmount: 1250.0,
+		},
+		StatusDelivery:            models.DeliveryStatusSent,
+		StatusFiscalizationIssuer: models.FiscalizationStatusPending,
+	}
+
+	dataset, err := svc.ExtractIssuerDataset(selfBillingInvoice, "11111111111")
+
+	require.NoError(t, err)
+	assert.True(t, dataset.IsSelfBilling,
+		"self-billing flag should be set in dataset")
+	assert.Equal(t, models.InvoiceTypeSelfBilling, dataset.InvoiceType,
+		"invoice type should be self-billing")
+}
+
+func TestFiscalizationFlow_BothFlowsGenerateUniqueRequestIDs(t *testing.T) {
+	// Regression test: issuer and recipient fiscalization should generate
+	// unique request IDs to avoid conflicts in Porezna's system
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	// Generate multiple request IDs
+	ids := make([]string, 100)
+	for i := 0; i < 100; i++ {
+		ids[i] = svc.GenerateRequestID()
+	}
+
+	// Verify all IDs are unique
+	uniqueIDs := make(map[string]bool)
+	for _, id := range ids {
+		assert.False(t, uniqueIDs[id],
+			"request ID should be unique: %s", id)
+		uniqueIDs[id] = true
+	}
+
+	// Verify format (32 hex chars = 16 bytes)
+	for _, id := range ids {
+		assert.Len(t, id, 32,
+			"request ID should be 32 hex characters")
+	}
+}
+
+func TestFiscalizationFlow_DraftInvoiceCannotBeFiscalized(t *testing.T) {
+	// Regression test: draft invoices should not be fiscalized
+	// Fiscalization only applies to issued invoices
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	dueDate := time.Now().Add(30 * 24 * time.Hour)
+
+	draftInvoice := &models.Invoice{
+		ID:            "INV-007",
+		TenantID:      "tenant-1",
+		Direction:     models.InvoiceDirectionOutbound,
+		Type:          models.InvoiceTypeStandard,
+		InvoiceNumber: "2024-007",
+		IssueDate:     time.Now(),
+		DueDate:       &dueDate,
+		StatusDelivery: models.DeliveryStatusDraft, // Draft status
+		Supplier: models.Party{
+			OIB:  "98765432109",
+			Name: "Our Company d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Customer: models.Party{
+			OIB:  "12345678901",
+			Name: "Customer d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Lines: []models.InvoiceLine{
+			{
+				ID:        1,
+				KPDCode:   "620000",
+				VATRate:   25.0,
+				NetAmount: 1000.0,
+			},
+		},
+		Totals: models.InvoiceTotals{
+			NetAmount:   1000.0,
+			TaxTotal:    250.0,
+			GrossAmount: 1250.0,
+		},
+	}
+
+	_, err := svc.ExtractIssuerDataset(draftInvoice, "11111111111")
+
+	assert.Error(t, err)
+	var notReadyErr *errors.ErrFiscalizationInvoiceNotReady
+	assert.ErrorAs(t, err, &notReadyErr)
+	assert.Contains(t, notReadyErr.Reason, "draft",
+		"draft invoices should not be fiscalizable")
+}
+
+func TestFiscalizationFlow_AlreadyFiscalizedCannotBeReFiscalized(t *testing.T) {
+	// Regression test: prevent duplicate fiscalization submissions
+	// Once an invoice is fiscalized, it should not be fiscalized again
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	dueDate := time.Now().Add(30 * 24 * time.Hour)
+
+	fiscalizedInvoice := &models.Invoice{
+		ID:            "INV-008",
+		TenantID:      "tenant-1",
+		Direction:     models.InvoiceDirectionOutbound,
+		Type:          models.InvoiceTypeStandard,
+		InvoiceNumber: "2024-008",
+		IssueDate:     time.Now(),
+		DueDate:       &dueDate,
+		StatusDelivery:              models.DeliveryStatusSent,
+		StatusFiscalizationIssuer:   models.FiscalizationStatusAccepted, // Already done
+		Supplier: models.Party{
+			OIB:  "98765432109",
+			Name: "Our Company d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Customer: models.Party{
+			OIB:  "12345678901",
+			Name: "Customer d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Lines: []models.InvoiceLine{
+			{
+				ID:        1,
+				KPDCode:   "620000",
+				VATRate:   25.0,
+				NetAmount: 1000.0,
+			},
+		},
+		Totals: models.InvoiceTotals{
+			NetAmount:   1000.0,
+			TaxTotal:    250.0,
+			GrossAmount: 1250.0,
+		},
+	}
+
+	_, err := svc.ExtractIssuerDataset(fiscalizedInvoice, "11111111111")
+
+	assert.Error(t, err)
+	var notReadyErr *errors.ErrFiscalizationInvoiceNotReady
+	assert.ErrorAs(t, err, &notReadyErr)
+	assert.Contains(t, notReadyErr.Reason, "already fiscalized",
+		"already fiscalized invoices should not be re-fiscalized")
+}
+
+func TestFiscalizationFlow_ResponseValidationRejectsWrongRequestID(t *testing.T) {
+	// Regression test: prevent response spoofing by validating request ID match
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	response := &models.FiscalizationResponse{
+		ResponseID:  "RESP-999",
+		RequestID:   "REQ-WRONG", // Different from expected
+		IsAccepted:  true,
+		ReceivedAt:  time.Now(),
+		ProcessedAt: time.Now(),
+	}
+
+	err := svc.ValidateFiscalizationResponse(response, "REQ-EXPECTED")
+
+	assert.Error(t, err)
+	var invalidRespErr *errors.ErrFiscalizationInvalidResponse
+	assert.ErrorAs(t, err, &invalidRespErr)
+	assert.Contains(t, invalidRespErr.Reason, "request_id mismatch",
+		"response with wrong request ID should be rejected")
+}

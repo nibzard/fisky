@@ -882,7 +882,11 @@
       "id": "T064",
       "title": "Regression tests for issuer vs recipient fiscalization flows",
       "priority": 2,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-21T00:13:34Z",
+      "files": [
+        "src/internal/service/fiscalization_test.go"
+      ]
     },
     {
       "id": "T065",
