@@ -696,7 +696,12 @@
       "id": "T048",
       "title": "AI invoice line drafting with human confirmation",
       "priority": 3,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-21T00:52:23Z",
+      "files": [
+        "src/pkg/ai/line_drafting.go",
+        "src/pkg/ai/line_drafting_test.go"
+      ]
     },
     {
       "id": "T049",
