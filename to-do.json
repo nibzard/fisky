@@ -1040,7 +1040,7 @@
       "id": "T074",
       "title": "B2G registration workflow and signed documentation upload",
       "priority": 3,
-      "status": "doing",
+      "status": "done",
       "details": "Implemented B2G registration workflow with signed documentation upload support. Includes: (1) Workflow model with step-based state machine (initial → configuration → connection_test → documentation_ready → documentation_uploaded → pending_approval → registered), (2) Document types for FINA registration (scope statement, GDPR statement, EU data residency, ISO27001 certificate, technical spec), (3) Service methods for workflow management (StartRegistrationWorkflow, GetWorkflowStatus, ConfigureRegistrationStep, TestConnectionStep, CompleteRegistrationStep), (4) Signed document upload with signature validation, checksum verification, and artifact storage, (5) OSPD upload simulation with proper error handling, (6) Repository interfaces for workflow and document persistence, (7) Comprehensive unit tests.",
       "files": [
         "src/internal/models/b2g.go",
@@ -1049,7 +1049,7 @@
         "src/internal/service/b2g_test.go",
         "src/pkg/errors/b2g.go"
       ],
-      "updated_at": "2026-01-21T08:07:42Z"
+      "updated_at": "2026-01-21T08:08:58Z"
     },
     {
       "id": "T075",
