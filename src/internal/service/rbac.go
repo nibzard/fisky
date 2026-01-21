@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"fisky/src/internal/models"
-	"fisky/src/pkg/errors"
+	apperrors "fisky/src/pkg/errors"
 )
 
 // RBACService handles role-based access control and permission checks
@@ -57,7 +57,7 @@ func (s *RBACService) HasPermission(ctx context.Context, req AccessRequest) (boo
 	tenantUser, err := s.tenantUserRepo.GetByTenantAndUser(ctx, req.TenantID, req.UserID)
 	if err != nil {
 		// If not found, user doesn't have access to this tenant
-		return false, &errors.ErrTenantAccessDenied{
+		return false, &apperrors.ErrTenantAccessDenied{
 			TenantID: req.TenantID,
 			UserID:   req.UserID,
 		}
@@ -65,7 +65,7 @@ func (s *RBACService) HasPermission(ctx context.Context, req AccessRequest) (boo
 
 	// Check if the relationship is active
 	if tenantUser.Status != models.TenantUserStatusActive {
-		return false, &errors.ErrAccessDenied{
+		return false, &apperrors.ErrAccessDenied{
 			Action:   string(req.Permission),
 			Resource: "tenant",
 			Reason:   fmt.Sprintf("user-tenant relationship status is %s", tenantUser.Status),
@@ -83,7 +83,7 @@ func (s *RBACService) RequirePermission(ctx context.Context, req AccessRequest) 
 		return err
 	}
 	if !hasPermission {
-		return &errors.ErrAccessDenied{
+		return &apperrors.ErrAccessDenied{
 			Action:   string(req.Permission),
 			Resource: "tenant",
 		}
@@ -95,7 +95,7 @@ func (s *RBACService) RequirePermission(ctx context.Context, req AccessRequest) 
 func (s *RBACService) HasAnyRole(ctx context.Context, tenantID, userID string, roles []models.Role) (bool, error) {
 	tenantUser, err := s.tenantUserRepo.GetByTenantAndUser(ctx, tenantID, userID)
 	if err != nil {
-		return false, &errors.ErrTenantAccessDenied{
+		return false, &apperrors.ErrTenantAccessDenied{
 			TenantID: tenantID,
 			UserID:   userID,
 		}
@@ -120,7 +120,7 @@ func (s *RBACService) RequireRole(ctx context.Context, tenantID, userID string, 
 		return err
 	}
 	if !hasRole {
-		return &errors.ErrAccessDenied{
+		return &apperrors.ErrAccessDenied{
 			Action:   "access",
 			Resource: "tenant",
 			Reason:   fmt.Sprintf("requires %s role", role),
@@ -133,7 +133,7 @@ func (s *RBACService) RequireRole(ctx context.Context, tenantID, userID string, 
 func (s *RBACService) CanMutate(ctx context.Context, tenantID, userID string) (bool, error) {
 	tenantUser, err := s.tenantUserRepo.GetByTenantAndUser(ctx, tenantID, userID)
 	if err != nil {
-		return false, &errors.ErrTenantAccessDenied{
+		return false, &apperrors.ErrTenantAccessDenied{
 			TenantID: tenantID,
 			UserID:   userID,
 		}
@@ -149,7 +149,7 @@ func (s *RBACService) RequireMutateAccess(ctx context.Context, tenantID, userID 
 		return err
 	}
 	if !canMutate {
-		return &errors.ErrAccessDenied{
+		return &apperrors.ErrAccessDenied{
 			Action:   "mutate",
 			Resource: "tenant",
 			Reason:   "accountant role is read-only",
@@ -162,7 +162,7 @@ func (s *RBACService) RequireMutateAccess(ctx context.Context, tenantID, userID 
 func (s *RBACService) GetRole(ctx context.Context, tenantID, userID string) (models.Role, error) {
 	tenantUser, err := s.tenantUserRepo.GetByTenantAndUser(ctx, tenantID, userID)
 	if err != nil {
-		return "", &errors.ErrTenantAccessDenied{
+		return "", &apperrors.ErrTenantAccessDenied{
 			TenantID: tenantID,
 			UserID:   userID,
 		}
@@ -184,7 +184,7 @@ func (s *RBACService) RequireCanManageAccountants(ctx context.Context, tenantID,
 		return err
 	}
 	if !canManage {
-		return &errors.ErrCannotModifyAccountant{
+		return &apperrors.ErrCannotModifyAccountant{
 			ActorRole:  string(actorRole),
 			TargetRole: string(models.RoleAccountant),
 		}
@@ -197,7 +197,7 @@ func (s *RBACService) ValidateRoleChange(ctx context.Context, tenantID, actorUse
 	// Get actor's tenant-user relationship
 	actorTU, err := s.tenantUserRepo.GetByTenantAndUser(ctx, tenantID, actorUserID)
 	if err != nil {
-		return &errors.ErrTenantAccessDenied{
+		return &apperrors.ErrTenantAccessDenied{
 			TenantID: tenantID,
 			UserID:   actorUserID,
 		}
@@ -205,7 +205,7 @@ func (s *RBACService) ValidateRoleChange(ctx context.Context, tenantID, actorUse
 
 	// Only owners can change roles
 	if actorTU.Role != models.RoleOwner {
-		return &errors.ErrAccessDenied{
+		return &apperrors.ErrAccessDenied{
 			Action:   "change_role",
 			Resource: "user",
 			Reason:   "only owners can change user roles",
@@ -215,7 +215,7 @@ func (s *RBACService) ValidateRoleChange(ctx context.Context, tenantID, actorUse
 	// Get target's current role
 	targetTU, err := s.tenantUserRepo.GetByTenantAndUser(ctx, tenantID, targetUserID)
 	if err != nil {
-		return &errors.ErrTenantAccessDenied{
+		return &apperrors.ErrTenantAccessDenied{
 			TenantID: tenantID,
 			UserID:   targetUserID,
 		}
@@ -237,7 +237,7 @@ func (s *RBACService) ValidateRoleChange(ctx context.Context, tenantID, actorUse
 		}
 
 		if ownerCount <= 1 {
-			return &errors.ErrAccessDenied{
+			return &apperrors.ErrAccessDenied{
 				Action:   "change_role",
 				Resource: "user",
 				Reason:   "cannot remove last owner: at least one owner must remain",
@@ -252,7 +252,7 @@ func (s *RBACService) ValidateRoleChange(ctx context.Context, tenantID, actorUse
 func (s *RBACService) GetEffectivePermissions(ctx context.Context, tenantID, userID string) (map[string]bool, error) {
 	tenantUser, err := s.tenantUserRepo.GetByTenantAndUser(ctx, tenantID, userID)
 	if err != nil {
-		return nil, &errors.ErrTenantAccessDenied{
+		return nil, &apperrors.ErrTenantAccessDenied{
 			TenantID: tenantID,
 			UserID:   userID,
 		}
@@ -355,7 +355,7 @@ func (s *RBACService) ValidateCustomPermissions(role models.Role, customPerms ma
 
 		for _, perm := range writePerms {
 			if val, ok := customPerms[perm]; ok && val != nil && *val {
-				return &errors.ErrPermissionOverrideNotAllowed{Permission: perm}
+				return &apperrors.ErrPermissionOverrideNotAllowed{Permission: perm}
 			}
 		}
 	}
@@ -363,7 +363,7 @@ func (s *RBACService) ValidateCustomPermissions(role models.Role, customPerms ma
 	// Admins cannot manage accountants
 	if role == models.RoleAdmin {
 		if val, ok := customPerms["can_manage_accountants"]; ok && val != nil && *val {
-			return &errors.ErrPermissionOverrideNotAllowed{Permission: "can_manage_accountants"}
+			return &apperrors.ErrPermissionOverrideNotAllowed{Permission: "can_manage_accountants"}
 		}
 	}
 

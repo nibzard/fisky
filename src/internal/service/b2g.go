@@ -10,7 +10,7 @@ import (
 
 	"fisky/src/internal/config"
 	b2gmodels "fisky/src/internal/models/b2g"
-	"fisky/src/pkg/errors"
+	apperrors "fisky/src/pkg/errors"
 	b2gerrors "fisky/src/pkg/errors/b2g"
 	"fisky/src/pkg/fina"
 	"fisky/src/pkg/ubl"

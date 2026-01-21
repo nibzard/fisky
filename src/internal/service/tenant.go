@@ -2,9 +2,9 @@ package service
 
 import (
 	"context"
-	"errors"
+	stderrors "errors"
 	"fisky/src/internal/models"
-	"fisky/src/pkg/errors"
+	apperrors "fisky/src/pkg/errors"
 )
 
 // TenantRepository interface (defined here to avoid circular dependency)
@@ -45,10 +45,10 @@ func NewTenantService(
 func (s *TenantService) Create(ctx context.Context, tenant *models.Tenant, creatorID string) error {
 	// Validate required fields
 	if tenant.Name == "" {
-		return errors.New("tenant name is required")
+		return stderrors.New("tenant name is required")
 	}
 	if tenant.OIB == "" {
-		return errors.New("OIB is required")
+		return stderrors.New("OIB is required")
 	}
 
 	// Set default status and environment
@@ -146,7 +146,7 @@ func (s *TenantService) Update(
 func (s *TenantService) Delete(ctx context.Context, tenantID string, actorID string) error {
 	// Must be owner/admin
 	if !s.isolation.IsAdmin(ctx) {
-		return errors.ErrForbidden
+		return apperrors.ErrForbidden
 	}
 
 	// Validate tenant access

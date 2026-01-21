@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"fisky/src/internal/models"
-	"fisky/src/pkg/errors"
+	apperrors "fisky/src/pkg/errors"
 )
 
 type mockAccountantTenantRepo struct {
@@ -17,7 +17,7 @@ type mockAccountantTenantRepo struct {
 func (m *mockAccountantTenantRepo) GetByID(_ context.Context, tenantID string) (*models.Tenant, error) {
 	tenant, ok := m.tenants[tenantID]
 	if !ok {
-		return nil, errors.ErrTenantNotFound
+		return nil, apperrors.ErrTenantNotFound
 	}
 	return tenant, nil
 }
@@ -28,7 +28,7 @@ func (m *mockAccountantTenantRepo) CheckActive(_ context.Context, tenantID strin
 		return errors.ErrTenantNotFound
 	}
 	if tenant.Status != models.TenantStatusActive {
-		return errors.ErrTenantInactive
+		return apperrors.ErrTenantInactive
 	}
 	return nil
 }
@@ -72,11 +72,11 @@ func (m *mockAccountantTenantUserRepo) ListTenantsForUser(_ context.Context, use
 
 func (m *mockAccountantTenantUserRepo) GetMembership(_ context.Context, tenantID, userID string) (*models.TenantUser, error) {
 	if m.memberships[tenantID] == nil {
-		return nil, errors.ErrNotMemberOfTenant
+		return nil, apperrors.ErrNotMemberOfTenant
 	}
 	entry, ok := m.memberships[tenantID][userID]
 	if !ok {
-		return nil, errors.ErrNotMemberOfTenant
+		return nil, apperrors.ErrNotMemberOfTenant
 	}
 	return entry, nil
 }
@@ -202,7 +202,7 @@ func TestAccountantPortalService_RequestAccountantPack_DeniesUninvitedTenant(t *
 		t.Fatal("expected error")
 	}
 
-	var accessErr *errors.ErrTenantAccessDenied
+	var accessErr *apperrors.ErrTenantAccessDenied
 	if !stderrors.As(err, &accessErr) {
 		t.Fatalf("expected ErrTenantAccessDenied, got %v", err)
 	}
