@@ -182,3 +182,90 @@ type B2GGetStatusResponse struct {
 	InvoiceTimestamp   time.Time           `json:"invoiceTimestamp"`   // Timestamp of invoice in the B2G e-Invoice system
 	DocumentStatus     *B2GDocumentStatus  `json:"documentStatus"`     // System status of B2G e-Invoice
 }
+
+// B2GRegistrationStep represents a step in the B2G registration workflow
+type B2GRegistrationStep string
+
+const (
+	// B2GStepInitial is the initial state before starting registration
+	B2GStepInitial B2GRegistrationStep = "initial"
+	// B2GStepConfiguration means tenant has configured supplier ID and certificate
+	B2GStepConfiguration B2GRegistrationStep = "configuration"
+	// B2GStepConnectionTest means connection test with FINA was successful
+	B2GStepConnectionTest B2GRegistrationStep = "connection_test"
+	// B2GStepDocumentationReady means required documentation is prepared
+	B2GStepDocumentationReady B2GRegistrationStep = "documentation_ready"
+	// B2GStepDocumentationUploaded means documentation was uploaded to FINA OSPD
+	B2GStepDocumentationUploaded B2GRegistrationStep = "documentation_uploaded"
+	// B2GStepPendingApproval means registration is pending FINA approval
+	B2GStepPendingApproval B2GRegistrationStep = "pending_approval"
+	// B2GStepRegistered means tenant is fully registered
+	B2GStepRegistered B2GRegistrationStep = "registered"
+	// B2GStepFailed means registration failed
+	B2GStepFailed B2GRegistrationStep = "failed"
+)
+
+// B2GDocumentType represents the type of signed documentation required for B2G registration
+type B2GDocumentType string
+
+const (
+	// B2GDocScopeStatement is the scope statement (Izjava o opsegu poslovanja)
+	B2GDocScopeStatement B2GDocumentType = "scope_statement"
+	// B2GDocGDPRStatement is the GDPR compliance statement (Izjava o usklađenosti s GDPR)
+	B2GDocGDPRStatement B2GDocumentType = "gdpr_statement"
+	// B2GDocEUDataResidency is the EU data residency statement (Izjava o obradi podataka unutar EU)
+	B2GDocEUDataResidency B2GDocumentType = "eu_data_residency"
+	// B2GDocISO27001 is the ISO/IEC 27001 certificate
+	B2GDocISO27001 B2GDocumentType = "iso_27001"
+	// B2GDocTechnicalSpec is the technical specification confirmation
+	B2GDocTechnicalSpec B2GDocumentType = "technical_spec"
+)
+
+// B2GSignedDocument represents a signed documentation file for B2G registration
+type B2GSignedDocument struct {
+	ID             string            `json:"id"`                          // Internal ID
+	TenantID       string            `json:"tenantId"`                    // Tenant ID
+	DocumentType   B2GDocumentType   `json:"documentType"`                // Type of document
+	FileName       string            `json:"fileName"`                    // Original filename
+	FileSize       int64             `json:"fileSize"`                    // File size in bytes
+	StoragePath    string            `json:"storagePath"`                 // Path in artifact storage
+	Checksum       string            `json:"checksum"`                    // SHA-256 checksum
+	UploadedAt     time.Time         `json:"uploadedAt"`                  // Upload timestamp
+	UploadedBy     string            `json:"uploadedBy"`                  // User ID who uploaded
+	SignatureInfo  *B2GSignatureInfo `json:"signatureInfo,omitempty"`     // Digital signature info
+	UploadedToOSPD bool              `json:"uploadedToOSPD"`             // Whether uploaded to FINA OSPD
+	OSPDUploadDate *time.Time        `json:"ospdUploadDate,omitempty"`   // When uploaded to OSPD
+	CreatedAt      time.Time         `json:"createdAt"`
+	UpdatedAt      time.Time         `json:"updatedAt"`
+}
+
+// B2GSignatureInfo contains information about the digital signature on a document
+type B2GSignatureInfo struct {
+	SignerOIB            string    `json:"signerOib"`              // OIB of the signer
+	SignerName           string    `json:"signerName"`             // Full name of the signer
+	CertificateSerial    string    `json:"certificateSerial"`      // Certificate serial number
+	CertificateIssuer    string    `json:"certificateIssuer"`      // Certificate issuer
+	SignatureDate        time.Time `json:"signatureDate"`          // When the document was signed
+	SignatureAlgorithm   string    `json:"signatureAlgorithm"`     // Signature algorithm (e.g., RSA-SHA256)
+	IsQualifiedCertificate bool    `json:"isQualifiedCertificate"` // Whether it's a qualified certificate
+}
+
+// B2GRegistrationWorkflow represents the workflow state for B2G registration
+type B2GRegistrationWorkflow struct {
+	ID                string                   `json:"id"`                          // Internal ID
+	TenantID          string                   `json:"tenantId"`                    // Tenant ID
+	CurrentStep       B2GRegistrationStep      `json:"currentStep"`                 // Current workflow step
+	SupplierID        string                   `json:"supplierId"`                  // Configured supplier ID
+	AdditionalID      string                   `json:"additionalId,omitempty"`      // Additional supplier ID
+	CertificateSerial string                   `json:"certificateSerial,omitempty"` // Certificate serial number
+	ConnectionTested  bool                     `json:"connectionTested"`            // Whether connection test passed
+	ConnectionTestDate *time.Time              `json:"connectionTestDate,omitempty"`// Last connection test date
+	RequiredDocuments []B2GDocumentType        `json:"requiredDocuments"`           // Required document types
+	DocumentStatuses   map[B2GDocumentType]bool `json:"documentStatuses"`            // Document type -> uploaded flag
+	LastError         string                   `json:"lastError,omitempty"`          // Last error message
+	FailedAtStep      *B2GRegistrationStep     `json:"failedAtStep,omitempty"`      // Step where failure occurred
+	IsComplete        bool                     `json:"isComplete"`                   // Whether workflow is complete
+	CompletedAt       *time.Time               `json:"completedAt,omitempty"`       // When workflow was completed
+	CreatedAt         time.Time                `json:"createdAt"`
+	UpdatedAt         time.Time                `json:"updatedAt"`
+}

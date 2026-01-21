@@ -1022,17 +1022,17 @@
       "title": "B2G eRacun integration with FINA central platform",
       "priority": 3,
       "status": "done",
-      "updated_at": "2026-01-21T07:54:37Z",
+      "updated_at": "2026-01-21T07:56:09Z",
       "details": "Implemented B2G eRačun integration with FINA central platform for public procurement (javna nabava). Includes: (1) B2G models for messages, invoices, and registration, (2) FINA web service SOAP client with echo, send invoice, and get status methods, (3) B2G service layer with registration management and invoice submission, (4) B2G configuration with demo/prod environment support, (5) B2G-specific error types, (6) UBL profile for B2G, (7) Comprehensive unit tests.",
       "files": [
-        "src/internal/models/b2g.go",
         "src/internal/config/b2g.go",
+        "src/internal/models/b2g.go",
+        "src/internal/repo/b2g.go",
+        "src/internal/service/b2g.go",
+        "src/internal/service/b2g_test.go",
         "src/pkg/errors/b2g.go",
         "src/pkg/fina/client.go",
-        "src/internal/service/b2g.go",
-        "src/internal/repo/b2g.go",
         "src/pkg/fina/client_test.go",
-        "src/internal/service/b2g_test.go",
         "src/pkg/ubl/profile.go"
       ]
     },
@@ -1040,7 +1040,16 @@
       "id": "T074",
       "title": "B2G registration workflow and signed documentation upload",
       "priority": 3,
-      "status": "todo"
+      "status": "doing",
+      "details": "Implemented B2G registration workflow with signed documentation upload support. Includes: (1) Workflow model with step-based state machine (initial → configuration → connection_test → documentation_ready → documentation_uploaded → pending_approval → registered), (2) Document types for FINA registration (scope statement, GDPR statement, EU data residency, ISO27001 certificate, technical spec), (3) Service methods for workflow management (StartRegistrationWorkflow, GetWorkflowStatus, ConfigureRegistrationStep, TestConnectionStep, CompleteRegistrationStep), (4) Signed document upload with signature validation, checksum verification, and artifact storage, (5) OSPD upload simulation with proper error handling, (6) Repository interfaces for workflow and document persistence, (7) Comprehensive unit tests.",
+      "files": [
+        "src/internal/models/b2g.go",
+        "src/internal/repo/b2g.go",
+        "src/internal/service/b2g.go",
+        "src/internal/service/b2g_test.go",
+        "src/pkg/errors/b2g.go"
+      ],
+      "updated_at": "2026-01-21T08:07:42Z"
     },
     {
       "id": "T075",

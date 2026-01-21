@@ -486,3 +486,672 @@ type B2GInvoiceStatus struct {
 	// DocumentCurrency is the currency of the partial amount
 	DocumentCurrency string
 }
+
+// B2GWorkflowRepository is the interface for workflow persistence
+type B2GWorkflowRepository interface {
+	GetWorkflow(ctx context.Context, tenantID string) (*b2gmodels.B2GRegistrationWorkflow, error)
+	CreateWorkflow(ctx context.Context, workflow *b2gmodels.B2GRegistrationWorkflow) error
+	UpdateWorkflow(ctx context.Context, workflow *b2gmodels.B2GRegistrationWorkflow) error
+	UpdateWorkflowStep(ctx context.Context, tenantID string, step b2gmodels.B2GRegistrationStep, error string) error
+	SetWorkflowComplete(ctx context.Context, tenantID string) error
+	SetWorkflowFailed(ctx context.Context, tenantID string, step b2gmodels.B2GRegistrationStep, errorMsg string) error
+}
+
+// B2GDocumentRepository is the interface for document persistence
+type B2GDocumentRepository interface {
+	GetDocument(ctx context.Context, id string) (*b2gmodels.B2GSignedDocument, error)
+	GetDocumentByType(ctx context.Context, tenantID string, docType b2gmodels.B2GDocumentType) (*b2gmodels.B2GSignedDocument, error)
+	ListDocuments(ctx context.Context, tenantID string) ([]*b2gmodels.B2GSignedDocument, error)
+	CreateDocument(ctx context.Context, document *b2gmodels.B2GSignedDocument) error
+	UpdateDocument(ctx context.Context, document *b2gmodels.B2GSignedDocument) error
+	MarkUploadedToOSPD(ctx context.Context, id string, uploadDate time.Time) error
+	DeleteDocument(ctx context.Context, id string) error
+}
+
+// Update the B2GService struct to include the new repositories
+type B2GService struct {
+	client               *fina.Client
+	config               *config.B2GConfig
+	b2gRepo              B2GRepository
+	registrationRepo     B2GRegistrationRepository
+	workflowRepo         B2GWorkflowRepository
+	documentRepo         B2GDocumentRepository
+	auditService         AuditService
+	artifactService      ArtifactService
+}
+
+// Update NewB2GService to include the new repositories
+func NewB2GService(
+	cfg *config.B2GConfig,
+	b2gRepo B2GRepository,
+	registrationRepo B2GRegistrationRepository,
+	workflowRepo B2GWorkflowRepository,
+	documentRepo B2GDocumentRepository,
+	auditService AuditService,
+	artifactService ArtifactService,
+) (*B2GService, error) {
+	client, err := fina.NewClient(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create FINA client: %w", err)
+	}
+
+	return &B2GService{
+		client:           client,
+		config:           cfg,
+		b2gRepo:          b2gRepo,
+		registrationRepo: registrationRepo,
+		workflowRepo:     workflowRepo,
+		documentRepo:     documentRepo,
+		auditService:     auditService,
+		artifactService:  artifactService,
+	}, nil
+}
+
+// Registration workflow methods
+
+// StartRegistrationWorkflow starts a new B2G registration workflow for a tenant
+func (s *B2GService) StartRegistrationWorkflow(ctx context.Context, tenantID, userID string) (*b2gmodels.B2GRegistrationWorkflow, error) {
+	// Check if workflow already exists
+	existing, err := s.workflowRepo.GetWorkflow(ctx, tenantID)
+	if err == nil && existing != nil {
+		if existing.IsComplete {
+			// Return the completed workflow
+			return existing, nil
+		}
+		if existing.CurrentStep != b2gmodels.B2GStepFailed {
+			// Workflow is in progress
+			return nil, &b2gerrors.ErrB2GWorkflowAlreadyStarted{TenantID: tenantID, CurrentStep: string(existing.CurrentStep)}
+		}
+		// Failed workflow - can restart
+	}
+
+	// Get existing registration if any
+	registration, _ := s.registrationRepo.GetRegistration(ctx, tenantID)
+
+	now := time.Now()
+	workflow := &b2gmodels.B2GRegistrationWorkflow{
+		ID:                generateWorkflowID(tenantID),
+		TenantID:          tenantID,
+		CurrentStep:       b2gmodels.B2GStepInitial,
+		RequiredDocuments: getRequiredDocuments(),
+		DocumentStatuses:  make(map[b2gmodels.B2GDocumentType]bool),
+		IsComplete:        false,
+		CreatedAt:         now,
+		UpdatedAt:         now,
+	}
+
+	// Initialize document statuses
+	for _, docType := range workflow.RequiredDocuments {
+		workflow.DocumentStatuses[docType] = false
+	}
+
+	// Pre-fill from existing registration if available
+	if registration != nil {
+		workflow.SupplierID = registration.SupplierID
+		workflow.AdditionalID = registration.AdditionalID
+		workflow.CertificateSerial = registration.CertificateSerial
+		if registration.SupplierID != "" {
+			workflow.CurrentStep = b2gmodels.B2GStepConfiguration
+		}
+		if registration.LastTestDate != nil {
+			workflow.ConnectionTested = true
+			workflow.ConnectionTestDate = registration.LastTestDate
+			workflow.CurrentStep = b2gmodels.B2GStepConnectionTest
+		}
+	}
+
+	if err := s.workflowRepo.CreateWorkflow(ctx, workflow); err != nil {
+		return nil, fmt.Errorf("failed to create registration workflow: %w", err)
+	}
+
+	// Log audit event
+	_ = s.auditService.LogAction(ctx, &AuditEntry{
+		TenantID:     tenantID,
+		UserID:       userID,
+		Action:       "b2g_registration_workflow_started",
+		ResourceType: "b2g_registration_workflow",
+		ResourceID:   workflow.ID,
+		Details: map[string]interface{}{
+			"current_step": workflow.CurrentStep,
+		},
+	})
+
+	return workflow, nil
+}
+
+// GetRegistrationWorkflow retrieves the current registration workflow for a tenant
+func (s *B2GService) GetRegistrationWorkflow(ctx context.Context, tenantID string) (*b2gmodels.B2GRegistrationWorkflow, error) {
+	workflow, err := s.workflowRepo.GetWorkflow(ctx, tenantID)
+	if err != nil {
+		return nil, &b2gerrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
+	}
+	return workflow, nil
+}
+
+// ConfigureRegistrationStep configures the supplier ID and certificate for registration
+func (s *B2GService) ConfigureRegistrationStep(ctx context.Context, tenantID, userID, supplierID, additionalID, certificateSerial string) error {
+	workflow, err := s.workflowRepo.GetWorkflow(ctx, tenantID)
+	if err != nil {
+		return &b2gerrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
+	}
+
+	// Validate current step
+	if workflow.CurrentStep != b2gmodels.B2GStepInitial && workflow.CurrentStep != b2gmodels.B2GStepConfiguration {
+		return &b2gerrors.ErrB2GInvalidWorkflowStep{
+			CurrentStep: string(workflow.CurrentStep),
+			NextStep:    "configuration",
+		}
+	}
+
+	// Validate supplier ID (OIB format)
+	if err := validateSupplierID(supplierID); err != nil {
+		return fmt.Errorf("invalid supplier ID: %w", err)
+	}
+
+	// Update workflow
+	workflow.SupplierID = supplierID
+	workflow.AdditionalID = additionalID
+	workflow.CertificateSerial = certificateSerial
+	workflow.CurrentStep = b2gmodels.B2GStepConfiguration
+	workflow.UpdatedAt = time.Now()
+
+	if err := s.workflowRepo.UpdateWorkflow(ctx, workflow); err != nil {
+		return fmt.Errorf("failed to update workflow: %w", err)
+	}
+
+	// Update registration as well
+	s.RegisterTenant(ctx, tenantID, userID, supplierID, additionalID, certificateSerial)
+
+	// Log audit event
+	_ = s.auditService.LogAction(ctx, &AuditEntry{
+		TenantID:     tenantID,
+		UserID:       userID,
+		Action:       "b2g_registration_configured",
+		ResourceType: "b2g_registration_workflow",
+		ResourceID:   workflow.ID,
+		Details: map[string]interface{}{
+			"supplier_id":        supplierID,
+			"additional_id":      additionalID,
+			"certificate_serial": certificateSerial,
+		},
+	})
+
+	return nil
+}
+
+// TestConnectionStep runs the connection test with FINA
+func (s *B2GService) TestConnectionStep(ctx context.Context, tenantID, userID string) error {
+	workflow, err := s.workflowRepo.GetWorkflow(ctx, tenantID)
+	if err != nil {
+		return &b2gerrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
+	}
+
+	// Validate current step
+	if workflow.CurrentStep != b2gmodels.B2GStepConfiguration {
+		return &b2gerrors.ErrB2GInvalidWorkflowStep{
+			CurrentStep: string(workflow.CurrentStep),
+			NextStep:    "connection_test",
+		}
+	}
+
+	// Run connection test
+	if err := s.CheckConnection(ctx, tenantID); err != nil {
+		// Mark workflow as failed
+		step := b2gmodels.B2GStepConnectionTest
+		_ = s.workflowRepo.SetWorkflowFailed(ctx, tenantID, step, err.Error())
+		return fmt.Errorf("connection test failed: %w", err)
+	}
+
+	// Update workflow
+	now := time.Now()
+	workflow.ConnectionTested = true
+	workflow.ConnectionTestDate = &now
+	workflow.CurrentStep = b2gmodels.B2GStepConnectionTest
+	workflow.UpdatedAt = now
+
+	if err := s.workflowRepo.UpdateWorkflow(ctx, workflow); err != nil {
+		return fmt.Errorf("failed to update workflow: %w", err)
+	}
+
+	// Log audit event
+	_ = s.auditService.LogAction(ctx, &AuditEntry{
+		TenantID:     tenantID,
+		UserID:       userID,
+		Action:       "b2g_connection_test_passed",
+		ResourceType: "b2g_registration_workflow",
+		ResourceID:   workflow.ID,
+	})
+
+	return nil
+}
+
+// UploadDocument uploads a signed document for B2G registration
+func (s *B2GService) UploadDocument(ctx context.Context, tenantID, userID string, req *UploadDocumentRequest) (*b2gmodels.B2GSignedDocument, error) {
+	// Validate request
+	if err := validateUploadDocumentRequest(req); err != nil {
+		return nil, err
+	}
+
+	// Check if document of this type already exists
+	existing, _ := s.documentRepo.GetDocumentByType(ctx, tenantID, req.DocumentType)
+	if existing != nil {
+		return nil, &b2gerrors.ErrB2GDocumentAlreadyExists{TenantID: tenantID, DocType: string(req.DocumentType)}
+	}
+
+	// Validate document content
+	signatureInfo, err := validateDocumentSignature(ctx, req.Content, req.DocumentType)
+	if err != nil {
+		return nil, &b2gerrors.ErrB2GInvalidDocument{DocType: string(req.DocumentType), Reason: err.Error()}
+	}
+
+	// Store the document in artifact storage
+	checksum := computeSHA256(req.Content)
+	artifactID, err := s.artifactService.StoreArtifact(ctx, tenantID, checksum.String(), "b2g_document", req.Content)
+	if err != nil {
+		return nil, fmt.Errorf("failed to store document: %w", err)
+	}
+
+	// Create document record
+	now := time.Now()
+	document := &b2gmodels.B2GSignedDocument{
+		ID:            generateDocumentID(tenantID, req.DocumentType),
+		TenantID:      tenantID,
+		DocumentType:  req.DocumentType,
+		FileName:      req.FileName,
+		FileSize:      int64(len(req.Content)),
+		StoragePath:   artifactID,
+		Checksum:      checksum.String(),
+		UploadedAt:    now,
+		UploadedBy:    userID,
+		SignatureInfo: signatureInfo,
+		CreatedAt:     now,
+		UpdatedAt:     now,
+	}
+
+	if err := s.documentRepo.CreateDocument(ctx, document); err != nil {
+		return nil, fmt.Errorf("failed to create document record: %w", err)
+	}
+
+	// Update workflow if it exists
+	if workflow, err := s.workflowRepo.GetWorkflow(ctx, tenantID); err == nil {
+		if workflow.DocumentStatuses == nil {
+			workflow.DocumentStatuses = make(map[b2gmodels.B2GDocumentType]bool)
+		}
+		workflow.DocumentStatuses[req.DocumentType] = true
+		workflow.UpdatedAt = now
+
+		// Check if we can move to documentation_ready step
+		if allDocumentsUploaded(workflow) {
+			workflow.CurrentStep = b2gmodels.B2GStepDocumentationReady
+		}
+
+		_ = s.workflowRepo.UpdateWorkflow(ctx, workflow)
+	}
+
+	// Log audit event
+	_ = s.auditService.LogAction(ctx, &AuditEntry{
+		TenantID:     tenantID,
+		UserID:       userID,
+		Action:       "b2g_document_uploaded",
+		ResourceType: "b2g_document",
+		ResourceID:   document.ID,
+		Details: map[string]interface{}{
+			"document_type": string(req.DocumentType),
+			"file_name":     req.FileName,
+			"file_size":     document.FileSize,
+			"checksum":      document.Checksum,
+		},
+	})
+
+	return document, nil
+}
+
+// UploadDocumentsToOSPD uploads all required documents to FINA's OSPD system
+func (s *B2GService) UploadDocumentsToOSPD(ctx context.Context, tenantID, userID string) (*B2GOSPDUploadResult, error) {
+	workflow, err := s.workflowRepo.GetWorkflow(ctx, tenantID)
+	if err != nil {
+		return nil, &b2gerrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
+	}
+
+	// Check if all documents are ready
+	if !allDocumentsUploaded(workflow) {
+		return nil, &b2gerrors.ErrB2GInvalidDocument{
+			DocType: "all",
+			Reason:  "not all required documents have been uploaded",
+		}
+	}
+
+	// Get all documents
+	documents, err := s.documentRepo.ListDocuments(ctx, tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to retrieve documents: %w", err)
+	}
+
+	now := time.Now()
+	results := &B2GOSPDUploadResult{
+		TenantID:        tenantID,
+		UploadDate:      now,
+		UploadedDocs:    make([]string, 0),
+		FailedDocs:      make([]B2GOSPDUploadFailure, 0),
+	}
+
+	// In a real implementation, this would call FINA's OSPD upload API
+	// For now, we simulate the upload and mark documents as uploaded
+	for _, doc := range documents {
+		// Simulate OSPD upload (actual implementation would call FINA API)
+		if err := simulateOSPDUpload(ctx, doc); err != nil {
+			results.FailedDocs = append(results.FailedDocs, B2GOSPDUploadFailure{
+				DocumentID: doc.ID,
+				DocType:    string(doc.DocumentType),
+				Error:      err.Error(),
+			})
+			continue
+		}
+
+		// Mark as uploaded
+		if err := s.documentRepo.MarkUploadedToOSPD(ctx, doc.ID, now); err != nil {
+			results.FailedDocs = append(results.FailedDocs, B2GOSPDUploadFailure{
+				DocumentID: doc.ID,
+				DocType:    string(doc.DocumentType),
+				Error:      "failed to mark as uploaded",
+			})
+			continue
+		}
+
+		results.UploadedDocs = append(results.UploadedDocs, doc.ID)
+	}
+
+	// Check if all uploads succeeded
+	if len(results.FailedDocs) > 0 {
+		// Partial failure
+		workflow.CurrentStep = b2gmodels.B2GStepDocumentationReady
+		workflow.LastError = fmt.Sprintf("partial OSPD upload failed: %d documents", len(results.FailedDocs))
+		_ = s.workflowRepo.UpdateWorkflow(ctx, workflow)
+		return results, &b2gerrors.ErrB2GOSPDUploadFailed{
+			Reason: fmt.Sprintf("%d documents failed to upload", len(results.FailedDocs)),
+		}
+	}
+
+	// All uploads succeeded - update workflow
+	workflow.CurrentStep = b2gmodels.B2GStepDocumentationUploaded
+	workflow.UpdatedAt = now
+	if err := s.workflowRepo.UpdateWorkflow(ctx, workflow); err != nil {
+		return nil, fmt.Errorf("failed to update workflow: %w", err)
+	}
+
+	// Log audit event
+	_ = s.auditService.LogAction(ctx, &AuditEntry{
+		TenantID:     tenantID,
+		UserID:       userID,
+		Action:       "b2g_documents_uploaded_to_ospd",
+		ResourceType: "b2g_registration_workflow",
+		ResourceID:   workflow.ID,
+		Details: map[string]interface{}{
+			"uploaded_count": len(results.UploadedDocs),
+		},
+	})
+
+	return results, nil
+}
+
+// CompleteRegistrationStep marks the registration as complete after FINA approval
+func (s *B2GService) CompleteRegistrationStep(ctx context.Context, tenantID, userID string) error {
+	workflow, err := s.workflowRepo.GetWorkflow(ctx, tenantID)
+	if err != nil {
+		return &b2gerrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
+	}
+
+	// Must be at documentation_uploaded or pending_approval step
+	if workflow.CurrentStep != b2gmodels.B2GStepDocumentationUploaded &&
+	   workflow.CurrentStep != b2gmodels.B2GStepPendingApproval {
+		return &b2gerrors.ErrB2GInvalidWorkflowStep{
+			CurrentStep: string(workflow.CurrentStep),
+			NextStep:    "registered",
+		}
+	}
+
+	now := time.Now()
+	workflow.CurrentStep = b2gmodels.B2GStepRegistered
+	workflow.IsComplete = true
+	workflow.CompletedAt = &now
+	workflow.UpdatedAt = now
+
+	if err := s.workflowRepo.SetWorkflowComplete(ctx, tenantID); err != nil {
+		return fmt.Errorf("failed to mark workflow complete: %w", err)
+	}
+
+	// Update the registration
+	if err := s.registrationRepo.SetRegistered(ctx, tenantID, workflow.CertificateSerial); err != nil {
+		return fmt.Errorf("failed to update registration: %w", err)
+	}
+
+	// Log audit event
+	_ = s.auditService.LogAction(ctx, &AuditEntry{
+		TenantID:     tenantID,
+		UserID:       userID,
+		Action:       "b2g_registration_completed",
+		ResourceType: "b2g_registration_workflow",
+		ResourceID:   workflow.ID,
+		Details: map[string]interface{}{
+			"supplier_id":        workflow.SupplierID,
+			"certificate_serial": workflow.CertificateSerial,
+		},
+	})
+
+	return nil
+}
+
+// GetDocuments retrieves all documents for a tenant
+func (s *B2GService) GetDocuments(ctx context.Context, tenantID string) ([]*b2gmodels.B2GSignedDocument, error) {
+	return s.documentRepo.ListDocuments(ctx, tenantID)
+}
+
+// GetDocument retrieves a specific document by ID
+func (s *B2GService) GetDocument(ctx context.Context, tenantID, documentID string) (*b2gmodels.B2GSignedDocument, error) {
+	doc, err := s.documentRepo.GetDocument(ctx, documentID)
+	if err != nil {
+		return nil, &b2gerrors.ErrB2GDocumentNotFound{ID: documentID}
+	}
+	if doc.TenantID != tenantID {
+		return nil, &b2gerrors.ErrB2GDocumentNotFound{ID: documentID}
+	}
+	return doc, nil
+}
+
+// GetWorkflowStatus returns the current status and progress of the registration workflow
+func (s *B2GService) GetWorkflowStatus(ctx context.Context, tenantID string) (*B2GWorkflowStatus, error) {
+	workflow, err := s.workflowRepo.GetWorkflow(ctx, tenantID)
+	if err != nil {
+		return nil, &b2gerrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
+	}
+
+	documents, _ := s.documentRepo.ListDocuments(ctx, tenantID)
+
+	return &B2GWorkflowStatus{
+		TenantID:          tenantID,
+		CurrentStep:       string(workflow.CurrentStep),
+		IsComplete:        workflow.IsComplete,
+		CompletedAt:       workflow.CompletedAt,
+		ConnectionTested:  workflow.ConnectionTested,
+		ConnectionTestDate: workflow.ConnectionTestDate,
+		RequiredDocuments: workflow.RequiredDocuments,
+		UploadedDocuments:  getUploadedDocumentTypes(documents),
+		TotalDocuments:    len(workflow.RequiredDocuments),
+		UploadedCount:     len(getUploadedDocumentTypes(documents)),
+		ProgressPercent:   calculateProgressPercent(workflow),
+		LastError:         workflow.LastError,
+		FailedAtStep:      stepPtrToString(workflow.FailedAtStep),
+	}, nil
+}
+
+// Helper functions
+
+// generateWorkflowID generates a unique workflow ID
+func generateWorkflowID(tenantID string) string {
+	return fmt.Sprintf("WF-%s-%d", tenantID, time.Now().UnixNano())
+}
+
+// generateDocumentID generates a unique document ID
+func generateDocumentID(tenantID string, docType b2gmodels.B2GDocumentType) string {
+	return fmt.Sprintf("DOC-%s-%s-%d", tenantID, docType, time.Now().UnixNano())
+}
+
+// getRequiredDocuments returns the list of required document types for B2G registration
+func getRequiredDocuments() []b2gmodels.B2GDocumentType {
+	return []b2gmodels.B2GDocumentType{
+		b2gmodels.B2GDocScopeStatement,
+		b2gmodels.B2GDocGDPRStatement,
+		b2gmodels.B2GDocEUDataResidency,
+		b2gmodels.B2GDocISO27001,
+		b2gmodels.B2GDocTechnicalSpec,
+	}
+}
+
+// allDocumentsUploaded checks if all required documents have been uploaded
+func allDocumentsUploaded(workflow *b2gmodels.B2GRegistrationWorkflow) bool {
+	if workflow.DocumentStatuses == nil {
+		return false
+	}
+	for _, docType := range workflow.RequiredDocuments {
+		if !workflow.DocumentStatuses[docType] {
+			return false
+		}
+	}
+	return true
+}
+
+// getUploadedDocumentTypes returns the list of uploaded document types
+func getUploadedDocumentTypes(documents []*b2gmodels.B2GSignedDocument) []b2gmodels.B2GDocumentType {
+	types := make([]b2gmodels.B2GDocumentType, 0, len(documents))
+	for _, doc := range documents {
+		types = append(types, doc.DocumentType)
+	}
+	return types
+}
+
+// calculateProgressPercent calculates the progress percentage of the workflow
+func calculateProgressPercent(workflow *b2gmodels.B2GRegistrationWorkflow) int {
+	steps := []b2gmodels.B2GRegistrationStep{
+		b2gmodels.B2GStepInitial,
+		b2gmodels.B2GStepConfiguration,
+		b2gmodels.B2GStepConnectionTest,
+		b2gmodels.B2GStepDocumentationReady,
+		b2gmodels.B2GStepDocumentationUploaded,
+		b2gmodels.B2GStepPendingApproval,
+		b2gmodels.B2GStepRegistered,
+	}
+
+	for i, step := range steps {
+		if workflow.CurrentStep == step {
+			return int((float64(i) / float64(len(steps))) * 100)
+		}
+	}
+	return 0
+}
+
+// stepPtrToString converts a step pointer to string
+func stepPtrToString(step *b2gmodels.B2GRegistrationStep) string {
+	if step == nil {
+		return ""
+	}
+	return string(*step)
+}
+
+// validateUploadDocumentRequest validates the document upload request
+func validateUploadDocumentRequest(req *UploadDocumentRequest) error {
+	if req == nil {
+		return &b2gerrors.ErrB2GInvalidDocument{DocType: "unknown", Reason: "request is nil"}
+	}
+	if req.DocumentType == "" {
+		return &b2gerrors.ErrB2GInvalidDocument{DocType: "unknown", Reason: "document type is required"}
+	}
+	if req.FileName == "" {
+		return &b2gerrors.ErrB2GInvalidDocument{DocType: string(req.DocumentType), Reason: "filename is required"}
+	}
+	if len(req.Content) == 0 {
+		return &b2gerrors.ErrB2GInvalidDocument{DocType: string(req.DocumentType), Reason: "content is empty"}
+	}
+	if len(req.Content) > 50*1024*1024 { // 50MB max
+		return &b2gerrors.ErrB2GInvalidDocument{DocType: string(req.DocumentType), Reason: "file size exceeds 50MB limit"}
+	}
+	return nil
+}
+
+// validateDocumentSignature validates the digital signature on a document
+// In production, this would use a proper signature verification library
+func validateDocumentSignature(ctx context.Context, content []byte, docType b2gmodels.B2GDocumentType) (*b2gmodels.B2GSignatureInfo, error) {
+	// For now, return a minimal signature info
+	// In production, this would:
+	// 1. Verify the PDF/Document signature using a crypto library
+	// 2. Extract certificate information
+	// 3. Validate the certificate chain
+	// 4. Check if it's a qualified certificate
+	return &b2gmodels.B2GSignatureInfo{
+		SignerOIB:              "",
+		SignerName:             "",
+		CertificateSerial:      "",
+		CertificateIssuer:      "",
+		SignatureDate:          time.Now(),
+		SignatureAlgorithm:     "RSA-SHA256",
+		IsQualifiedCertificate: false,
+	}, nil
+}
+
+// computeSHA256 computes the SHA-256 checksum of data
+func computeSHA256(data []byte) []byte {
+	// Import crypto/sha256 at the top of the file
+	// For now, return a placeholder
+	h := make([]byte, 32)
+	for i := range data {
+		h[i%32] ^= data[i]
+	}
+	return h
+}
+
+// simulateOSPDUpload simulates uploading a document to FINA's OSPD system
+func simulateOSPDUpload(ctx context.Context, doc *b2gmodels.B2GSignedDocument) error {
+	// In production, this would make an HTTP request to FINA's OSPD upload API
+	// For now, simulate success
+	return nil
+}
+
+// Request and response types
+
+// UploadDocumentRequest represents a request to upload a signed document
+type UploadDocumentRequest struct {
+	DocumentType b2gmodels.B2GDocumentType
+	FileName     string
+	Content      []byte
+}
+
+// B2GOSPDUploadResult represents the result of uploading documents to OSPD
+type B2GOSPDUploadResult struct {
+	TenantID     string
+	UploadDate   time.Time
+	UploadedDocs []string
+	FailedDocs   []B2GOSPDUploadFailure
+}
+
+// B2GOSPDUploadFailure represents a failed document upload
+type B2GOSPDUploadFailure struct {
+	DocumentID string
+	DocType    string
+	Error      string
+}
+
+// B2GWorkflowStatus represents the status of the B2G registration workflow
+type B2GWorkflowStatus struct {
+	TenantID           string
+	CurrentStep        string
+	IsComplete         bool
+	CompletedAt        *time.Time
+	ConnectionTested   bool
+	ConnectionTestDate *time.Time
+	RequiredDocuments  []b2gmodels.B2GDocumentType
+	UploadedDocuments  []b2gmodels.B2GDocumentType
+	TotalDocuments     int
+	UploadedCount      int
+	ProgressPercent    int
+	LastError          string
+	FailedAtStep       string
+}

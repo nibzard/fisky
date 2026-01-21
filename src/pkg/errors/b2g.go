@@ -217,3 +217,136 @@ func IsErrB2GInvoiceNotFound(err error) bool {
 	_, ok := err.(*ErrB2GInvoiceNotFound)
 	return ok
 }
+
+// ErrB2GWorkflowAlreadyStarted is returned when a workflow is already in progress
+type ErrB2GWorkflowAlreadyStarted struct {
+	TenantID    string
+	CurrentStep string
+}
+
+func (e *ErrB2GWorkflowAlreadyStarted) Error() string {
+	return fmt.Sprintf("B2G registration workflow already in progress for tenant %s (current step: %s)", e.TenantID, e.CurrentStep)
+}
+
+// IsErrB2GWorkflowAlreadyStarted checks if an error is ErrB2GWorkflowAlreadyStarted
+func IsErrB2GWorkflowAlreadyStarted(err error) bool {
+	_, ok := err.(*ErrB2GWorkflowAlreadyStarted)
+	return ok
+}
+
+// ErrB2GWorkflowNotFound is returned when no workflow exists for the tenant
+type ErrB2GWorkflowNotFound struct {
+	TenantID string
+}
+
+func (e *ErrB2GWorkflowNotFound) Error() string {
+	return fmt.Sprintf("no B2G registration workflow found for tenant %s", e.TenantID)
+}
+
+// IsErrB2GWorkflowNotFound checks if an error is ErrB2GWorkflowNotFound
+func IsErrB2GWorkflowNotFound(err error) bool {
+	_, ok := err.(*ErrB2GWorkflowNotFound)
+	return ok
+}
+
+// ErrB2GInvalidWorkflowStep is returned when trying to transition to an invalid step
+type ErrB2GInvalidWorkflowStep struct {
+	CurrentStep string
+	NextStep    string
+}
+
+func (e *ErrB2GInvalidWorkflowStep) Error() string {
+	return fmt.Sprintf("invalid B2G workflow transition from %s to %s", e.CurrentStep, e.NextStep)
+}
+
+// IsErrB2GInvalidWorkflowStep checks if an error is ErrB2GInvalidWorkflowStep
+func IsErrB2GInvalidWorkflowStep(err error) bool {
+	_, ok := err.(*ErrB2GInvalidWorkflowStep)
+	return ok
+}
+
+// ErrB2GDocumentNotFound is returned when a document is not found
+type ErrB2GDocumentNotFound struct {
+	ID       string
+	TenantID string
+	DocType  string
+}
+
+func (e *ErrB2GDocumentNotFound) Error() string {
+	if e.ID != "" {
+		return fmt.Sprintf("B2G document not found: %s", e.ID)
+	}
+	if e.DocType != "" {
+		return fmt.Sprintf("B2G document not found for tenant %s, type %s", e.TenantID, e.DocType)
+	}
+	return fmt.Sprintf("B2G document not found for tenant %s", e.TenantID)
+}
+
+// IsErrB2GDocumentNotFound checks if an error is ErrB2GDocumentNotFound
+func IsErrB2GDocumentNotFound(err error) bool {
+	_, ok := err.(*ErrB2GDocumentNotFound)
+	return ok
+}
+
+// ErrB2GDocumentAlreadyExists is returned when a document of the same type already exists
+type ErrB2GDocumentAlreadyExists struct {
+	TenantID string
+	DocType  string
+}
+
+func (e *ErrB2GDocumentAlreadyExists) Error() string {
+	return fmt.Sprintf("B2G document of type %s already exists for tenant %s", e.DocType, e.TenantID)
+}
+
+// IsErrB2GDocumentAlreadyExists checks if an error is ErrB2GDocumentAlreadyExists
+func IsErrB2GDocumentAlreadyExists(err error) bool {
+	_, ok := err.(*ErrB2GDocumentAlreadyExists)
+	return ok
+}
+
+// ErrB2GInvalidDocument is returned when a document fails validation
+type ErrB2GInvalidDocument struct {
+	DocType string
+	Reason  string
+}
+
+func (e *ErrB2GInvalidDocument) Error() string {
+	return fmt.Sprintf("invalid B2G document %s: %s", e.DocType, e.Reason)
+}
+
+// IsErrB2GInvalidDocument checks if an error is ErrB2GInvalidDocument
+func IsErrB2GInvalidDocument(err error) bool {
+	_, ok := err.(*ErrB2GInvalidDocument)
+	return ok
+}
+
+// ErrB2GDocumentUploadFailed is returned when document upload to OSPD fails
+type ErrB2GDocumentUploadFailed struct {
+	DocID  string
+	Reason string
+}
+
+func (e *ErrB2GDocumentUploadFailed) Error() string {
+	return fmt.Sprintf("failed to upload B2G document %s to OSPD: %s", e.DocID, e.Reason)
+}
+
+// IsErrB2GDocumentUploadFailed checks if an error is ErrB2GDocumentUploadFailed
+func IsErrB2GDocumentUploadFailed(err error) bool {
+	_, ok := err.(*ErrB2GDocumentUploadFailed)
+	return ok
+}
+
+// ErrB2GOSPDUploadFailed is returned when the OSPD upload operation fails
+type ErrB2GOSPDUploadFailed struct {
+	Reason string
+}
+
+func (e *ErrB2GOSPDUploadFailed) Error() string {
+	return fmt.Sprintf("OSPD upload failed: %s", e.Reason)
+}
+
+// IsErrB2GOSPDUploadFailed checks if an error is ErrB2GOSPDUploadFailed
+func IsErrB2GOSPDUploadFailed(err error) bool {
+	_, ok := err.(*ErrB2GOSPDUploadFailed)
+	return ok
+}
