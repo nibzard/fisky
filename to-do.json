@@ -1047,15 +1047,22 @@
         "src/internal/repo/b2g.go",
         "src/internal/service/b2g.go",
         "src/internal/service/b2g_test.go",
-        "src/pkg/errors/b2g.go"
+        "src/pkg/errors/b2g.go",
+        "to-do.json"
       ],
-      "updated_at": "2026-01-21T08:20:17Z"
+      "updated_at": "2026-01-21T08:21:47Z"
     },
     {
       "id": "T075",
       "title": "B2G conformance testing and certification steps",
       "priority": 3,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-21T08:24:20Z",
+      "details": "Documented B2G conformance testing and certification steps including: (1) Legal basis and requirements under NN 94/2018, (2) FINA onboarding and registration process, (3) Technical implementation requirements, (4) Complete test cases for conformance testing, (5) Registration workflow with 7-step state machine, (6) Production go-live checklist, (7) Ongoing operations and maintenance, (8) Evidence storage and retention, (9) Contacts and references.",
+      "files": [
+        "docs/operations/conformance/b2g-certification-runbook.md",
+        "to-do.json"
+      ]
     }
   ]
 }
