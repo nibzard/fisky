@@ -102,6 +102,11 @@ const (
 	// Configuration actions
 	AuditActionConfigUpdated AuditAction = "config.updated"
 	AuditActionCertificateRotated AuditAction = "certificate.rotated"
+
+	// Bank statement actions
+	AuditActionBankStatementIngested AuditAction = "bank_statement.ingested"
+	AuditActionBankAccountLinked AuditAction = "bank_account.linked"
+	AuditActionBankAccountUnlinked AuditAction = "bank_account.unlinked"
 )
 
 // AuditEntry represents a simplified view for export

@@ -751,17 +751,28 @@
       "title": "Bank integration architecture and vendor selection",
       "priority": 3,
       "status": "done",
-      "updated_at": "2026-01-21T12:00:00Z",
+      "updated_at": "2026-01-21T01:03:31Z",
       "details": "Documented bank integration architecture decision in ADR 0002. Selected Nordigen as PSD2 aggregator partner with phased implementation approach. Decision considers PSD2 compliance, EU data residency, Croatian bank coverage, cost structure, and maintainability.",
       "files": [
-        "docs/adr/0002-bank-integration-approach.md"
+        "docs/adr/0002-bank-integration-approach.md",
+        "to-do.json"
       ]
     },
     {
       "id": "T053",
       "title": "Statement ingestion and normalization",
       "priority": 3,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-21T12:00:00Z",
+      "files": [
+        "src/internal/models/bank.go",
+        "src/internal/models/bank_test.go",
+        "src/internal/repo/bank.go",
+        "src/internal/service/statement_ingestion.go",
+        "src/internal/service/statement_ingestion_test.go",
+        "src/pkg/errors/bank.go",
+        "src/internal/models/audit.go"
+      ]
     },
     {
       "id": "T054",
