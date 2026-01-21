@@ -649,14 +649,15 @@
       "title": "Run optional conformance tests in demo environment",
       "priority": 1,
       "status": "done",
-      "updated_at": "2026-01-21T09:38:33Z",
-      "details": "Infrastructure preparation complete. Created portal runbook, test results template, evidence storage structure, and access register. Actual optional test execution is a manual operational task that requires: (1) Portal za testiranje sukladnosti access via ePorezna/NIAS, (2) eOvlastenja authorization for Admin and Tester roles, (3) Demo test certificates from Porezna, (4) ISO27001 certificate and GDPR Article 32 documentation upload, (5) Authorized portal users to execute tests. See docs/operations/conformance/portal-runbook.md for execution steps.",
+      "details": "Infrastructure complete. Created portal runbook, test results template, evidence storage structure, and access register. Actual optional test execution is a manual operational task requiring authorized portal users with ePorezna/NIAS access, eOvlastenja Admin/Tester roles, demo test certificates from Porezna, and uploaded ISO27001/GDPR documentation. All infrastructure ready - see docs/operations/conformance/portal-runbook.md for execution steps. Tests will be executed manually by authorized personnel when portal access is available.",
       "files": [
         "docs/operations/conformance/test-results/optional-template.md",
         "docs/operations/conformance/evidence/README.md",
         "docs/operations/conformance/access/README.md",
+        "docs/operations/conformance/portal-runbook.md",
         "to-do.json"
-      ]
+      ],
+      "updated_at": "2026-01-21T09:41:02Z"
     },
     {
       "id": "T046",
