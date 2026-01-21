@@ -224,6 +224,24 @@ func (e *ErrFiscalizationRecipientDeadlineMissed) Is(target error) bool {
 	return ok
 }
 
+// ErrFiscalizationIssuerDeadlineMissed is returned when issuer fiscalization deadline is violated.
+// Applies to self-billing invoices where issuer fiscalization must occur within 5 working days.
+type ErrFiscalizationIssuerDeadlineMissed struct {
+	InvoiceID   string
+	Deadline    time.Time
+	MissedAt    time.Time
+	DaysOverdue int
+}
+
+func (e *ErrFiscalizationIssuerDeadlineMissed) Error() string {
+	return fmt.Sprintf("issuer fiscalization deadline missed for %s: deadline was %s, missed by %d days", e.InvoiceID, e.Deadline.Format(time.RFC3339), e.DaysOverdue)
+}
+
+func (e *ErrFiscalizationIssuerDeadlineMissed) Is(target error) bool {
+	_, ok := target.(*ErrFiscalizationIssuerDeadlineMissed)
+	return ok
+}
+
 // ErrFiscalizationInvalidTaxBreakdown is returned when VAT breakdown is inconsistent
 type ErrFiscalizationInvalidTaxBreakdown struct {
 	InvoiceID        string

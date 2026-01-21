@@ -1116,6 +1116,28 @@ func TestFiscalizationFlow_IssuerTimingAtIssue(t *testing.T) {
 		"dataset should be created at time of extraction")
 }
 
+func TestFiscalizationFlow_IssuerSelfBillingDeadline(t *testing.T) {
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	issueDate := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC) // Monday
+	deadline := svc.CalculateIssuerFiscalizationDeadline(issueDate, models.InvoiceTypeSelfBilling)
+
+	// Mon 15 + 5 working days: Tue 16 (1), Wed 17 (2), Thu 18 (3), Fri 19 (4), Mon 22 (5)
+	expectedDeadline := time.Date(2024, 1, 22, 10, 0, 0, 0, time.UTC)
+	assert.Equal(t, expectedDeadline, deadline,
+		"self-billing issuer fiscalization deadline should be 5 working days after issue")
+}
+
+func TestFiscalizationFlow_IssuerStandardDeadlineAtIssue(t *testing.T) {
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	issueDate := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
+	deadline := svc.CalculateIssuerFiscalizationDeadline(issueDate, models.InvoiceTypeStandard)
+
+	assert.Equal(t, issueDate, deadline,
+		"standard issuer fiscalization deadline should be at issue time")
+}
+
 func TestFiscalizationFlow_RecipientTimingWithin5WorkingDays(t *testing.T) {
 	// Regression test: recipient fiscalization timing
 	// Per Croatian law: recipient fiscalization within 5 working days of receipt
@@ -1210,6 +1232,64 @@ func TestFiscalizationFlow_SelfBillingRequiresIssuerFiscalization(t *testing.T) 
 		"self-billing flag should be set in dataset")
 	assert.Equal(t, models.InvoiceTypeSelfBilling, dataset.InvoiceType,
 		"invoice type should be self-billing")
+}
+
+func TestFiscalizationService_ExtractIssuerDataset_SelfBillingDeadlineMissed(t *testing.T) {
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	now := time.Now()
+	issueDate := now.AddDate(0, 0, -30)
+	dueDate := now.AddDate(0, 0, 30)
+
+	invoice := &models.Invoice{
+		ID:            "INV-SELF-OVERDUE",
+		TenantID:      "tenant-1",
+		Direction:     models.InvoiceDirectionOutbound,
+		Type:          models.InvoiceTypeSelfBilling,
+		InvoiceNumber: "2024-SELF-OVERDUE",
+		IssueDate:     issueDate,
+		DueDate:       &dueDate,
+		Currency:      "EUR",
+		StatusDelivery:          models.DeliveryStatusSent,
+		StatusFiscalizationIssuer: models.FiscalizationStatusPending,
+		Supplier: models.Party{
+			OIB:  "98765432109",
+			Name: "Buyer issuing d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Customer: models.Party{
+			OIB:  "12345678901",
+			Name: "Supplier d.o.o.",
+			Address: models.Address{Country: "HR"},
+		},
+		Lines: []models.InvoiceLine{
+			{
+				ID:        1,
+				KPDCode:   "620000",
+				VATRate:   25.0,
+				NetAmount: 1000.0,
+			},
+		},
+		Totals: models.InvoiceTotals{
+			NetAmount:   1000.0,
+			TaxTotal:    250.0,
+			GrossAmount: 1250.0,
+		},
+		TaxBreakdown: []models.TaxBreakdown{
+			{
+				Category:      models.VATCategoryStandard,
+				Rate:          25.0,
+				TaxableAmount: 1000.0,
+				TaxAmount:     250.0,
+			},
+		},
+	}
+
+	_, err := svc.ExtractIssuerDataset(invoice, "11111111111")
+
+	require.Error(t, err)
+	var deadlineErr *errors.ErrFiscalizationIssuerDeadlineMissed
+	require.ErrorAs(t, err, &deadlineErr)
 }
 
 func TestFiscalizationFlow_BothFlowsGenerateUniqueRequestIDs(t *testing.T) {

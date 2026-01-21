@@ -161,6 +161,29 @@ func (s *FiscalizationService) validateForIssuerFiscalization(invoice *models.In
 		}
 	}
 
+	// Issue date is required for fiscalization timing rules
+	if invoice.IssueDate.IsZero() {
+		return &errors.ErrFiscalizationInvoiceNotReady{
+			InvoiceID:    invoice.ID,
+			MissingField: "issue_date",
+		}
+	}
+
+	// Self-billing issuer fiscalization must occur within 5 working days of issue
+	if invoice.Type == models.InvoiceTypeSelfBilling {
+		deadline := s.CalculateIssuerFiscalizationDeadline(invoice.IssueDate, invoice.Type)
+		now := time.Now()
+		if now.After(deadline) {
+			daysOverdue := int(now.Sub(deadline).Hours() / 24)
+			return &errors.ErrFiscalizationIssuerDeadlineMissed{
+				InvoiceID:   invoice.ID,
+				Deadline:    deadline,
+				MissedAt:    now,
+				DaysOverdue: daysOverdue,
+			}
+		}
+	}
+
 	// Due date is mandatory for fiscalization
 	if !invoice.HasDueDate() {
 		return &errors.ErrFiscalizationMissingDueDate{InvoiceID: invoice.ID}
@@ -421,12 +444,23 @@ func (s *FiscalizationService) ValidateFiscalizationResponse(
 // CalculateRecipientFiscalizationDeadline calculates the deadline for recipient fiscalization
 // (5 working days after receipt, excluding weekends and holidays)
 func (s *FiscalizationService) CalculateRecipientFiscalizationDeadline(receivedAt time.Time) time.Time {
-	// Start from received date
-	deadline := receivedAt
+	return s.addWorkingDays(receivedAt, 5)
+}
 
-	// Add 5 working days (skip weekends and Croatian holidays)
+// CalculateIssuerFiscalizationDeadline calculates the issuer fiscalization deadline.
+// Self-billing invoices are allowed within 5 working days of issue; others are due at issue time.
+func (s *FiscalizationService) CalculateIssuerFiscalizationDeadline(issueDate time.Time, invoiceType models.InvoiceType) time.Time {
+	if invoiceType != models.InvoiceTypeSelfBilling {
+		return issueDate
+	}
+	return s.addWorkingDays(issueDate, 5)
+}
+
+func (s *FiscalizationService) addWorkingDays(start time.Time, workingDays int) time.Time {
+	deadline := start
+
 	workingDaysAdded := 0
-	for workingDaysAdded < 5 {
+	for workingDaysAdded < workingDays {
 		deadline = deadline.AddDate(0, 0, 1)
 		if s.isWorkingDay(deadline) {
 			workingDaysAdded++

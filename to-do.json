@@ -938,7 +938,14 @@
       "id": "T069",
       "title": "Support self-billing invoices and timing rules",
       "priority": 2,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-21T00:35:11Z",
+      "files": [
+        "src/internal/service/fiscalization.go",
+        "src/internal/service/fiscalization_test.go",
+        "src/pkg/errors/fiscalization.go",
+        "to-do.json"
+      ]
     },
     {
       "id": "T070",
