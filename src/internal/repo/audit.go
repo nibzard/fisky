@@ -3,9 +3,9 @@ package repo
 import (
 	"context"
 	"encoding/json"
-	"errors"
+	stderrors "errors"
 	"fisky/src/internal/models"
-	"fisky/src/pkg/errors"
+	apperrors "fisky/src/pkg/errors"
 	"time"
 )
 
@@ -63,16 +63,16 @@ func NewAuditRepository() AuditRepository {
 func (r *auditRepository) Create(ctx context.Context, entry *models.AuditLog) error {
 	// Validate required fields
 	if entry.ID == "" {
-		return errors.New("audit log ID is required")
+		return stderrors.New("audit log ID is required")
 	}
 	if entry.ActorID == "" {
-		return errors.New("actor ID is required")
+		return stderrors.New("actor ID is required")
 	}
 	if entry.TenantID == "" {
-		return errors.New("tenant ID is required")
+		return stderrors.New("tenant ID is required")
 	}
 	if entry.Action == "" {
-		return errors.New("action is required")
+		return stderrors.New("action is required")
 	}
 	if entry.CreatedAt.IsZero() {
 		entry.CreatedAt = time.Now().UTC()
@@ -85,19 +85,19 @@ func (r *auditRepository) Create(ctx context.Context, entry *models.AuditLog) er
 	if entry.Details != nil {
 		detailsJSON, err = json.Marshal(entry.Details)
 		if err != nil {
-			return errors.Join(errors.ErrInvalidInput, err)
+			return stderrors.Join(apperrors.ErrInvalidInput, err)
 		}
 	}
 	if entry.BeforeState != nil {
 		beforeJSON, err = json.Marshal(entry.BeforeState)
 		if err != nil {
-			return errors.Join(errors.ErrInvalidInput, err)
+			return stderrors.Join(apperrors.ErrInvalidInput, err)
 		}
 	}
 	if entry.AfterState != nil {
 		afterJSON, err = json.Marshal(entry.AfterState)
 		if err != nil {
-			return errors.Join(errors.ErrInvalidInput, err)
+			return stderrors.Join(apperrors.ErrInvalidInput, err)
 		}
 	}
 
@@ -130,13 +130,13 @@ func (r *auditRepository) Create(ctx context.Context, entry *models.AuditLog) er
 // GetByID retrieves an audit log entry by ID
 func (r *auditRepository) GetByID(ctx context.Context, id string) (*models.AuditLog, error) {
 	if id == "" {
-		return nil, errors.ErrInvalidInput
+		return nil, apperrors.ErrInvalidInput
 	}
 
 	// SELECT * FROM audit_logs WHERE id = ?
 	// Parse JSON fields back into maps
 
-	return nil, errors.ErrNotFound
+	return nil, apperrors.ErrNotFound
 }
 
 // List retrieves audit log entries with filtering
@@ -160,7 +160,7 @@ func (r *auditRepository) List(ctx context.Context, filter AuditFilter) ([]*mode
 // This enforces tenant isolation at the repository level
 func (r *auditRepository) ListByTenant(ctx context.Context, tenantID string, filter AuditFilter) ([]*models.AuditLog, error) {
 	if tenantID == "" {
-		return nil, errors.ErrInvalidTenantID
+		return nil, apperrors.ErrInvalidTenantID
 	}
 
 	// Always filter by tenant_id to enforce isolation
@@ -174,7 +174,7 @@ func (r *auditRepository) ListByTenant(ctx context.Context, tenantID string, fil
 // ListByTarget retrieves all audit logs for a specific target entity
 func (r *auditRepository) ListByTarget(ctx context.Context, targetType, targetID string, filter AuditFilter) ([]*models.AuditLog, error) {
 	if targetType == "" {
-		return nil, errors.New("target type is required")
+		return nil, stderrors.New("target type is required")
 	}
 
 	// SELECT * FROM audit_logs WHERE target_type = ? AND target_id = ?
@@ -188,7 +188,7 @@ func (r *auditRepository) ListByTarget(ctx context.Context, targetType, targetID
 // ListByActor retrieves all audit logs by a specific actor
 func (r *auditRepository) ListByActor(ctx context.Context, actorID string, filter AuditFilter) ([]*models.AuditLog, error) {
 	if actorID == "" {
-		return nil, errors.New("actor ID is required")
+		return nil, stderrors.New("actor ID is required")
 	}
 
 	// SELECT * FROM audit_logs WHERE actor_id = ?
@@ -203,7 +203,7 @@ func (r *auditRepository) ListByActor(ctx context.Context, actorID string, filte
 // This includes all audit logs for a tenant within a date range
 func (r *auditRepository) ExportForAccountant(ctx context.Context, tenantID string, startDate, endDate time.Time) ([]byte, error) {
 	if tenantID == "" {
-		return nil, errors.ErrInvalidTenantID
+		return nil, apperrors.ErrInvalidTenantID
 	}
 
 	// Fetch audit logs for the date range

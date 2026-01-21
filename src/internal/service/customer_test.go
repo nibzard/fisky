@@ -2,12 +2,12 @@ package service
 
 import (
 	"context"
-	"errors"
+	stderrors "errors"
 	"testing"
 	"time"
 
 	"fisky/src/internal/models"
-	"fisky/src/pkg/errors"
+	apperrors "fisky/src/pkg/errors"
 )
 
 // mockCustomerRepository is a mock implementation of CustomerRepository for testing
@@ -23,30 +23,30 @@ func newMockCustomerRepository() *mockCustomerRepository {
 
 func (m *mockCustomerRepository) Create(ctx context.Context, customer *models.Customer) error {
 	if customer.TenantID == "" {
-		return errors.ErrInvalidTenantID
+		return apperrors.ErrInvalidTenantID
 	}
 	if customer.Name == "" {
-		return errors.ErrCustomerNameRequired
+		return apperrors.ErrCustomerNameRequired
 	}
 
 	// Validate OIB for domestic customers
 	if customer.RequiresOIB() && customer.OIB == "" {
-		return errors.ErrOIBRequired
+		return apperrors.ErrOIBRequired
 	}
 
 	// Validate OIB format if provided
 	if customer.OIB != "" && !models.IsOIBFormatValid(customer.OIB) {
-		return errors.ErrOIBFormat
+		return apperrors.ErrOIBFormat
 	}
 
 	// Validate OIB checksum if provided
 	if customer.OIB != "" && !models.ValidateOIB(customer.OIB) {
-		return errors.ErrOIBChecksum
+		return apperrors.ErrOIBChecksum
 	}
 
 	// Validate customer type
 	if customer.CustomerType != models.CustomerTypeBusiness && customer.CustomerType != models.CustomerTypeIndividual {
-		return errors.ErrInvalidCustomerType
+		return apperrors.ErrInvalidCustomerType
 	}
 
 	if _, ok := m.customers[customer.TenantID]; !ok {
@@ -57,7 +57,7 @@ func (m *mockCustomerRepository) Create(ctx context.Context, customer *models.Cu
 	if customer.OIB != "" {
 		for _, c := range m.customers[customer.TenantID] {
 			if c.OIB == customer.OIB {
-				return errors.ErrCustomerExists
+				return apperrors.ErrCustomerExists
 			}
 		}
 	}
@@ -72,10 +72,10 @@ func (m *mockCustomerRepository) Create(ctx context.Context, customer *models.Cu
 
 func (m *mockCustomerRepository) GetByID(ctx context.Context, tenantID, customerID string) (*models.Customer, error) {
 	if tenantID == "" {
-		return nil, errors.ErrInvalidTenantID
+		return nil, apperrors.ErrInvalidTenantID
 	}
 	if customerID == "" {
-		return nil, errors.ErrInvalidCustomerID
+		return nil, apperrors.ErrInvalidCustomerID
 	}
 
 	if tenantCustomers, ok := m.customers[tenantID]; ok {
@@ -83,15 +83,15 @@ func (m *mockCustomerRepository) GetByID(ctx context.Context, tenantID, customer
 			return customer, nil
 		}
 	}
-	return nil, errors.ErrCustomerNotFound
+	return nil, apperrors.ErrCustomerNotFound
 }
 
 func (m *mockCustomerRepository) GetByOIB(ctx context.Context, tenantID, oib string) (*models.Customer, error) {
 	if tenantID == "" {
-		return nil, errors.ErrInvalidTenantID
+		return nil, apperrors.ErrInvalidTenantID
 	}
 	if oib == "" {
-		return nil, errors.New("OIB is required for lookup")
+		return nil, stderrors.New("OIB is required for lookup")
 	}
 
 	if tenantCustomers, ok := m.customers[tenantID]; ok {
@@ -101,7 +101,7 @@ func (m *mockCustomerRepository) GetByOIB(ctx context.Context, tenantID, oib str
 			}
 		}
 	}
-	return nil, errors.ErrCustomerNotFound
+	return nil, apperrors.ErrCustomerNotFound
 }
 
 func (m *mockCustomerRepository) Update(ctx context.Context, customer *models.Customer) error {
@@ -110,20 +110,20 @@ func (m *mockCustomerRepository) Update(ctx context.Context, customer *models.Cu
 		return err
 	}
 	if existing.DeletedAt != nil {
-		return errors.ErrCustomerDeleted
+		return apperrors.ErrCustomerDeleted
 	}
 
 	if customer.Name == "" {
-		return errors.ErrCustomerNameRequired
+		return apperrors.ErrCustomerNameRequired
 	}
 
 	// Validate OIB if changed
 	if customer.OIB != "" && customer.OIB != existing.OIB {
 		if !models.IsOIBFormatValid(customer.OIB) {
-			return errors.ErrOIBFormat
+			return apperrors.ErrOIBFormat
 		}
 		if !models.ValidateOIB(customer.OIB) {
-			return errors.ErrOIBChecksum
+			return apperrors.ErrOIBChecksum
 		}
 	}
 
@@ -131,7 +131,7 @@ func (m *mockCustomerRepository) Update(ctx context.Context, customer *models.Cu
 	if customer.OIB != "" && customer.OIB != existing.OIB {
 		for _, c := range m.customers[customer.TenantID] {
 			if c.OIB == customer.OIB && c.ID != customer.ID {
-				return errors.ErrCustomerExists
+				return apperrors.ErrCustomerExists
 			}
 		}
 	}
@@ -174,9 +174,9 @@ func (m *mockCustomerRepository) CheckActive(ctx context.Context, tenantID, cust
 
 	if !customer.IsActive() {
 		if customer.Status == models.CustomerStatusBlocked {
-			return errors.ErrCustomerBlocked
+			return apperrors.ErrCustomerBlocked
 		}
-		return errors.ErrCustomerInactive
+		return apperrors.ErrCustomerInactive
 	}
 
 	return nil
@@ -252,7 +252,7 @@ func TestCustomerService_Create(t *testing.T) {
 				},
 			},
 			creatorID: "user1",
-			wantErr:   errors.New("OIB is required for domestic customers"),
+			wantErr:   stderrors.New("OIB is required for domestic customers"),
 		},
 		{
 			name: "missing name",
@@ -266,7 +266,7 @@ func TestCustomerService_Create(t *testing.T) {
 				},
 			},
 			creatorID: "user1",
-			wantErr:   errors.New("customer name is required"),
+			wantErr:   stderrors.New("customer name is required"),
 		},
 		{
 			name: "invalid OIB format - too short",
@@ -281,7 +281,7 @@ func TestCustomerService_Create(t *testing.T) {
 				},
 			},
 			creatorID: "user1",
-			wantErr:   errors.ErrOIBFormat,
+			wantErr:   apperrors.ErrOIBFormat,
 		},
 		{
 			name: "invalid OIB checksum",
@@ -296,7 +296,7 @@ func TestCustomerService_Create(t *testing.T) {
 				},
 			},
 			creatorID: "user1",
-			wantErr:   errors.ErrOIBChecksum,
+			wantErr:   apperrors.ErrOIBChecksum,
 		},
 		{
 			name: "invalid customer type",
@@ -306,7 +306,7 @@ func TestCustomerService_Create(t *testing.T) {
 				CustomerType: "invalid",
 			},
 			creatorID: "user1",
-			wantErr:   errors.New("customer type must be 'business' or 'individual'"),
+			wantErr:   stderrors.New("customer type must be 'business' or 'individual'"),
 		},
 		{
 			name: "domestic customer missing city",
@@ -320,7 +320,7 @@ func TestCustomerService_Create(t *testing.T) {
 				},
 			},
 			creatorID: "user1",
-			wantErr:   errors.New("city is required for domestic customers"),
+			wantErr:   stderrors.New("city is required for domestic customers"),
 		},
 	}
 
@@ -598,7 +598,7 @@ func TestCustomerService_ToParty(t *testing.T) {
 	_ = customerRepo.Update(ctx, customer)
 
 	_, err = service.ToParty(ctx, "tenant1", customer.ID)
-	if err != errors.ErrCustomerInactive {
+	if err != apperrors.ErrCustomerInactive {
 		t.Errorf("ToParty() expected ErrCustomerInactive, got %v", err)
 	}
 }

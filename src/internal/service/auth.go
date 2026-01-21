@@ -6,10 +6,10 @@ import (
 	"crypto/sha256"
 	"encoding/base32"
 	"encoding/base64"
-	"errors"
+	stderrors "errors"
 	"fmt"
 	"fisky/src/internal/models"
-	"fisky/src/pkg/errors"
+	apperrors "fisky/src/pkg/errors"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -128,33 +128,33 @@ func (s *AuthService) Login(ctx context.Context, req LoginRequest, ipAddress, us
 	// Validate input
 	if req.Email == "" || req.Password == "" {
 		s.recordAttempt(ctx, req.Email, ipAddress, userAgent, false, "missing_credentials")
-		return nil, &errors.ErrInvalidCredentials{}
+		return nil, &apperrors.ErrInvalidCredentials{}
 	}
 
 	// Check rate limiting
 	attempts, err := s.attemptRepo.GetFailedAttempts(ctx, req.Email, time.Now().Add(-LoginAttemptWindow))
 	if err == nil && attempts >= MaxLoginAttempts {
 		s.recordAttempt(ctx, req.Email, ipAddress, userAgent, false, "rate_limited")
-		return nil, &errors.ErrTooManyLoginAttempts{RetryAfter: int(LockoutDuration.Seconds())}
+		return nil, &apperrors.ErrTooManyLoginAttempts{RetryAfter: int(LockoutDuration.Seconds())}
 	}
 
 	// Get user
 	user, err := s.userRepo.GetByEmail(ctx, req.Email)
 	if err != nil {
 		s.recordAttempt(ctx, req.Email, ipAddress, userAgent, false, "user_not_found")
-		return nil, &errors.ErrInvalidCredentials{}
+		return nil, &apperrors.ErrInvalidCredentials{}
 	}
 
 	// Check if user is deleted
 	if user.DeletedAt != nil {
 		s.recordAttempt(ctx, req.Email, ipAddress, userAgent, false, "user_deleted")
-		return nil, &errors.ErrInvalidCredentials{}
+		return nil, &apperrors.ErrInvalidCredentials{}
 	}
 
 	// Verify password
 	if !s.passwordValidator.Verify(user.PasswordHash, req.Password) {
 		s.recordAttempt(ctx, req.Email, ipAddress, userAgent, false, "invalid_password")
-		return nil, &errors.ErrInvalidCredentials{}
+		return nil, &apperrors.ErrInvalidCredentials{}
 	}
 
 	// Check for MFA devices
@@ -230,18 +230,18 @@ func (s *AuthService) VerifyMFA(ctx context.Context, req VerifyMFARequest) (*mod
 	// Get the pending session
 	session, err := s.sessionRepo.GetByID(ctx, req.SessionID)
 	if err != nil {
-		return nil, &errors.ErrInvalidToken{Reason: "session not found"}
+		return nil, &apperrors.ErrInvalidToken{Reason: "session not found"}
 	}
 
 	// Check if session already verified
 	if session.MFAVerified {
-		return nil, &errors.ErrInvalidToken{Reason: "session already verified"}
+		return nil, &apperrors.ErrInvalidToken{Reason: "session already verified"}
 	}
 
 	// Get user's MFA devices
 	mfaDevices, err := s.mfaRepo.GetByUserID(ctx, session.UserID)
 	if err != nil || len(mfaDevices) == 0 {
-		return nil, &errors.ErrMFANotVerified{Method: "none"}
+		return nil, &apperrors.ErrMFANotVerified{Method: "none"}
 	}
 
 	// Verify code against registered devices
@@ -254,7 +254,7 @@ func (s *AuthService) VerifyMFA(ctx context.Context, req VerifyMFARequest) (*mod
 	}
 
 	if verifiedDevice == nil {
-		return nil, &errors.ErrInvalidMFACode{AttemptsRemaining: 3}
+		return nil, &apperrors.ErrInvalidMFACode{AttemptsRemaining: 3}
 	}
 
 	// Update session with proper tokens
@@ -298,22 +298,22 @@ func (s *AuthService) RefreshToken(ctx context.Context, req RefreshTokenRequest)
 	// Get session by refresh token
 	session, err := s.sessionRepo.GetByRefreshToken(ctx, req.RefreshToken)
 	if err != nil {
-		return nil, &errors.ErrInvalidRefreshToken{Reason: "not found"}
+		return nil, &apperrors.ErrInvalidRefreshToken{Reason: "not found"}
 	}
 
 	// Check if session is revoked
 	if session.IsRevoked() {
-		return nil, &errors.ErrTokenRevoked{}
+		return nil, &apperrors.ErrTokenRevoked{}
 	}
 
 	// Check if refresh token is expired
 	if session.IsRefreshExpired() {
-		return nil, &errors.ErrInvalidRefreshToken{Reason: "expired"}
+		return nil, &apperrors.ErrInvalidRefreshToken{Reason: "expired"}
 	}
 
 	// Check if session itself is expired
 	if session.IsExpired() {
-		return nil, &errors.ErrInvalidRefreshToken{Reason: "session expired"}
+		return nil, &apperrors.ErrInvalidRefreshToken{Reason: "session expired"}
 	}
 
 	// Generate new access token
@@ -375,7 +375,7 @@ func (s *AuthService) ChangePassword(ctx context.Context, req ChangePasswordRequ
 
 	// Verify old password
 	if !s.passwordValidator.Verify(user.PasswordHash, req.OldPassword) {
-		return &errors.ErrInvalidCredentials{}
+		return &apperrors.ErrInvalidCredentials{}
 	}
 
 	// Validate new password
@@ -408,11 +408,11 @@ func (s *AuthService) ValidateSession(ctx context.Context, accessToken string) (
 	tokenHash := hashToken(accessToken)
 	session, err := s.sessionRepo.GetByTokenHash(ctx, tokenHash)
 	if err != nil {
-		return nil, &errors.ErrInvalidToken{}
+		return nil, &apperrors.ErrInvalidToken{}
 	}
 
 	if !session.IsValid() {
-		return nil, &errors.ErrInvalidToken{Reason: "session expired or revoked"}
+		return nil, &apperrors.ErrInvalidToken{Reason: "session expired or revoked"}
 	}
 
 	// Update last activity
@@ -531,10 +531,10 @@ type BCryptPasswordValidator struct{}
 
 func (v *BCryptPasswordValidator) Validate(password string) error {
 	if len(password) < MinPasswordLength {
-		return &errors.ErrWeakPassword{Reason: fmt.Sprintf("must be at least %d characters", MinPasswordLength)}
+		return &apperrors.ErrWeakPassword{Reason: fmt.Sprintf("must be at least %d characters", MinPasswordLength)}
 	}
 	if len(password) > MaxPasswordLength {
-		return &errors.ErrWeakPassword{Reason: fmt.Sprintf("must be at most %d characters", MaxPasswordLength)}
+		return &apperrors.ErrWeakPassword{Reason: fmt.Sprintf("must be at most %d characters", MaxPasswordLength)}
 	}
 	// Add more validation: complexity, character classes, etc.
 	return nil

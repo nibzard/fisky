@@ -2,10 +2,10 @@ package service
 
 import (
 	"context"
-	"errors"
+	stderrors "errors"
 	"fmt"
 	"fisky/src/internal/models"
-	"fisky/src/pkg/errors"
+	apperrors "fisky/src/pkg/errors"
 	"strings"
 )
 
@@ -62,7 +62,7 @@ func (s *CustomerService) Create(ctx context.Context, customer *models.Customer,
 
 	// Validate OIB for domestic customers
 	if customer.RequiresOIB() && customer.OIB == "" {
-		return errors.New("OIB is required for domestic customers")
+		return stderrors.New("OIB is required for domestic customers")
 	}
 
 	// Validate OIB if provided
@@ -126,7 +126,7 @@ func (s *CustomerService) GetByOIB(ctx context.Context, tenantID, oib string) (*
 	}
 
 	if oib == "" {
-		return nil, errors.New("OIB is required for lookup")
+		return nil, stderrors.New("OIB is required for lookup")
 	}
 
 	return s.customerRepo.GetByOIB(ctx, tenantID, oib)
@@ -277,9 +277,9 @@ func (s *CustomerService) ToParty(ctx context.Context, tenantID, customerID stri
 	// Check if customer is active
 	if !customer.IsActive() {
 		if customer.Status == models.CustomerStatusBlocked {
-			return nil, errors.ErrCustomerBlocked
+			return nil, apperrors.ErrCustomerBlocked
 		}
-		return nil, errors.ErrCustomerInactive
+		return nil, apperrors.ErrCustomerInactive
 	}
 
 	// Convert to party
@@ -377,14 +377,14 @@ type CanSendResult struct {
 // validateCustomer validates customer data
 func (s *CustomerService) validateCustomer(customer *models.Customer) error {
 	if customer.Name == "" {
-		return errors.New("customer name is required")
+		return stderrors.New("customer name is required")
 	}
 
 	// Validate customer type
 	if customer.CustomerType != "" &&
 		customer.CustomerType != models.CustomerTypeBusiness &&
 		customer.CustomerType != models.CustomerTypeIndividual {
-		return errors.New("customer type must be 'business' or 'individual'")
+		return stderrors.New("customer type must be 'business' or 'individual'")
 	}
 
 	// Validate customer status
@@ -392,13 +392,13 @@ func (s *CustomerService) validateCustomer(customer *models.Customer) error {
 		customer.Status != models.CustomerStatusActive &&
 		customer.Status != models.CustomerStatusInactive &&
 		customer.Status != models.CustomerStatusBlocked {
-		return errors.New("invalid customer status")
+		return stderrors.New("invalid customer status")
 	}
 
 	// Validate address for domestic customers
 	if customer.RequiresOIB() {
 		if customer.Address.City == "" {
-			return errors.New("city is required for domestic customers")
+			return stderrors.New("city is required for domestic customers")
 		}
 		// Country should default to HR for domestic if not set
 		if customer.Address.Country == "" && customer.Address.CountryCode == "" {
@@ -409,7 +409,7 @@ func (s *CustomerService) validateCustomer(customer *models.Customer) error {
 	// Validate contact email if provided
 	if customer.Contact.Email != "" {
 		if !strings.Contains(customer.Contact.Email, "@") {
-			return errors.New("invalid email format")
+			return stderrors.New("invalid email format")
 		}
 	}
 
@@ -419,10 +419,10 @@ func (s *CustomerService) validateCustomer(customer *models.Customer) error {
 // validateOIB validates Croatian OIB format and checksum
 func (s *CustomerService) validateOIB(oib string) error {
 	if !models.IsOIBFormatValid(oib) {
-		return errors.ErrOIBFormat
+		return apperrors.ErrOIBFormat
 	}
 	if !models.ValidateOIB(oib) {
-		return errors.ErrOIBChecksum
+		return apperrors.ErrOIBChecksum
 	}
 	return nil
 }

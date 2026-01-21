@@ -2,9 +2,9 @@ package repo
 
 import (
 	"context"
-	"errors"
+	stderrors "errors"
 	"fisky/src/internal/models"
-	"fisky/src/pkg/errors"
+	apperrors "fisky/src/pkg/errors"
 )
 
 // TenantRepository defines the interface for tenant data access with isolation enforcement
@@ -57,9 +57,9 @@ func (r *tenantRepository) Create(ctx context.Context, tenant *models.Tenant) er
 	// Validate OIB is unique
 	_, err := r.GetByOIB(ctx, tenant.OIB)
 	if err == nil {
-		return errors.Join(errors.ErrTenantExists, errors.New("OIB must be unique"))
+		return stderrors.Join(apperrors.ErrTenantExists, stderrors.New("OIB must be unique"))
 	}
-	if !errors.Is(err, errors.ErrTenantNotFound) {
+	if !stderrors.Is(err, apperrors.ErrTenantNotFound) {
 		return err
 	}
 
@@ -80,26 +80,26 @@ func (r *tenantRepository) Create(ctx context.Context, tenant *models.Tenant) er
 func (r *tenantRepository) GetByID(ctx context.Context, tenantID string) (*models.Tenant, error) {
 	// Validate tenant ID format
 	if tenantID == "" {
-		return nil, errors.ErrInvalidTenantID
+		return nil, apperrors.ErrInvalidTenantID
 	}
 
 	// In a real implementation, query from database
 	// SELECT * FROM tenants WHERE id = ? AND deleted_at IS NULL
 
 	// Placeholder return
-	return nil, errors.ErrTenantNotFound
+	return nil, apperrors.ErrTenantNotFound
 }
 
 // GetByOIB retrieves a tenant by OIB
 func (r *tenantRepository) GetByOIB(ctx context.Context, oib string) (*models.Tenant, error) {
 	if oib == "" {
-		return nil, errors.ErrInvalidTenantID
+		return nil, apperrors.ErrInvalidTenantID
 	}
 
 	// In a real implementation, query from database
 	// SELECT * FROM tenants WHERE oib = ? AND deleted_at IS NULL
 
-	return nil, errors.ErrTenantNotFound
+	return nil, apperrors.ErrTenantNotFound
 }
 
 // Update updates an existing tenant
@@ -110,7 +110,7 @@ func (r *tenantRepository) Update(ctx context.Context, tenant *models.Tenant) er
 		return err
 	}
 	if existing.DeletedAt != nil {
-		return errors.ErrTenantDeleted
+		return apperrors.ErrTenantDeleted
 	}
 
 	// In a real implementation, update in database
@@ -152,7 +152,7 @@ func (r *tenantRepository) CheckActive(ctx context.Context, tenantID string) err
 	}
 
 	if !tenant.IsActive() {
-		return errors.ErrTenantInactive
+		return apperrors.ErrTenantInactive
 	}
 
 	return nil

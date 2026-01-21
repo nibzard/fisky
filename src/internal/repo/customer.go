@@ -2,9 +2,9 @@ package repo
 
 import (
 	"context"
-	"errors"
+	stderrors "errors"
 	"fisky/src/internal/models"
-	"fisky/src/pkg/errors"
+	apperrors "fisky/src/pkg/errors"
 )
 
 // CustomerRepository defines the interface for customer directory data access with isolation enforcement
@@ -61,43 +61,43 @@ func NewCustomerRepository() CustomerRepository {
 func (r *customerRepository) Create(ctx context.Context, customer *models.Customer) error {
 	// Validate required fields
 	if customer.Name == "" {
-		return errors.Join(errors.ErrCustomerNameRequired, errors.New("name is required"))
+		return stderrors.Join(apperrors.ErrCustomerNameRequired, stderrors.New("name is required"))
 	}
 
 	// Validate OIB for domestic customers
 	if customer.RequiresOIB() && customer.OIB == "" {
-		return errors.Join(errors.ErrOIBRequired, errors.New("OIB is required for domestic customers"))
+		return stderrors.Join(apperrors.ErrOIBRequired, stderrors.New("OIB is required for domestic customers"))
 	}
 
 	// Validate OIB format if provided
 	if customer.OIB != "" && !models.IsOIBFormatValid(customer.OIB) {
-		return errors.Join(errors.ErrOIBFormat, errors.New("OIB must be 11 digits"))
+		return stderrors.Join(apperrors.ErrOIBFormat, stderrors.New("OIB must be 11 digits"))
 	}
 
 	// Validate OIB checksum if provided
 	if customer.OIB != "" && !customer.HasValidOIB() {
-		return errors.Join(errors.ErrOIBChecksum, errors.New("OIB checksum validation failed"))
+		return stderrors.Join(apperrors.ErrOIBChecksum, stderrors.New("OIB checksum validation failed"))
 	}
 
 	// Validate customer type
 	if customer.CustomerType != models.CustomerTypeBusiness && customer.CustomerType != models.CustomerTypeIndividual {
-		return errors.Join(errors.ErrInvalidCustomerType, errors.New("customer type must be 'business' or 'individual'"))
+		return stderrors.Join(apperrors.ErrInvalidCustomerType, stderrors.New("customer type must be 'business' or 'individual'"))
 	}
 
 	// Check if OIB is unique within tenant (if OIB is provided)
 	if customer.OIB != "" {
 		_, err := r.GetByOIB(ctx, customer.TenantID, customer.OIB)
 		if err == nil {
-			return errors.Join(errors.ErrCustomerExists, errors.New("customer with this OIB already exists in tenant"))
+			return stderrors.Join(apperrors.ErrCustomerExists, stderrors.New("customer with this OIB already exists in tenant"))
 		}
-		if !errors.Is(err, errors.ErrCustomerNotFound) {
+		if !stderrors.Is(err, apperrors.ErrCustomerNotFound) {
 			return err
 		}
 	}
 
 	// Validate address has at least city for domestic customers
 	if customer.RequiresOIB() && customer.Address.City == "" {
-		return errors.Join(errors.ErrAddressRequired, errors.New("city is required for domestic customers"))
+		return stderrors.Join(apperrors.ErrAddressRequired, stderrors.New("city is required for domestic customers"))
 	}
 
 	// Set default status if needed
@@ -121,32 +121,32 @@ func (r *customerRepository) Create(ctx context.Context, customer *models.Custom
 func (r *customerRepository) GetByID(ctx context.Context, tenantID, customerID string) (*models.Customer, error) {
 	// Validate IDs
 	if tenantID == "" {
-		return nil, errors.ErrInvalidTenantID
+		return nil, apperrors.ErrInvalidTenantID
 	}
 	if customerID == "" {
-		return nil, errors.ErrInvalidCustomerID
+		return nil, apperrors.ErrInvalidCustomerID
 	}
 
 	// In a real implementation, query from database
 	// SELECT * FROM customers WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
 
 	// Placeholder return
-	return nil, errors.ErrCustomerNotFound
+	return nil, apperrors.ErrCustomerNotFound
 }
 
 // GetByOIB retrieves a customer by OIB within a tenant
 func (r *customerRepository) GetByOIB(ctx context.Context, tenantID, oib string) (*models.Customer, error) {
 	if tenantID == "" {
-		return nil, errors.ErrInvalidTenantID
+		return nil, apperrors.ErrInvalidTenantID
 	}
 	if oib == "" {
-		return nil, errors.New("OIB is required for lookup")
+		return nil, stderrors.New("OIB is required for lookup")
 	}
 
 	// In a real implementation, query from database
 	// SELECT * FROM customers WHERE oib = ? AND tenant_id = ? AND deleted_at IS NULL
 
-	return nil, errors.ErrCustomerNotFound
+	return nil, apperrors.ErrCustomerNotFound
 }
 
 // Update updates an existing customer
@@ -157,21 +157,21 @@ func (r *customerRepository) Update(ctx context.Context, customer *models.Custom
 		return err
 	}
 	if existing.DeletedAt != nil {
-		return errors.ErrCustomerDeleted
+		return apperrors.ErrCustomerDeleted
 	}
 
 	// Validate name is provided
 	if customer.Name == "" {
-		return errors.Join(errors.ErrCustomerNameRequired, errors.New("name is required"))
+		return stderrors.Join(apperrors.ErrCustomerNameRequired, stderrors.New("name is required"))
 	}
 
 	// Validate OIB format if provided and changed
 	if customer.OIB != "" && customer.OIB != existing.OIB {
 		if !models.IsOIBFormatValid(customer.OIB) {
-			return errors.Join(errors.ErrOIBFormat, errors.New("OIB must be 11 digits"))
+			return stderrors.Join(apperrors.ErrOIBFormat, stderrors.New("OIB must be 11 digits"))
 		}
 		if !customer.HasValidOIB() {
-			return errors.Join(errors.ErrOIBChecksum, errors.New("OIB checksum validation failed"))
+			return stderrors.Join(apperrors.ErrOIBChecksum, stderrors.New("OIB checksum validation failed"))
 		}
 	}
 
@@ -179,21 +179,21 @@ func (r *customerRepository) Update(ctx context.Context, customer *models.Custom
 	if customer.OIB != "" && customer.OIB != existing.OIB {
 		byOIB, err := r.GetByOIB(ctx, customer.TenantID, customer.OIB)
 		if err == nil && byOIB.ID != customer.ID {
-			return errors.ErrCustomerExists
+			return apperrors.ErrCustomerExists
 		}
-		if !errors.Is(err, errors.ErrCustomerNotFound) {
+		if !stderrors.Is(err, apperrors.ErrCustomerNotFound) {
 			return err
 		}
 	}
 
 	// Validate customer type
 	if customer.CustomerType != models.CustomerTypeBusiness && customer.CustomerType != models.CustomerTypeIndividual {
-		return errors.Join(errors.ErrInvalidCustomerType, errors.New("customer type must be 'business' or 'individual'"))
+		return stderrors.Join(apperrors.ErrInvalidCustomerType, stderrors.New("customer type must be 'business' or 'individual'"))
 	}
 
 	// Validate address for domestic customers
 	if customer.RequiresOIB() && customer.Address.City == "" {
-		return errors.Join(errors.ErrAddressRequired, errors.New("city is required for domestic customers"))
+		return stderrors.Join(apperrors.ErrAddressRequired, stderrors.New("city is required for domestic customers"))
 	}
 
 	// In a real implementation, update in database
@@ -225,7 +225,7 @@ func (r *customerRepository) Delete(ctx context.Context, tenantID, customerID st
 // List retrieves customers with filtering
 func (r *customerRepository) List(ctx context.Context, tenantID string, filter CustomerFilter) ([]*models.Customer, error) {
 	if tenantID == "" {
-		return nil, errors.ErrInvalidTenantID
+		return nil, apperrors.ErrInvalidTenantID
 	}
 
 	// Set default sort if not provided
@@ -263,9 +263,9 @@ func (r *customerRepository) CheckActive(ctx context.Context, tenantID, customer
 
 	if !customer.IsActive() {
 		if customer.Status == models.CustomerStatusBlocked {
-			return errors.ErrCustomerBlocked
+			return apperrors.ErrCustomerBlocked
 		}
-		return errors.ErrCustomerInactive
+		return apperrors.ErrCustomerInactive
 	}
 
 	return nil

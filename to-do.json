@@ -665,12 +665,13 @@
       "status": "done",
       "details": "COMPLETE. All infrastructure for final conformance tests (release gate) is in place: (1) Portal runbook with final test execution steps, (2) Final test results template with comprehensive test cases, (3) Evidence storage structure, (4) Access register infrastructure. Actual test execution is a MANUAL OPERATIONAL TASK requiring: (1) Portal za testiranje sukladnosti access with Admin/Tester roles, (2) Production test certificates issued by Porezna, (3) ISO27001/GDPR documentation uploaded, (4) Optional tests passed in demo environment, (5) Change freeze in effect. Operations team to execute tests manually following docs/operations/conformance/portal-runbook.md section 7.",
       "files": [
+        "docs/operations/conformance/access/README.md",
+        "docs/operations/conformance/evidence/README.md",
         "docs/operations/conformance/portal-runbook.md",
         "docs/operations/conformance/test-results/final-template.md",
-        "docs/operations/conformance/access/README.md",
-        "docs/operations/conformance/evidence/README.md"
+        "to-do.json"
       ],
-      "updated_at": "2026-01-21T09:56:22Z",
+      "updated_at": "2026-01-21T09:56:53Z",
       "tags": [
         "conformance",
         "release-gate",
@@ -1065,6 +1066,114 @@
       "files": [
         "docs/operations/conformance/b2g-certification-runbook.md",
         "to-do.json"
+      ]
+    },
+    {
+      "id": "T076",
+      "title": "Resolve errors import collisions in internal code",
+      "priority": 1,
+      "status": "done",
+      "details": "Multiple files import both std errors and fisky/src/pkg/errors without alias, which is a compile error. Alias one (e.g., apperrors) and update references to the correct package.",
+      "files": [
+        "src/internal/repo/audit.go",
+        "src/internal/repo/catalog.go",
+        "src/internal/repo/customer.go",
+        "src/internal/repo/tenant.go",
+        "src/internal/repo/user.go",
+        "src/internal/service/audit.go",
+        "src/internal/service/auth.go",
+        "src/internal/service/catalog.go",
+        "src/internal/service/customer.go",
+        "src/internal/service/customer_test.go"
+      ],
+      "updated_at": "2026-01-21T10:27:28Z"
+    },
+    {
+      "id": "T077",
+      "title": "Fix B2G integration compile issues and type collisions",
+      "priority": 1,
+      "status": "todo",
+      "details": "B2G code imports non-existent internal/models/b2g, defines duplicate B2GService/NewB2GService and conflicting AuditService/ArtifactService types, and uses placeholder checksum logic with unused imports. Consolidate definitions, use models package, implement SHA-256 checksum helper, and update tests.",
+      "files": [
+        "src/internal/service/b2g.go",
+        "src/internal/service/b2g_test.go",
+        "src/internal/repo/b2g.go"
+      ]
+    },
+    {
+      "id": "T078",
+      "title": "Fix model compile errors in inbound/invoice",
+      "priority": 1,
+      "status": "todo",
+      "details": "TransitionInboundStatus uses return.Errorf without fmt import, and BankAccount is defined twice (invoice.go and bank.go). Use fmt.Errorf and consolidate the bank account type.",
+      "files": [
+        "src/internal/models/inbound.go",
+        "src/internal/models/invoice.go",
+        "src/internal/models/bank.go"
+      ]
+    },
+    {
+      "id": "T079",
+      "title": "Fix certificate model/repo/service handling",
+      "priority": 1,
+      "status": "todo",
+      "details": "Export Certificate.SerialNumber, update repo scans/inserts, persist tags/key_usage/ext_key_usage in Create, and fix certificate service/monitor audit logger wiring plus expired-status updates.",
+      "files": [
+        "src/internal/models/certificate.go",
+        "src/internal/repo/certificate.go",
+        "src/internal/service/certificate.go",
+        "src/internal/service/certificate_monitor.go"
+      ]
+    },
+    {
+      "id": "T080",
+      "title": "Repair auth MFA/token flow",
+      "priority": 1,
+      "status": "todo",
+      "details": "verifyMFACode always returns false and access/refresh tokens are never returned to the client (Session fields are hashed/hidden). Implement real MFA verification, return tokens via a response DTO, and ensure ValidateSession can succeed.",
+      "files": [
+        "src/internal/service/auth.go",
+        "src/internal/service/auth_test.go"
+      ]
+    },
+    {
+      "id": "T081",
+      "title": "Harden B2G TLS config validation",
+      "priority": 2,
+      "status": "todo",
+      "details": "Only include client certificates when loaded, disallow TLSSkipVerify in prod, and require cert/key paths for prod B2G config.",
+      "files": [
+        "src/internal/config/b2g.go"
+      ]
+    },
+    {
+      "id": "T082",
+      "title": "Align demo storage retention with validation",
+      "priority": 3,
+      "status": "todo",
+      "details": "DemoStorageConfig sets RetentionYears=1 but Validate enforces >=6. Adjust demo defaults or make validation environment-aware.",
+      "files": [
+        "src/internal/config/storage.go"
+      ]
+    },
+    {
+      "id": "T083",
+      "title": "Fix evidence mapping loader and storage path safety",
+      "priority": 2,
+      "status": "todo",
+      "details": "LoadControlMapping currently uses json.Unmarshal for YAML and evidence storage writes files with permissive mode using unvalidated paths. Use a YAML parser and sanitize storage paths/permissions to prevent traversal and overbroad access.",
+      "files": [
+        "src/internal/compliance/evidence/service/evidence.go"
+      ]
+    },
+    {
+      "id": "T084",
+      "title": "Prevent SQL injection in evidence listing and fix tags filtering",
+      "priority": 1,
+      "status": "todo",
+      "details": "Evidence listing interpolates SortBy directly into SQL and tags filtering assumes array overlap. Whitelist sort columns and align tag filters with the actual column type (jsonb vs text[]).",
+      "files": [
+        "src/internal/compliance/evidence/repo/evidence.go"
       ]
     }
   ]

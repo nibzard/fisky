@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
-	"errors"
+	stderrors "errors"
 	"fisky/src/internal/models"
 	"fisky/src/internal/repo"
-	"fisky/src/pkg/errors"
+	apperrors "fisky/src/pkg/errors"
 	"fmt"
 	"io"
 	"strings"
@@ -84,13 +84,13 @@ func (l *auditLogger) Log(ctx context.Context, entry *models.AuditLog) error {
 
 	// Validate required fields
 	if entry.TenantID == "" {
-		return errors.New("tenant ID is required for audit logging")
+		return stderrors.New("tenant ID is required for audit logging")
 	}
 	if entry.ActorID == "" {
-		return errors.New("actor ID is required for audit logging")
+		return stderrors.New("actor ID is required for audit logging")
 	}
 	if entry.Action == "" {
-		return errors.ErrAuditLogInvalidAction
+		return apperrors.ErrAuditLogInvalidAction
 	}
 
 	// Generate ID if not provided
@@ -172,7 +172,7 @@ func (s *auditService) GetByID(ctx context.Context, id string) (*models.AuditLog
 	// Get tenant context for authorization
 	tc, ok := GetTenantContext(ctx)
 	if !ok {
-		return nil, errors.ErrUnauthorized
+		return nil, apperrors.ErrUnauthorized
 	}
 
 	entry, err := s.repo.GetByID(ctx, id)
@@ -182,7 +182,7 @@ func (s *auditService) GetByID(ctx context.Context, id string) (*models.AuditLog
 
 	// Enforce tenant isolation - users can only view audit logs for their tenant
 	if entry.TenantID != tc.TenantID {
-		return nil, errors.ErrUnauthorized
+		return nil, apperrors.ErrUnauthorized
 	}
 
 	return entry, nil
@@ -193,7 +193,7 @@ func (s *auditService) List(ctx context.Context, filter repo.AuditFilter) ([]*mo
 	// Get tenant context for authorization
 	tc, ok := GetTenantContext(ctx)
 	if !ok {
-		return nil, errors.ErrUnauthorized
+		return nil, apperrors.ErrUnauthorized
 	}
 
 	// Always filter by tenant to enforce isolation
@@ -205,7 +205,7 @@ func (s *auditService) ListByTarget(ctx context.Context, targetType, targetID st
 	// Get tenant context for authorization
 	tc, ok := GetTenantContext(ctx)
 	if !ok {
-		return nil, errors.ErrUnauthorized
+		return nil, apperrors.ErrUnauthorized
 	}
 
 	// The repository will handle tenant filtering
@@ -217,7 +217,7 @@ func (s *auditService) ListByActor(ctx context.Context, actorID string, filter r
 	// Get tenant context for authorization
 	tc, ok := GetTenantContext(ctx)
 	if !ok {
-		return nil, errors.ErrUnauthorized
+		return nil, apperrors.ErrUnauthorized
 	}
 
 	// The repository will handle tenant filtering
@@ -229,18 +229,18 @@ func (s *auditService) ExportForAccountant(ctx context.Context, tenantID string,
 	// Authorize - only accountants and above can export audit logs
 	tc, ok := GetTenantContext(ctx)
 	if !ok {
-		return nil, errors.ErrUnauthorized
+		return nil, apperrors.ErrUnauthorized
 	}
 
 	// Check if requesting for their own tenant (accountants can access client tenants)
 	if tenantID != tc.TenantID && tc.Role != models.RoleAccountant {
-		return nil, errors.ErrUnauthorized
+		return nil, apperrors.ErrUnauthorized
 	}
 
 	// Get CSV data from repository
 	csvData, err := s.repo.ExportForAccountant(ctx, tenantID, startDate, endDate)
 	if err != nil {
-		return nil, errors.Join(errors.ErrAuditExportFailed, err)
+		return nil, stderrors.Join(apperrors.ErrAuditExportFailed, err)
 	}
 
 	return csvData, nil
@@ -252,11 +252,11 @@ func (s *auditService) ExportForAccountantWriter(ctx context.Context, tenantID s
 	// Authorize
 	tc, ok := GetTenantContext(ctx)
 	if !ok {
-		return errors.ErrUnauthorized
+		return apperrors.ErrUnauthorized
 	}
 
 	if tenantID != tc.TenantID && tc.Role != models.RoleAccountant {
-		return errors.ErrUnauthorized
+		return apperrors.ErrUnauthorized
 	}
 
 	// Fetch audit logs in batches
@@ -475,7 +475,7 @@ func ParseAuditAction(s string) (models.AuditAction, error) {
 		}
 	}
 
-	return "", errors.ErrAuditLogInvalidAction
+	return "", apperrors.ErrAuditLogInvalidAction
 }
 
 // FormatAuditTarget creates a formatted target string from type and ID

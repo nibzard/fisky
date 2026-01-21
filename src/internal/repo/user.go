@@ -2,9 +2,9 @@ package repo
 
 import (
 	"context"
-	"errors"
+	stderrors "errors"
 	"fisky/src/internal/models"
-	"fisky/src/pkg/errors"
+	apperrors "fisky/src/pkg/errors"
 )
 
 // UserRepository defines the interface for user data access
@@ -68,9 +68,9 @@ func (r *userRepository) Create(ctx context.Context, user *models.User) error {
 	// Check if email already exists
 	_, err := r.GetByEmail(ctx, user.Email)
 	if err == nil {
-		return errors.ErrUserExists
+		return apperrors.ErrUserExists
 	}
-	if !errors.Is(err, errors.ErrUserNotFound) {
+	if !stderrors.Is(err, apperrors.ErrUserNotFound) {
 		return err
 	}
 
@@ -80,18 +80,18 @@ func (r *userRepository) Create(ctx context.Context, user *models.User) error {
 
 func (r *userRepository) GetByID(ctx context.Context, userID string) (*models.User, error) {
 	if userID == "" {
-		return nil, errors.ErrUserNotFound
+		return nil, apperrors.ErrUserNotFound
 	}
 	// SELECT * FROM users WHERE id = ? AND deleted_at IS NULL
-	return nil, errors.ErrUserNotFound
+	return nil, apperrors.ErrUserNotFound
 }
 
 func (r *userRepository) GetByEmail(ctx context.Context, email string) (*models.User, error) {
 	if email == "" {
-		return nil, errors.ErrUserNotFound
+		return nil, apperrors.ErrUserNotFound
 	}
 	// SELECT * FROM users WHERE email = ? AND deleted_at IS NULL
-	return nil, errors.ErrUserNotFound
+	return nil, apperrors.ErrUserNotFound
 }
 
 func (r *userRepository) Update(ctx context.Context, user *models.User) error {
@@ -134,9 +134,9 @@ func (r *tenantUserRepository) AddMember(ctx context.Context, membership *models
 	// Check if already a member
 	_, err := r.GetMembership(ctx, membership.TenantID, membership.UserID)
 	if err == nil {
-		return errors.ErrAlreadyMember
+		return apperrors.ErrAlreadyMember
 	}
-	if !errors.Is(err, errors.ErrNotMemberOfTenant) {
+	if !stderrors.Is(err, apperrors.ErrNotMemberOfTenant) {
 		return err
 	}
 
@@ -146,7 +146,7 @@ func (r *tenantUserRepository) AddMember(ctx context.Context, membership *models
 
 func (r *tenantUserRepository) GetMembership(ctx context.Context, tenantID, userID string) (*models.TenantUser, error) {
 	// SELECT * FROM tenant_users WHERE tenant_id = ? AND user_id = ? AND deleted_at IS NULL
-	return nil, errors.ErrNotMemberOfTenant
+	return nil, apperrors.ErrNotMemberOfTenant
 }
 
 func (r *tenantUserRepository) ListMembers(ctx context.Context, tenantID string) ([]*models.TenantUser, error) {
@@ -190,7 +190,7 @@ func (r *tenantUserRepository) RemoveMember(ctx context.Context, tenantID, userI
 		}
 
 		if ownerCount == 0 {
-			return errors.ErrLastOwnerCannotLeave
+			return apperrors.ErrLastOwnerCannotLeave
 		}
 	}
 
@@ -205,7 +205,7 @@ func (r *tenantUserRepository) AcceptInvitation(ctx context.Context, tenantID, u
 	}
 
 	if membership.Status != models.TenantUserStatusPending {
-		return errors.New("invitation is not in pending state")
+		return stderrors.New("invitation is not in pending state")
 	}
 
 	membership.Status = models.TenantUserStatusActive

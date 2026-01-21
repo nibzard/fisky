@@ -2,9 +2,9 @@ package repo
 
 import (
 	"context"
-	"errors"
+	stderrors "errors"
 	"fisky/src/internal/models"
-	"fisky/src/pkg/errors"
+	apperrors "fisky/src/pkg/errors"
 )
 
 // ProductRepository defines the interface for product catalog data access with isolation enforcement
@@ -56,39 +56,39 @@ func NewProductRepository() ProductRepository {
 func (r *productRepository) Create(ctx context.Context, product *models.Product) error {
 	// Validate required fields
 	if product.Name == "" {
-		return errors.Join(errors.ErrProductNameRequired, errors.New("name is required"))
+		return stderrors.Join(apperrors.ErrProductNameRequired, stderrors.New("name is required"))
 	}
 	if product.KPDCode == "" {
-		return errors.Join(errors.ErrProductKPDRequired, errors.New("KPD code is required"))
+		return stderrors.Join(apperrors.ErrProductKPDRequired, stderrors.New("KPD code is required"))
 	}
 
 	// Validate KPD code format
 	if len(product.KPDCode) != 6 {
-		return errors.Join(errors.ErrInvalidKPDCode, errors.New("KPD code must be 6 digits"))
+		return stderrors.Join(apperrors.ErrInvalidKPDCode, stderrors.New("KPD code must be 6 digits"))
 	}
 	for _, c := range product.KPDCode {
 		if c < '0' || c > '9' {
-			return errors.Join(errors.ErrInvalidKPDCode, errors.New("KPD code must be numeric"))
+			return stderrors.Join(apperrors.ErrInvalidKPDCode, stderrors.New("KPD code must be numeric"))
 		}
 	}
 
 	// Validate VAT rate
 	if product.VATRate < 0 || product.VATRate > 100 {
-		return errors.Join(errors.ErrInvalidVATRate, errors.New("VAT rate must be between 0 and 100"))
+		return stderrors.Join(apperrors.ErrInvalidVATRate, stderrors.New("VAT rate must be between 0 and 100"))
 	}
 
 	// Validate product type
 	if product.Type != models.ProductTypeProduct && product.Type != models.ProductTypeService {
-		return errors.Join(errors.ErrInvalidProductType, errors.New("product type must be 'product' or 'service'"))
+		return stderrors.Join(apperrors.ErrInvalidProductType, stderrors.New("product type must be 'product' or 'service'"))
 	}
 
 	// Check if code is unique within tenant (if code is provided)
 	if product.Code != "" {
 		_, err := r.GetByCode(ctx, product.TenantID, product.Code)
 		if err == nil {
-			return errors.Join(errors.ErrProductExists, errors.New("product code must be unique within tenant"))
+			return stderrors.Join(apperrors.ErrProductExists, stderrors.New("product code must be unique within tenant"))
 		}
-		if !errors.Is(err, errors.ErrProductNotFound) {
+		if !stderrors.Is(err, apperrors.ErrProductNotFound) {
 			return err
 		}
 	}
@@ -114,32 +114,32 @@ func (r *productRepository) Create(ctx context.Context, product *models.Product)
 func (r *productRepository) GetByID(ctx context.Context, tenantID, productID string) (*models.Product, error) {
 	// Validate IDs
 	if tenantID == "" {
-		return nil, errors.ErrInvalidTenantID
+		return nil, apperrors.ErrInvalidTenantID
 	}
 	if productID == "" {
-		return nil, errors.ErrInvalidProductID
+		return nil, apperrors.ErrInvalidProductID
 	}
 
 	// In a real implementation, query from database
 	// SELECT * FROM products WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
 
 	// Placeholder return
-	return nil, errors.ErrProductNotFound
+	return nil, apperrors.ErrProductNotFound
 }
 
 // GetByCode retrieves a product by code within a tenant
 func (r *productRepository) GetByCode(ctx context.Context, tenantID, code string) (*models.Product, error) {
 	if tenantID == "" {
-		return nil, errors.ErrInvalidTenantID
+		return nil, apperrors.ErrInvalidTenantID
 	}
 	if code == "" {
-		return nil, errors.ErrInvalidProductID
+		return nil, apperrors.ErrInvalidProductID
 	}
 
 	// In a real implementation, query from database
 	// SELECT * FROM products WHERE code = ? AND tenant_id = ? AND deleted_at IS NULL
 
-	return nil, errors.ErrProductNotFound
+	return nil, apperrors.ErrProductNotFound
 }
 
 // Update updates an existing product
@@ -150,26 +150,26 @@ func (r *productRepository) Update(ctx context.Context, product *models.Product)
 		return err
 	}
 	if existing.DeletedAt != nil {
-		return errors.ErrProductDeleted
+		return apperrors.ErrProductDeleted
 	}
 
 	// Validate KPD code if changed
 	if product.KPDCode != "" && len(product.KPDCode) != 6 {
-		return errors.Join(errors.ErrInvalidKPDCode, errors.New("KPD code must be 6 digits"))
+		return stderrors.Join(apperrors.ErrInvalidKPDCode, stderrors.New("KPD code must be 6 digits"))
 	}
 
 	// Validate VAT rate
 	if product.VATRate < 0 || product.VATRate > 100 {
-		return errors.Join(errors.ErrInvalidVATRate, errors.New("VAT rate must be between 0 and 100"))
+		return stderrors.Join(apperrors.ErrInvalidVATRate, stderrors.New("VAT rate must be between 0 and 100"))
 	}
 
 	// Check code uniqueness if code changed
 	if product.Code != "" && product.Code != existing.Code {
 		byCode, err := r.GetByCode(ctx, product.TenantID, product.Code)
 		if err == nil && byCode.ID != product.ID {
-			return errors.ErrProductExists
+			return apperrors.ErrProductExists
 		}
-		if !errors.Is(err, errors.ErrProductNotFound) {
+		if !stderrors.Is(err, apperrors.ErrProductNotFound) {
 			return err
 		}
 	}
@@ -217,9 +217,9 @@ func (r *productRepository) CheckActive(ctx context.Context, tenantID, productID
 
 	if !product.IsActive() {
 		if product.Status == models.ProductStatusInactive {
-			return errors.ErrProductInactive
+			return apperrors.ErrProductInactive
 		}
-		return errors.ErrProductDeleted
+		return apperrors.ErrProductDeleted
 	}
 
 	return nil

@@ -2,10 +2,10 @@ package service
 
 import (
 	"context"
-	"errors"
+	stderrors "errors"
 	"fmt"
 	"fisky/src/internal/models"
-	"fisky/src/pkg/errors"
+	apperrors "fisky/src/pkg/errors"
 )
 
 // ProductRepository interface (defined here to avoid circular dependency)
@@ -56,7 +56,7 @@ func (s *ProductService) Create(ctx context.Context, product *models.Product, cr
 
 	// Validate required fields
 	if product.Name == "" {
-		return errors.New("product name is required")
+		return stderrors.New("product name is required")
 	}
 
 	// Validate KPD code (mandatory for catalog items)
@@ -231,7 +231,7 @@ func (s *ProductService) ToInvoiceLine(ctx context.Context, tenantID, productID 
 
 	// Check if product is active
 	if !product.IsActive() {
-		return nil, errors.ErrProductInactive
+		return nil, apperrors.ErrProductInactive
 	}
 
 	// Convert to invoice line
@@ -265,14 +265,14 @@ func (s *ProductService) SearchProducts(ctx context.Context, tenantID, query str
 // validateKPDCode validates that a KPD code is exactly 6 digits
 func (s *ProductService) validateKPDCode(kpd string) error {
 	if kpd == "" {
-		return errors.ErrProductKPDRequired
+		return apperrors.ErrProductKPDRequired
 	}
 	if len(kpd) != 6 {
-		return errors.ErrInvalidKPDCode
+		return apperrors.ErrInvalidKPDCode
 	}
 	for _, c := range kpd {
 		if c < '0' || c > '9' {
-			return errors.ErrInvalidKPDCode
+			return apperrors.ErrInvalidKPDCode
 		}
 	}
 	return nil
