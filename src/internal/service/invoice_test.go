@@ -885,3 +885,498 @@ func contains(slice []string, item string) bool {
 func amountsEqual(expected, actual float64) bool {
 	return math.Abs(expected-actual) < 0.00001
 }
+
+// ============================================================================
+// Regression Tests for Date Handling
+// These tests ensure proper handling of IssueDate, InvoiceDate, and DueDate
+// per Croatian eRačun requirements.
+// ============================================================================
+
+func TestDate_IssueDateRequired(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	// Test that IssueDate is required for validation
+	invoice := createValidTestInvoice()
+	invoice.IssueDate = time.Time{} // Zero time
+
+	errs := service.ValidateForSend(invoice)
+	if errs == nil {
+		t.Error("expected validation error for zero issue date")
+	}
+
+	// Check the error mentions issue_date
+	for _, err := range errs {
+		if contains(err.Error(), "issue_date") {
+			return
+		}
+	}
+	t.Error("expected issue_date in validation errors")
+}
+
+func TestDate_DueDateRequiredForSend(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := createValidTestInvoice()
+	invoice.DueDate = nil
+
+	errs := service.ValidateForSend(invoice)
+	if errs == nil {
+		t.Error("expected validation error for nil due date")
+	}
+
+	// Check the error mentions due_date
+	for _, err := range errs {
+		if contains(err.Error(), "due_date") {
+			return
+		}
+	}
+	t.Error("expected due_date in validation errors")
+}
+
+func TestDate_DueDateRequiredForFiscalization(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := createValidTestInvoice()
+	invoice.DueDate = nil
+
+	err := service.ValidateForFiscalization(invoice)
+	if err == nil {
+		t.Error("expected fiscalization validation error for nil due date")
+	}
+
+	if !contains(err.Error(), "due_date") {
+		t.Errorf("expected due_date in fiscalization error, got: %v", err)
+	}
+}
+
+func TestDate_InvoiceDateOptional(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	// InvoiceDate is optional - invoice should validate without it
+	invoice := createValidTestInvoice()
+	invoice.InvoiceDate = nil
+
+	errs := service.ValidateForSend(invoice)
+	if errs != nil {
+		t.Errorf("expected no validation errors with nil InvoiceDate, got: %v", errs)
+	}
+}
+
+func TestDate_InvoiceDateCanBeDifferentFromIssueDate(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	// Croatian law allows InvoiceDate to differ from IssueDate
+	// (e.g., invoice issued today but dated for last month for accounting purposes)
+	now := time.Now().Truncate(time.Second)
+	lastMonth := now.AddDate(0, -1, 0)
+
+	invoice := createValidTestInvoice()
+	invoice.IssueDate = now
+	invoice.InvoiceDate = &lastMonth
+
+	// Should validate without errors
+	errs := service.ValidateForSend(invoice)
+	if errs != nil {
+		t.Errorf("expected no validation errors when InvoiceDate differs from IssueDate, got: %v", errs)
+	}
+
+	// Both dates should be preserved
+	if invoice.InvoiceDate == nil {
+		t.Error("expected InvoiceDate to be preserved")
+	}
+	if !invoice.InvoiceDate.Equal(lastMonth) {
+		t.Errorf("expected InvoiceDate to be %v, got %v", lastMonth, *invoice.InvoiceDate)
+	}
+}
+
+func TestDate_DueDateCanBeFuture(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	// Due date in the future is normal and valid
+	invoice := createValidTestInvoice()
+	futureDue := time.Now().Add(90 * 24 * time.Hour) // 90 days from now
+	invoice.DueDate = &futureDue
+
+	errs := service.ValidateForSend(invoice)
+	if errs != nil {
+		t.Errorf("expected no validation errors for future due date, got: %v", errs)
+	}
+
+	err := service.ValidateForFiscalization(invoice)
+	if err != nil {
+		t.Errorf("expected no fiscalization error for future due date, got: %v", err)
+	}
+}
+
+func TestDate_DueDateInPastIsAllowed(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	// Due date in the past is allowed (overdue invoices exist)
+	invoice := createValidTestInvoice()
+	pastDue := time.Now().Add(-10 * 24 * time.Hour) // 10 days ago
+	invoice.DueDate = &pastDue
+
+	errs := service.ValidateForSend(invoice)
+	if errs != nil {
+		t.Errorf("expected no validation errors for past due date, got: %v", errs)
+	}
+
+	err := service.ValidateForFiscalization(invoice)
+	if err != nil {
+		t.Errorf("expected no fiscalization error for past due date, got: %v", err)
+	}
+}
+
+func TestDate_DueDateOnIssueDate(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	// "Due on receipt" - due date same as issue date
+	now := time.Now().Truncate(time.Second)
+	invoice := createValidTestInvoice()
+	invoice.IssueDate = now
+	invoice.DueDate = &now
+
+	errs := service.ValidateForSend(invoice)
+	if errs != nil {
+		t.Errorf("expected no validation errors for due date same as issue date, got: %v", errs)
+	}
+}
+
+func TestDate_DueDateBeforeIssueDate(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	// Due date before issue date is unusual but may occur in corrections
+	// The system should not block this as it may be legitimate (backdated corrections)
+	now := time.Now().Truncate(time.Second)
+	yesterday := now.Add(-24 * time.Hour)
+	invoice := createValidTestInvoice()
+	invoice.IssueDate = now
+	invoice.DueDate = &yesterday
+
+	errs := service.ValidateForSend(invoice)
+	if errs != nil {
+		t.Errorf("expected no validation errors for due date before issue date (corrections), got: %v", errs)
+	}
+}
+
+func TestDate_SetDueDateFromIssueDate(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	// Test SetDueDate calculates correctly from issue date
+	issueDate := time.Date(2026, 1, 15, 10, 30, 0, 0, time.UTC)
+	invoice := &models.Invoice{
+		IssueDate: issueDate,
+	}
+
+	// NET 30
+	service.SetDueDate(invoice, 30)
+
+	if invoice.DueDate == nil {
+		t.Fatal("expected due date to be set")
+	}
+
+	expectedDue := time.Date(2026, 2, 14, 10, 30, 0, 0, time.UTC)
+	if !invoice.DueDate.Equal(expectedDue) {
+		t.Errorf("expected due date %v, got %v", expectedDue, *invoice.DueDate)
+	}
+}
+
+func TestDate_SetDueDateVariousTerms(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	tests := []struct {
+		name           string
+		daysFromNow    int
+		expectedOffset int // days
+	}{
+		{"due on receipt", 0, 0},
+		{"NET 7", 7, 7},
+		{"NET 14", 14, 14},
+		{"NET 15", 15, 15},
+		{"NET 30", 30, 30},
+		{"NET 60", 60, 60},
+		{"NET 90", 90, 90},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			issueDate := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+			invoice := &models.Invoice{
+				IssueDate: issueDate,
+			}
+
+			service.SetDueDate(invoice, tt.daysFromNow)
+
+			if invoice.DueDate == nil {
+				t.Fatal("expected due date to be set")
+			}
+
+			expectedDue := issueDate.AddDate(0, 0, tt.expectedOffset)
+			if !invoice.DueDate.Equal(expectedDue) {
+				t.Errorf("expected due date %v, got %v", expectedDue, *invoice.DueDate)
+			}
+		})
+	}
+}
+
+func TestDate_SetDueDateUpdatesUpdatedAt(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	originalTime := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	invoice := &models.Invoice{
+		IssueDate: originalTime,
+		UpdatedAt: originalTime,
+	}
+
+	// Advance time and set due date
+	newTime := originalTime.Add(1 * time.Hour)
+	time.Sleep(10 * time.Millisecond) // Ensure time difference
+
+	service.SetDueDate(invoice, 30)
+
+	if !invoice.UpdatedAt.After(originalTime) {
+		t.Error("expected UpdatedAt to be updated when setting due date")
+	}
+}
+
+func TestDate_MonthBoundaries(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	// Test due date calculation across month boundaries
+	tests := []struct {
+		name          string
+		issueDate     time.Time
+		days          int
+		expectedDue   time.Time
+	}{
+		{
+			name:      "Jan 31 + 30 days = Mar 2",
+			issueDate: time.Date(2026, 1, 31, 0, 0, 0, 0, time.UTC),
+			days:      30,
+			expectedDue: time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC),
+		},
+		{
+			name:      "Feb 28 + 30 days = Mar 30",
+			issueDate: time.Date(2026, 2, 28, 0, 0, 0, 0, time.UTC),
+			days:      30,
+			expectedDue: time.Date(2026, 3, 30, 0, 0, 0, 0, time.UTC),
+		},
+		{
+			name:      "Dec 31 + 30 days = Jan 30 (next year)",
+			issueDate: time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC),
+			days:      30,
+			expectedDue: time.Date(2027, 1, 30, 0, 0, 0, 0, time.UTC),
+		},
+		{
+			name:      "Leap year Feb 28 + 1 day = Feb 29",
+			issueDate: time.Date(2028, 2, 28, 0, 0, 0, 0, time.UTC),
+			days:      1,
+			expectedDue: time.Date(2028, 2, 29, 0, 0, 0, 0, time.UTC),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			invoice := &models.Invoice{
+				IssueDate: tt.issueDate,
+			}
+
+			service.SetDueDate(invoice, tt.days)
+
+			if invoice.DueDate == nil {
+				t.Fatal("expected due date to be set")
+			}
+
+			if !invoice.DueDate.Equal(tt.expectedDue) {
+				t.Errorf("expected due date %v, got %v", tt.expectedDue, *invoice.DueDate)
+			}
+		})
+	}
+}
+
+func TestDate_YearTransitions(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	// Test behavior around year boundaries
+	tests := []struct {
+		name          string
+		issueDate     time.Time
+		days          int
+		expectedYear  int
+		expectedMonth int
+	}{
+		{
+			name:          "Dec 31 + 1 day = Jan 1 next year",
+			issueDate:     time.Date(2026, 12, 31, 23, 59, 59, 0, time.UTC),
+			days:          1,
+			expectedYear:  2027,
+			expectedMonth: 1,
+		},
+		{
+			name:          "Dec 15 + 30 days = Jan 14 next year",
+			issueDate:     time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC),
+			days:          30,
+			expectedYear:  2027,
+			expectedMonth: 1,
+		},
+		{
+			name:          "Nov 1 + 90 days = late January next year",
+			issueDate:     time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC),
+			days:          90,
+			expectedYear:  2027,
+			expectedMonth: 1,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			invoice := &models.Invoice{
+				IssueDate: tt.issueDate,
+			}
+
+			service.SetDueDate(invoice, tt.days)
+
+			if invoice.DueDate == nil {
+				t.Fatal("expected due date to be set")
+			}
+
+			if invoice.DueDate.Year() != tt.expectedYear {
+				t.Errorf("expected year %d, got %d", tt.expectedYear, invoice.DueDate.Year())
+			}
+			if int(invoice.DueDate.Month()) != tt.expectedMonth {
+				t.Errorf("expected month %d, got %d", tt.expectedMonth, invoice.DueDate.Month())
+			}
+		})
+	}
+}
+
+func TestDate_CreateInvoiceSetsIssueDate(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	beforeCreate := time.Now()
+	invoice := service.CreateInvoice("tenant_123", models.InvoiceDirectionOutbound, "user_456")
+	afterCreate := time.Now()
+
+	if invoice.IssueDate.IsZero() {
+		t.Error("expected IssueDate to be set on creation")
+	}
+
+	if invoice.IssueDate.Before(beforeCreate) || invoice.IssueDate.After(afterCreate) {
+		t.Errorf("expected IssueDate to be between %v and %v, got %v", beforeCreate, afterCreate, invoice.IssueDate)
+	}
+}
+
+func TestDate_CreateInvoiceNoDueDate(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	invoice := service.CreateInvoice("tenant_123", models.InvoiceDirectionOutbound, "user_456")
+
+	if invoice.DueDate != nil {
+		t.Error("expected DueDate to be nil on creation (user must set)")
+	}
+}
+
+func TestDate_InvoiceDatePersistence(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	// Test that InvoiceDate is properly preserved through validation
+	customDate := time.Date(2025, 12, 25, 0, 0, 0, 0, time.UTC)
+	invoice := createValidTestInvoice()
+	invoice.InvoiceDate = &customDate
+
+	// Validate should not modify InvoiceDate
+	errs := service.ValidateForSend(invoice)
+	if errs != nil {
+		t.Errorf("unexpected validation errors: %v", errs)
+	}
+
+	if invoice.InvoiceDate == nil {
+		t.Error("expected InvoiceDate to be preserved after validation")
+	}
+	if !invoice.InvoiceDate.Equal(customDate) {
+		t.Errorf("expected InvoiceDate %v, got %v", customDate, *invoice.InvoiceDate)
+	}
+}
+
+func TestDate_AllThreeDatesDifferent(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	// Edge case: all three dates are different (may occur in corrections)
+	issueDate := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
+	invoiceDate := time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC) // Backdated for accounting
+	dueDate := time.Date(2026, 2, 15, 0, 0, 0, 0, time.UTC)      // NET 30 from issue
+
+	invoice := createValidTestInvoice()
+	invoice.IssueDate = issueDate
+	invoice.InvoiceDate = &invoiceDate
+	invoice.DueDate = &dueDate
+
+	errs := service.ValidateForSend(invoice)
+	if errs != nil {
+		t.Errorf("expected no validation errors with all three dates different, got: %v", errs)
+	}
+
+	// Verify all dates are preserved
+	if !invoice.IssueDate.Equal(issueDate) {
+		t.Error("IssueDate was modified")
+	}
+	if invoice.InvoiceDate == nil || !invoice.InvoiceDate.Equal(invoiceDate) {
+		t.Error("InvoiceDate was not preserved")
+	}
+	if invoice.DueDate == nil || !invoice.DueDate.Equal(dueDate) {
+		t.Error("DueDate was not preserved")
+	}
+}
+
+func TestDate_CheckSendReadinessWithDates(t *testing.T) {
+	service := NewInvoiceServiceLite()
+
+	// Test that send readiness checks work correctly with various date states
+	tests := []struct {
+		name        string
+		setupInvoice func(*models.Invoice)
+		expectReady bool
+	}{
+		{
+			name: "all dates present",
+			setupInvoice: func(inv *models.Invoice) {
+				// Already set correctly in createValidTestInvoice
+			},
+			expectReady: true,
+		},
+		{
+			name: "missing due date",
+			setupInvoice: func(inv *models.Invoice) {
+				inv.DueDate = nil
+			},
+			expectReady: false,
+		},
+		{
+			name: "invoice date optional",
+			setupInvoice: func(inv *models.Invoice) {
+				inv.InvoiceDate = nil
+			},
+			expectReady: true,
+		},
+		{
+			name: "invoice date different from issue date",
+			setupInvoice: func(inv *models.Invoice) {
+				pastDate := inv.IssueDate.Add(-30 * 24 * time.Hour)
+				inv.InvoiceDate = &pastDate
+			},
+			expectReady: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			invoice := createValidTestInvoice()
+			tt.setupInvoice(invoice)
+
+			readiness := service.CheckSendReadiness(invoice, true)
+			if readiness.Ready != tt.expectReady {
+				t.Errorf("expected ready=%v, got %v. Reason: %s", tt.expectReady, readiness.Ready, readiness.Reason)
+			}
+		})
+	}
+}

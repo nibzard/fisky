@@ -757,7 +757,7 @@
       "title": "Generate payment report drafts from bank matches",
       "priority": 2,
       "status": "done",
-      "updated_at": "2026-01-21T00:05:26Z",
+      "updated_at": "2026-01-21T00:06:07Z",
       "files": [
         "src/internal/models/payment_match.go",
         "src/internal/service/payment_report.go",
@@ -872,7 +872,11 @@
       "id": "T063",
       "title": "Regression tests for invoice date vs issue date vs due date handling",
       "priority": 2,
-      "status": "todo"
+      "status": "done",
+      "updated_at": "2026-01-21T10:00:00Z",
+      "files": [
+        "src/internal/service/invoice_test.go"
+      ]
     },
     {
       "id": "T064",
