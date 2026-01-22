@@ -10,6 +10,36 @@ import (
 	"fisky/src/internal/compliance/evidence/models"
 )
 
+// EvidenceRepository is the interface for evidence persistence.
+type EvidenceRepository interface {
+	// Store saves evidence to the repository.
+	Store(evidence *models.Evidence) error
+
+	// Get retrieves evidence by ID.
+	Get(id string) (*models.Evidence, error)
+
+	// List retrieves evidence matching the given filter.
+	List(filter *models.EvidenceFilter) ([]*models.Evidence, error)
+
+	// ListByControl retrieves all evidence for a specific control.
+	ListByControl(controlID string) ([]*models.Evidence, error)
+
+	// Update updates an existing evidence record.
+	Update(evidence *models.Evidence) error
+
+	// Delete marks evidence as deleted (soft delete).
+	Delete(id string) error
+
+	// ListExpiring retrieves evidence expiring within the given duration.
+	ListExpiring(within time.Duration) ([]*models.Evidence, error)
+
+	// ListExpired retrieves evidence that has expired.
+	ListExpired() ([]*models.Evidence, error)
+
+	// ListNeedingReview retrieves evidence that needs periodic review.
+	ListNeedingReview() ([]*models.Evidence, error)
+}
+
 // PostgresEvidenceRepository implements EvidenceRepository for PostgreSQL.
 type PostgresEvidenceRepository struct {
 	db *sql.DB

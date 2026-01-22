@@ -182,11 +182,107 @@
       "title": "Fix validation explanation integration test setup",
       "priority": 4,
       "status": "done",
-      "details": "Changed integration test to fail loudly with t.Fatal() instead of skipping when ValidateForSend returns nil. Test now properly fails with descriptive error message if validation setup produces no errors.",
+      "details": "Changed integration test to fail loudly with t.Fatal() instead of skipping when ValidateForSend returns nil. Test now properly fails with descriptive error message if validation setup produces no errors.\\n\\nNote: No code changes needed in this iteration; the update is already present in src/internal/service/validation_explanation_test.go.\\n\\nTests: go test ./internal/service -run TestExplanationService_Integration (fails: duplicate errors in pkg/errors and unused import in pkg/storage).",
       "files": [
-        "src/internal/service/validation_explanation_test.go"
+        "src/internal/service/validation_explanation_test.go",
+        "to-do.json"
       ],
-      "updated_at": "2026-01-22T15:03:01Z"
+      "updated_at": "2026-01-22T15:09:07Z"
+    },
+    {
+      "id": "T091",
+      "title": "Fix evidence repository interface mismatch",
+      "priority": 1,
+      "status": "done",
+      "details": "Moved EvidenceRepository interface from models package to repo package for proper architectural ownership. The service already referenced repo.EvidenceRepository, so this aligns the interface declaration with its usage. The interface methods use models.Evidence and models.EvidenceFilter types, maintaining the separation of concerns.",
+      "files": [
+        "src/internal/compliance/evidence/repo/evidence.go",
+        "src/internal/compliance/evidence/models/evidence.go",
+        "to-do.json"
+      ],
+      "updated_at": "2026-01-22T15:17:01Z"
+    },
+    {
+      "id": "T092",
+      "title": "Resolve duplicate error identifiers in pkg/errors",
+      "priority": 1,
+      "status": "todo",
+      "details": "Multiple error names are redeclared across files (ErrOIBRequired/ErrOIBInvalid, ErrInvalidDateRange, ErrCertificateExpired, ErrInvoiceNotFound var vs type, KPDValidationError, ErrUserNotFound, ErrInvalidCredentials). Consolidate or rename and update call sites.",
+      "files": [
+        "src/pkg/errors/invoice.go",
+        "src/pkg/errors/customer.go",
+        "src/pkg/errors/export.go",
+        "src/pkg/errors/certificate.go",
+        "src/pkg/errors/catalog.go",
+        "src/pkg/errors/tenant.go",
+        "src/pkg/errors/auth.go"
+      ]
+    },
+    {
+      "id": "T093",
+      "title": "Remove unused models import in storage backend",
+      "priority": 2,
+      "status": "todo",
+      "details": "src/pkg/storage/storage.go imports internal/models but does not use it, failing go test. Remove or use it intentionally.",
+      "files": [
+        "src/pkg/storage/storage.go"
+      ]
+    },
+    {
+      "id": "T094",
+      "title": "Fix BankTransaction credit/debit helpers to respect Direction",
+      "priority": 2,
+      "status": "todo",
+      "details": "IsCredit/IsDebit currently fall back to amount sign even when Direction is explicitly set, causing test failures. Prefer Direction when present and handle zero amounts consistently.",
+      "files": [
+        "src/internal/models/bank.go",
+        "src/internal/models/bank_test.go"
+      ]
+    },
+    {
+      "id": "T095",
+      "title": "Resolve observability compile errors",
+      "priority": 2,
+      "status": "todo",
+      "details": "WithTenant is declared in both metrics and tracing, metrics.go imports context unused, and tracing.go defines an unused zero value in TraceOperationWithResult. Rename/consolidate helpers and clean imports.",
+      "files": [
+        "src/pkg/observability/metrics.go",
+        "src/pkg/observability/tracing.go"
+      ]
+    },
+    {
+      "id": "T096",
+      "title": "Update PDF renderer tests for payment model changes",
+      "priority": 3,
+      "status": "todo",
+      "details": "renderer_test.go uses Invoice.Payment and models.BankAccount fields that no longer exist. Align tests with PaymentTerms and PaymentBankAccount fields.",
+      "files": [
+        "src/pkg/pdf/renderer_test.go",
+        "src/internal/models/invoice.go"
+      ]
+    },
+    {
+      "id": "T097",
+      "title": "Fix HTTPAttrs duration test unit mismatch",
+      "priority": 3,
+      "status": "todo",
+      "details": "HTTPAttrs expects time.Duration but the test passes 150 (nanoseconds). Update the test to use 150*time.Millisecond or adjust helper semantics.",
+      "files": [
+        "src/pkg/logging/logger_test.go",
+        "src/pkg/logging/logger.go"
+      ]
+    },
+    {
+      "id": "T098",
+      "title": "Add missing logging/metrics in delivery and integration paths",
+      "priority": 4,
+      "status": "todo",
+      "details": "TODO placeholders remain for logging/metrics when idempotency mark fails (AS4), invoice update fails (outbound), and FINA SOAP timing is captured. Add structured logging and/or metric hooks.",
+      "files": [
+        "src/pkg/as4/client.go",
+        "src/internal/service/outbound.go",
+        "src/pkg/fina/client.go"
+      ]
     }
   ]
 }

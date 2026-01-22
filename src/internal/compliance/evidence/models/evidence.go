@@ -305,33 +305,3 @@ func (c *ControlStatus) CalculateComplianceScore() {
 	}
 	c.ComplianceScore = float64(c.ValidEvidence) / float64(c.TotalEvidence) * 100.0
 }
-
-// EvidenceRepository is the interface for evidence persistence.
-type EvidenceRepository interface {
-	// Store saves evidence to the repository.
-	Store(evidence *Evidence) error
-
-	// Get retrieves evidence by ID.
-	Get(id string) (*Evidence, error)
-
-	// List retrieves evidence matching the given filter.
-	List(filter *EvidenceFilter) ([]*Evidence, error)
-
-	// ListByControl retrieves all evidence for a specific control.
-	ListByControl(controlID string) ([]*Evidence, error)
-
-	// Update updates an existing evidence record.
-	Update(evidence *Evidence) error
-
-	// Delete marks evidence as deleted (soft delete).
-	Delete(id string) error
-
-	// ListExpiring retrieves evidence expiring within the given duration.
-	ListExpiring(within time.Duration) ([]*Evidence, error)
-
-	// ListExpired retrieves evidence that has expired.
-	ListExpired() ([]*Evidence, error)
-
-	// ListNeedingReview retrieves evidence that needs periodic review.
-	ListNeedingReview() ([]*Evidence, error)
-}
