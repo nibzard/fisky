@@ -1,6 +1,9 @@
 package models
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 // InboundMessage represents a received AS4 message containing an eRačun.
 // This model stores the raw AS4 message and extracted metadata for processing.
@@ -131,7 +134,7 @@ func CanTransitionInbound(from, to InboundStatus) bool {
 // TransitionInboundStatus updates the inbound status if the transition is allowed.
 func (m *InboundMessage) TransitionInboundStatus(next InboundStatus) error {
 	if !CanTransitionInbound(m.Status, next) {
-		return.Errorf("invalid inbound status transition: %s -> %s", m.Status, next)
+		return fmt.Errorf("invalid inbound status transition: %s -> %s", m.Status, next)
 	}
 
 	m.Status = next

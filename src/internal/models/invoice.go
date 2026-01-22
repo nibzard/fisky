@@ -188,7 +188,7 @@ type Payment struct {
 	Terms string `json:"terms,omitempty"`
 
 	// Bank account for payment
-	BankAccount BankAccount `json:"bank_account,omitempty"`
+	BankAccount PaymentBankAccount `json:"bank_account,omitempty"`
 
 	// Virtual account reference (used for payment matching in Croatia)
 	VirtualAccount string `json:"virtual_account,omitempty"`
@@ -197,8 +197,9 @@ type Payment struct {
 	Reference string `json:"reference,omitempty"`
 }
 
-// BankAccount represents bank account details
-type BankAccount struct {
+// PaymentBankAccount represents bank account details for invoice payment
+// This is distinct from models.BankAccount which is for tenant bank accounts
+type PaymentBankAccount struct {
 	IBAN          string `json:"iban,omitempty"`                     // IBAN
 	BIC           string `json:"bic,omitempty"`                      // BIC/SWIFT
 	AccountNumber string `json:"account_number,omitempty"`           // Local account number
