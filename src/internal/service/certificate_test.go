@@ -68,11 +68,7 @@ func (m *mockAuditSvc) LogWithState(_ context.Context, _ models.AuditAction, _, 
 
 // TestCertificateService_GetFiscalizationCertificate tests retrieving fiscalization certificates
 func TestCertificateService_GetFiscalizationCertificate(t *testing.T) {
-	// TODO: Set up test database and mock certificate repository
-	// This is a placeholder for the test structure
-
 	ctx := context.Background()
-	cfg := config.DefaultCertificateConfig()
 
 	tests := []struct {
 		name        string
@@ -158,26 +154,43 @@ func TestCertificateService_GetFiscalizationCertificate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cert := tt.setupCert()
+			repo := &mockCertRepo{cert: cert}
+			auditSvc := &mockAuditSvc{}
+			logger := logging.NewNoOpLogger()
+			cfg := config.DefaultCertificateConfig()
 
-			// Validate OIB requirement
-			if cfg.RequireOIBInDN && !cert.HasOIB() {
-				if tt.expectError != nil {
-					switch err := tt.expectError.(type) {
-					case *errors.ErrCertificateMissingOIB:
-						t.Logf("Expected ErrCertificateMissingOIB, got: cert.HasOIB()=%v", cert.HasOIB())
-					default:
-						t.Logf("Unexpected error type: %T", err)
-					}
+			svc := NewCertificateService(repo, auditSvc, cfg, logger)
+
+			gotCert, err := svc.GetFiscalizationCertificate(ctx, tt.tenantID)
+
+			if tt.expectError != nil {
+				if err == nil {
+					t.Errorf("expected error %T, got nil", tt.expectError)
+					return
 				}
-			}
-
-			// Validate key bits
-			if cert.KeyBits < cfg.MinKeyBits {
-				if tt.expectError != nil {
-					switch tt.expectError.(type) {
-					case *errors.ErrInsufficientKeyBits:
-						t.Logf("Expected ErrInsufficientKeyBits, got: KeyBits=%d, MinKeyBits=%d", cert.KeyBits, cfg.MinKeyBits)
+				// Check error type matches
+				switch tt.expectError.(type) {
+				case *errors.ErrCertificateMissingOIB:
+					if _, ok := err.(*errors.ErrCertificateMissingOIB); !ok {
+						t.Errorf("expected ErrCertificateMissingOIB, got %T: %v", err, err)
 					}
+				case *errors.ErrInsufficientKeyBits:
+					if _, ok := err.(*errors.ErrInsufficientKeyBits); !ok {
+						t.Errorf("expected ErrInsufficientKeyBits, got %T: %v", err, err)
+					}
+				default:
+					t.Errorf("unexpected error type: %T", tt.expectError)
+				}
+				if gotCert != nil {
+					t.Errorf("expected nil certificate on error, got %v", gotCert)
+				}
+			} else {
+				if err != nil {
+					t.Errorf("expected no error, got %T: %v", err, err)
+					return
+				}
+				if gotCert == nil {
+					t.Errorf("expected certificate, got nil")
 				}
 			}
 		})
