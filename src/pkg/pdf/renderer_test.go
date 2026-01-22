@@ -491,13 +491,13 @@ func TestRenderer_Render_MultipleVATCategories(t *testing.T) {
 	}
 
 	// Should include all three categories
-	if !contains(pdfStr, "S 25%%") {
+	if !contains(pdfStr, "S 25%") {
 		t.Errorf("PDF should show standard rate (S 25%%)")
 	}
-	if !contains(pdfStr, "Z 0%%") {
+	if !contains(pdfStr, "Z 0%") {
 		t.Errorf("PDF should show zero rate (Z 0%%)")
 	}
-	if !contains(pdfStr, "E 0%%") {
+	if !contains(pdfStr, "E 0%") {
 		t.Errorf("PDF should show exempt rate (E 0%%)")
 	}
 }
