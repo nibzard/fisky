@@ -223,23 +223,24 @@
       "title": "Remove unused models import in storage backend",
       "priority": 2,
       "status": "done",
-      "details": "Removed unused internal/models import from storage.go. The import was not used anywhere in the file.",
+      "details": "Removed unused internal/models import from storage.go. The import was not used anywhere in the file.\\n\\nNote: No code changes needed in this iteration; import already removed.",
       "files": [
         "src/pkg/storage/storage.go",
         "to-do.json"
       ],
-      "updated_at": "2026-01-22T15:28:38Z"
+      "updated_at": "2026-01-22T15:30:11Z"
     },
     {
       "id": "T094",
       "title": "Fix BankTransaction credit/debit helpers to respect Direction",
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "details": "IsCredit/IsDebit currently fall back to amount sign even when Direction is explicitly set, causing test failures. Prefer Direction when present and handle zero amounts consistently.",
       "files": [
         "src/internal/models/bank.go",
         "src/internal/models/bank_test.go"
-      ]
+      ],
+      "updated_at": "2026-01-22T15:31:01Z"
     },
     {
       "id": "T095",

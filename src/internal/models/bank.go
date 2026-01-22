@@ -150,13 +150,21 @@ type BankTransaction struct {
 }
 
 // IsCredit returns true if this is a credit (inflow) transaction.
+// Prefers explicit Direction when set, falls back to amount sign.
 func (t *BankTransaction) IsCredit() bool {
-	return t.Direction == "credit" || t.Amount > 0
+	if t.Direction != "" {
+		return t.Direction == "credit"
+	}
+	return t.Amount > 0
 }
 
 // IsDebit returns true if this is a debit (outflow) transaction.
+// Prefers explicit Direction when set, falls back to amount sign.
 func (t *BankTransaction) IsDebit() bool {
-	return t.Direction == "debit" || t.Amount < 0
+	if t.Direction != "" {
+		return t.Direction == "debit"
+	}
+	return t.Amount < 0
 }
 
 // GetAmount returns the absolute value of the transaction amount.
