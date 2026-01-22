@@ -120,19 +120,19 @@ func IsErrB2GMessageRejected(err error) bool {
 // ErrB2GInvalidInvoice is returned when the invoice XML is invalid
 type ErrB2GInvalidInvoice struct {
 	SupplierInvoiceID string
-	Errors            []string
+	ValidationErrors  []string
 }
 
 func (e *ErrB2GInvalidInvoice) Error() string {
-	if len(e.Errors) == 1 {
-		return fmt.Sprintf("B2G invoice %s is invalid: %s", e.SupplierInvoiceID, e.Errors[0])
+	if len(e.ValidationErrors) == 1 {
+		return fmt.Sprintf("B2G invoice %s is invalid: %s", e.SupplierInvoiceID, e.ValidationErrors[0])
 	}
-	return fmt.Sprintf("B2G invoice %s is invalid: %d errors", e.SupplierInvoiceID, len(e.Errors))
+	return fmt.Sprintf("B2G invoice %s is invalid: %d errors", e.SupplierInvoiceID, len(e.ValidationErrors))
 }
 
 // Errors returns the list of errors
 func (e *ErrB2GInvalidInvoice) Errors() []string {
-	return e.Errors
+	return e.ValidationErrors
 }
 
 // IsErrB2GInvalidInvoice checks if an error is ErrB2GInvalidInvoice

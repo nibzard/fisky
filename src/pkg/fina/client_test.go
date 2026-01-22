@@ -394,7 +394,7 @@ func TestB2GErrorCreation(t *testing.T) {
 	t.Run("ErrB2GInvalidInvoice", func(t *testing.T) {
 		err := &apperrors.ErrB2GInvalidInvoice{
 			SupplierInvoiceID: "INV-001",
-			Errors:            []string{"Missing buyer OIB", "Invalid VAT amount"},
+			ValidationErrors:  []string{"Missing buyer OIB", "Invalid VAT amount"},
 		}
 		if !strings.Contains(err.Error(), "INV-001") {
 			t.Errorf("error message should contain invoice ID: %v", err)

@@ -48,9 +48,11 @@
       "status": "done",
       "details": "pkg/errors references New/NewBusinessError/registerError/ErrorCode* without base definitions, breaking builds across packages. Add the shared Error type, error codes, constructors, and registry used by the package-level errors.",
       "files": [
-        "src/pkg/errors"
+        "src/pkg/errors/b2g.go",
+        "src/pkg/fina/client_test.go",
+        "to-do.json"
       ],
-      "updated_at": "2026-01-22T18:11:27Z"
+      "updated_at": "2026-01-22T18:20:55Z"
     },
     {
       "id": "T063",
