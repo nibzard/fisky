@@ -63,19 +63,23 @@
       "status": "done",
       "details": "Replaced jsonNewDecoder stub with proper encoding/json implementation. Added encoding/json and io imports, removed stub jsonDecoder/jsonReader types. Now /admin/participants can properly decode JSON payloads.",
       "files": [
-        "src/pkg/mps/server.go"
+        "src/pkg/mps/server.go",
+        "to-do.json"
       ],
-      "updated_at": "2026-01-22T12:38:50Z"
+      "updated_at": "2026-01-22T12:39:12Z"
     },
     {
       "id": "T082",
       "title": "Implement AMS publish flow in MPS server",
       "priority": 2,
-      "status": "todo",
-      "details": "performAMSRegistration is a placeholder. Integrate with DNS update or Porezna registration API, handle failures/timeouts, and surface publish status.",
+      "status": "done",
+      "details": "Implemented AMS registration flow via configurable HTTP endpoint, with payload building, response handling, and context timeouts. Registration worker now starts on demand, PublishToAMS and admin registration use context deadlines, and publish status updates reflect success or pending responses. Added tests for publish payloads and timeout behavior. Tests: go test ./pkg/mps.",
       "files": [
-        "src/pkg/mps/server.go"
-      ]
+        "src/pkg/mps/server.go",
+        "src/pkg/mps/server_test.go",
+        "to-do.json"
+      ],
+      "updated_at": "2026-01-22T12:52:26Z"
     },
     {
       "id": "T083",

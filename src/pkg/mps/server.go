@@ -1,12 +1,14 @@
 package mps
 
 import (
+	"bytes"
 	"context"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -24,6 +26,12 @@ type ServerConfig struct {
 
 	// Environment is the target environment (demo or prod)
 	Environment string
+
+	// AMSRegistrationEndpoint is the AMS registration API endpoint
+	AMSRegistrationEndpoint string
+
+	// AMSRequestTimeout is the timeout for AMS registration calls
+	AMSRequestTimeout time.Duration
 
 	// ReadTimeout is the maximum duration for reading the entire request
 	ReadTimeout time.Duration
@@ -44,20 +52,22 @@ type ServerConfig struct {
 // DefaultServerConfig returns the default configuration for the MPS server
 func DefaultServerConfig() *ServerConfig {
 	return &ServerConfig{
-		Environment:  "prod",
-		ReadTimeout:  10 * time.Second,
-		WriteTimeout: 10 * time.Second,
-		IdleTimeout:  60 * time.Second,
+		Environment:       "prod",
+		AMSRequestTimeout: 10 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 }
 
 // DemoServerConfig returns the configuration for demo/testing environment
 func DemoServerConfig() *ServerConfig {
 	return &ServerConfig{
-		Environment:  "demo",
-		ReadTimeout:  5 * time.Second,
-		WriteTimeout: 5 * time.Second,
-		IdleTimeout:  30 * time.Second,
+		Environment:       "demo",
+		AMSRequestTimeout: 5 * time.Second,
+		ReadTimeout:       5 * time.Second,
+		WriteTimeout:      5 * time.Second,
+		IdleTimeout:       30 * time.Second,
 	}
 }
 
@@ -100,18 +110,18 @@ type ParticipantMetadata struct {
 
 // SMPServiceMetadata is the root element for SMP metadata response
 type SMPServiceMetadata struct {
-	XMLName  xml.Name `xml:"SignedServiceMetadata"`
-	XMLNS    string   `xml:"xmlns,attr"`
-	XMLNSXsi string   `xml:"xmlns xsi,attr"`
-	XMLNSSh  string   `xml:"xmlns ds,attr"`
+	XMLName         xml.Name               `xml:"SignedServiceMetadata"`
+	XMLNS           string                 `xml:"xmlns,attr"`
+	XMLNSXsi        string                 `xml:"xmlns xsi,attr"`
+	XMLNSSh         string                 `xml:"xmlns ds,attr"`
 	ServiceMetadata ServiceMetadataContent `xml:"ServiceMetadata"`
 }
 
 // ServiceMetadataContent contains the actual service metadata
 type ServiceMetadataContent struct {
-	XMLName             xml.Name              `xml:"ServiceMetadata"`
-	ServiceInformation  ServiceInfo           `xml:"ServiceInformation"`
-	ServiceMetadataList ServiceMetadataList   `xml:"ServiceMetadataList"`
+	XMLName             xml.Name            `xml:"ServiceMetadata"`
+	ServiceInformation  ServiceInfo         `xml:"ServiceInformation"`
+	ServiceMetadataList ServiceMetadataList `xml:"ServiceMetadataList"`
 }
 
 // ServiceInfo contains information about the service
@@ -124,29 +134,29 @@ type ServiceInfo struct {
 
 // ServiceMetadataList contains the list of service metadata
 type ServiceMetadataList struct {
-	XMLName            xml.Name        `xml:"ServiceMetadataList"`
-	ServiceMetadataRef []ServiceRef    `xml:"ServiceMetadataReference"`
+	XMLName            xml.Name     `xml:"ServiceMetadataList"`
+	ServiceMetadataRef []ServiceRef `xml:"ServiceMetadataReference"`
 }
 
 // ServiceRef is a reference to a service metadata
 type ServiceRef struct {
-	XMLName         xml.Name `xml:"ServiceMetadataReference"`
-	Href            string   `xml:"href,attr"`
-	IsVersionOf     string   `xml:"isVersionOf,omitempty"`
-	Version         string   `xml:"version,omitempty"`
+	XMLName     xml.Name `xml:"ServiceMetadataReference"`
+	Href        string   `xml:"href,attr"`
+	IsVersionOf string   `xml:"isVersionOf,omitempty"`
+	Version     string   `xml:"version,omitempty"`
 }
 
 // SMPServiceMetadataDetail is the detailed service metadata response
 type SMPServiceMetadataDetail struct {
-	XMLName             xml.Name           `xml:"SignedServiceMetadata"`
-	ServiceMetadata     ServiceDetail      `xml:"ServiceMetadata"`
+	XMLName         xml.Name      `xml:"SignedServiceMetadata"`
+	ServiceMetadata ServiceDetail `xml:"ServiceMetadata"`
 }
 
 // ServiceDetail contains detailed service information
 type ServiceDetail struct {
-	XMLName             xml.Name           `xml:"ServiceMetadata"`
-	ServiceInformation  ServiceInfo        `xml:"ServiceInformation"`
-	ProcessList         ProcessList        `xml:"ProcessList"`
+	XMLName            xml.Name    `xml:"ServiceMetadata"`
+	ServiceInformation ServiceInfo `xml:"ServiceInformation"`
+	ProcessList        ProcessList `xml:"ProcessList"`
 }
 
 // ProcessList contains a list of business processes
@@ -157,17 +167,17 @@ type ProcessList struct {
 
 // Process represents a business process
 type Process struct {
-	ProcessIdentifier string    `xml:"processIdentifier,attr"`
+	ProcessIdentifier string     `xml:"processIdentifier,attr"`
 	ServiceEndpoint   []Endpoint `xml:"ServiceEndpoint"`
 }
 
 // Endpoint represents a service endpoint
 type Endpoint struct {
-	XMLName             xml.Name     `xml:"ServiceEndpoint"`
-	TransportProfile    string       `xml:"transportProfile,attr"`
-	EndpointReference   string       `xml:"EndpointReference"`
-	RequireBusinessInfoSignatures bool `xml:"requireBusinessInfoSignatures,attr"`
-	Extension           EndpointExtension `xml:"Extension"`
+	XMLName                       xml.Name          `xml:"ServiceEndpoint"`
+	TransportProfile              string            `xml:"transportProfile,attr"`
+	EndpointReference             string            `xml:"EndpointReference"`
+	RequireBusinessInfoSignatures bool              `xml:"requireBusinessInfoSignatures,attr"`
+	Extension                     EndpointExtension `xml:"Extension"`
 }
 
 // EndpointExtension contains Croatian-specific extensions for OIB information
@@ -180,12 +190,14 @@ type EndpointExtension struct {
 // Server is an MPS (Metadata Publishing Service) server
 // for serving participant metadata and handling AMS registration
 type Server struct {
-	mu             sync.RWMutex
-	config         *ServerConfig
-	httpServer     *http.Server
-	participants   map[string]*ParticipantMetadata
-	registrationCh chan RegistrationRequest
-	logger         *log.Logger
+	mu               sync.RWMutex
+	config           *ServerConfig
+	httpServer       *http.Server
+	participants     map[string]*ParticipantMetadata
+	registrationCh   chan RegistrationRequest
+	registrationOnce sync.Once
+	amsHTTPClient    *http.Client
+	logger           *log.Logger
 }
 
 // RegistrationRequest represents a request to register/update metadata with AMS
@@ -193,6 +205,7 @@ type RegistrationRequest struct {
 	ParticipantOIB string
 	Metadata       *ParticipantMetadata
 	ResultCh       chan RegistrationResult
+	Context        context.Context
 }
 
 // RegistrationResult represents the result of an AMS registration
@@ -202,17 +215,47 @@ type RegistrationResult struct {
 	Published bool
 }
 
+type amsPublishRequest struct {
+	ParticipantIdentifier string   `json:"participant_identifier"`
+	ParticipantOIB        string   `json:"participant_oib"`
+	AccessPointOIB        string   `json:"access_point_oib"`
+	MetadataURL           string   `json:"metadata_url"`
+	EndpointURL           string   `json:"endpoint_url"`
+	TransportProfile      string   `json:"transport_profile"`
+	RequiresCertificate   bool     `json:"requires_certificate"`
+	SupportedProfiles     []string `json:"supported_profiles,omitempty"`
+	Environment           string   `json:"environment"`
+}
+
+type amsPublishResponse struct {
+	Published *bool  `json:"published"`
+	Message   string `json:"message,omitempty"`
+}
+
 // NewServer creates a new MPS server with the given configuration
 func NewServer(config *ServerConfig) *Server {
 	if config == nil {
 		config = DefaultServerConfig()
 	}
+	if config.AMSRequestTimeout == 0 {
+		config.AMSRequestTimeout = 10 * time.Second
+	}
+	amsHTTPClient := &http.Client{
+		Timeout: config.AMSRequestTimeout,
+	}
 	return &Server{
 		config:         config,
 		participants:   make(map[string]*ParticipantMetadata),
 		registrationCh: make(chan RegistrationRequest, 100),
+		amsHTTPClient:  amsHTTPClient,
 		logger:         log.Default(),
 	}
+}
+
+func (s *Server) startRegistrationWorker() {
+	s.registrationOnce.Do(func() {
+		go s.registrationWorker()
+	})
 }
 
 // Start starts the MPS server
@@ -236,7 +279,7 @@ func (s *Server) Start(addr string) error {
 	}
 
 	// Start AMS registration worker in background
-	go s.registrationWorker()
+	s.startRegistrationWorker()
 
 	s.logger.Printf("MPS server starting on %s", addr)
 	return s.httpServer.ListenAndServe()
@@ -262,7 +305,7 @@ func (s *Server) StartWithContext(ctx context.Context, addr string) error {
 	s.mu.Unlock()
 
 	// Start AMS registration worker in background
-	go s.registrationWorker()
+	s.startRegistrationWorker()
 
 	// Start server in a goroutine
 	errCh := make(chan error, 1)
@@ -309,20 +352,171 @@ func (s *Server) registrationWorker() {
 
 // performAMSRegistration performs the actual AMS registration
 func (s *Server) performAMSRegistration(req RegistrationRequest) RegistrationResult {
-	// TODO: Implement actual AMS registration via DNS update or via Porezna's registration API
-	// This is a placeholder implementation
+	if req.Metadata == nil {
+		return RegistrationResult{
+			Success: false,
+			Error:   fmt.Errorf("metadata is required for AMS registration"),
+		}
+	}
 
-	// Simulate registration
-	req.Metadata.IsPublished = true
+	s.mu.Lock()
+	if strings.TrimSpace(req.Metadata.ParticipantOIB) == "" {
+		s.mu.Unlock()
+		return RegistrationResult{
+			Success: false,
+			Error:   fmt.Errorf("participant OIB is required for AMS registration"),
+		}
+	}
+	if strings.TrimSpace(req.Metadata.AccessPointOIB) == "" {
+		req.Metadata.AccessPointOIB = req.Metadata.ParticipantOIB
+	}
+	if strings.TrimSpace(req.Metadata.EndpointURL) == "" {
+		s.mu.Unlock()
+		return RegistrationResult{
+			Success: false,
+			Error:   fmt.Errorf("endpoint URL is required for AMS registration"),
+		}
+	}
+	if strings.TrimSpace(req.Metadata.TransportProfile) == "" {
+		req.Metadata.TransportProfile = "urn:ces:eu:trns:transport:as4"
+	}
+	if strings.TrimSpace(req.Metadata.ParticipantIdentifier) == "" {
+		req.Metadata.ParticipantIdentifier = BuildParticipantIdentifier(req.Metadata.ParticipantOIB, "9934")
+	}
+
+	metadataCopy := *req.Metadata
+	baseURL := s.config.BaseURL
+	amsEndpoint := s.config.AMSRegistrationEndpoint
+	env := s.config.Environment
+	amsTimeout := s.config.AMSRequestTimeout
+	s.mu.Unlock()
+
+	if strings.TrimSpace(baseURL) == "" {
+		return RegistrationResult{
+			Success: false,
+			Error:   fmt.Errorf("base URL is required for AMS registration"),
+		}
+	}
+	if strings.TrimSpace(amsEndpoint) == "" {
+		return RegistrationResult{
+			Success: false,
+			Error:   fmt.Errorf("AMS registration endpoint is not configured"),
+		}
+	}
+
+	ctx := req.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if amsTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, amsTimeout)
+		defer cancel()
+	}
+
+	payload := amsPublishRequest{
+		ParticipantIdentifier: metadataCopy.ParticipantIdentifier,
+		ParticipantOIB:        metadataCopy.ParticipantOIB,
+		AccessPointOIB:        metadataCopy.AccessPointOIB,
+		MetadataURL:           buildMetadataURL(baseURL, metadataCopy.ParticipantIdentifier),
+		EndpointURL:           metadataCopy.EndpointURL,
+		TransportProfile:      metadataCopy.TransportProfile,
+		RequiresCertificate:   metadataCopy.RequiresCertificate,
+		SupportedProfiles:     metadataCopy.SupportedProfiles,
+		Environment:           env,
+	}
+
+	published, message, err := s.publishToAMS(ctx, amsEndpoint, payload)
+	if err != nil {
+		s.logger.Printf("AMS registration failed for OIB %s: %v", metadataCopy.ParticipantOIB, err)
+		return RegistrationResult{
+			Success:   false,
+			Error:     err,
+			Published: false,
+		}
+	}
+
 	now := time.Now()
-	req.Metadata.PublishedAt = &now
+	s.mu.Lock()
+	req.Metadata.IsPublished = published
+	if published {
+		req.Metadata.PublishedAt = &now
+	} else {
+		req.Metadata.PublishedAt = nil
+	}
+	req.Metadata.UpdatedAt = now
+	s.mu.Unlock()
 
-	s.logger.Printf("AMS registration completed for OIB: %s", req.ParticipantOIB)
+	if published {
+		s.logger.Printf("AMS registration published for OIB: %s", metadataCopy.ParticipantOIB)
+	} else {
+		if message == "" {
+			message = "publication pending"
+		}
+		s.logger.Printf("AMS registration accepted for OIB %s: %s", metadataCopy.ParticipantOIB, message)
+	}
 
 	return RegistrationResult{
 		Success:   true,
-		Published: true,
+		Published: published,
 	}
+}
+
+func (s *Server) publishToAMS(ctx context.Context, endpoint string, payload amsPublishRequest) (bool, string, error) {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return false, "", fmt.Errorf("failed to build AMS registration payload: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return false, "", fmt.Errorf("failed to build AMS registration request: %w", err)
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := s.amsHTTPClient.Do(req)
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+			return false, "", fmt.Errorf("AMS registration timeout: %w", err)
+		}
+		return false, "", fmt.Errorf("AMS registration request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return false, "", fmt.Errorf("failed to read AMS registration response: %w", err)
+	}
+
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		bodyText := strings.TrimSpace(string(respBody))
+		if bodyText == "" {
+			bodyText = resp.Status
+		}
+		return false, "", fmt.Errorf("AMS registration failed: %s", bodyText)
+	}
+
+	var publishResp amsPublishResponse
+	published := true
+	message := ""
+	if len(respBody) > 0 {
+		if err := json.Unmarshal(respBody, &publishResp); err == nil {
+			if publishResp.Published != nil {
+				published = *publishResp.Published
+			} else if resp.StatusCode == http.StatusAccepted {
+				published = false
+			}
+			message = publishResp.Message
+		} else if resp.StatusCode == http.StatusAccepted {
+			published = false
+		}
+	} else if resp.StatusCode == http.StatusAccepted {
+		published = false
+	}
+
+	return published, message, nil
 }
 
 // handleRoot handles the root endpoint
@@ -497,25 +691,33 @@ func (s *Server) registerParticipant(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 
 	// Queue AMS registration
+	s.startRegistrationWorker()
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
 	resultCh := make(chan RegistrationResult, 1)
 	s.registrationCh <- RegistrationRequest{
 		ParticipantOIB: metadata.ParticipantOIB,
 		Metadata:       &metadata,
 		ResultCh:       resultCh,
+		Context:        ctx,
 	}
 
 	// Wait for registration result (with timeout)
 	select {
 	case result := <-resultCh:
 		if result.Success {
+			message := "Participant registered and published to AMS"
+			if !result.Published {
+				message = "Participant registered; AMS publication pending"
+			}
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusCreated)
-			fmt.Fprintf(w, `{"success":true,"message":"Participant registered and published to AMS","participant_oib":"%s","published":%t}`,
-				metadata.ParticipantOIB, result.Published)
+			fmt.Fprintf(w, `{"success":true,"message":"%s","participant_oib":"%s","published":%t}`,
+				message, metadata.ParticipantOIB, result.Published)
 		} else {
 			http.Error(w, fmt.Sprintf("Registration failed: %v", result.Error), http.StatusInternalServerError)
 		}
-	case <-time.After(30 * time.Second):
+	case <-ctx.Done():
 		http.Error(w, "Registration timeout", http.StatusGatewayTimeout)
 	}
 }
@@ -539,7 +741,7 @@ func (s *Server) buildSMPMetadata(metadata *ParticipantMetadata) SMPServiceMetad
 		ServiceMetadata: ServiceMetadataContent{
 			ServiceInformation: ServiceInfo{
 				ParticipantIdentifier: metadata.ParticipantIdentifier,
-				ServiceGroup:         metadata.EndpointURL,
+				ServiceGroup:          metadata.EndpointURL,
 			},
 			ServiceMetadataList: ServiceMetadataList{
 				ServiceMetadataRef: []ServiceRef{
@@ -558,7 +760,7 @@ func (s *Server) buildSMPMetadataDetail(metadata *ParticipantMetadata) SMPServic
 		ServiceMetadata: ServiceDetail{
 			ServiceInformation: ServiceInfo{
 				ParticipantIdentifier: metadata.ParticipantIdentifier,
-				ServiceGroup:         metadata.EndpointURL,
+				ServiceGroup:          metadata.EndpointURL,
 			},
 			ProcessList: ProcessList{
 				Process: []Process{
@@ -566,8 +768,8 @@ func (s *Server) buildSMPMetadataDetail(metadata *ParticipantMetadata) SMPServic
 						ProcessIdentifier: "urn:cen.eu:en16931:2017",
 						ServiceEndpoint: []Endpoint{
 							{
-								TransportProfile:           metadata.TransportProfile,
-								EndpointReference:          metadata.EndpointURL,
+								TransportProfile:              metadata.TransportProfile,
+								EndpointReference:             metadata.EndpointURL,
 								RequireBusinessInfoSignatures: metadata.RequiresCertificate,
 								Extension: EndpointExtension{
 									ParticipantOIB: metadata.ParticipantOIB,
@@ -627,11 +829,21 @@ func (s *Server) PublishToAMS(oib string, timeout time.Duration) error {
 	}
 
 	// Queue AMS registration
+	if timeout <= 0 {
+		timeout = s.config.AMSRequestTimeout
+		if timeout <= 0 {
+			timeout = 30 * time.Second
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	s.startRegistrationWorker()
 	resultCh := make(chan RegistrationResult, 1)
 	s.registrationCh <- RegistrationRequest{
 		ParticipantOIB: oib,
 		Metadata:       metadata,
 		ResultCh:       resultCh,
+		Context:        ctx,
 	}
 
 	// Wait for registration result
@@ -641,7 +853,7 @@ func (s *Server) PublishToAMS(oib string, timeout time.Duration) error {
 			return result.Error
 		}
 		return nil
-	case <-time.After(timeout):
+	case <-ctx.Done():
 		return fmt.Errorf("AMS registration timeout")
 	}
 }
@@ -708,9 +920,14 @@ func BuildParticipantIdentifier(oib string, code string) string {
 	return fmt.Sprintf("iso6523-actorid-upis::%s:%s", code, oib)
 }
 
+func buildMetadataURL(baseURL, participantID string) string {
+	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	return fmt.Sprintf("%s/metadata/%s", baseURL, participantID)
+}
+
 // GenerateMetadataURL generates the full metadata URL for a participant
 func (s *Server) GenerateMetadataURL(participantID string) string {
-	return fmt.Sprintf("%s/metadata/%s", s.config.BaseURL, participantID)
+	return buildMetadataURL(s.config.BaseURL, participantID)
 }
 
 // GetLocalIP returns the local IP address that can be used for the server's base URL

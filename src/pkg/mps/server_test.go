@@ -2,6 +2,7 @@ package mps
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -97,12 +98,12 @@ func TestServer_RegisterParticipant(t *testing.T) {
 	server.SetBaseURL("https://mps.example.com")
 
 	metadata := &ParticipantMetadata{
-		ParticipantOIB:     "12345678901",
-		AccessPointOIB:     "98765432109",
-		EndpointURL:        "https://as4.example.com",
+		ParticipantOIB:      "12345678901",
+		AccessPointOIB:      "98765432109",
+		EndpointURL:         "https://as4.example.com",
 		RequiresCertificate: true,
-		SupportedProfiles:  []string{"urn:cen.eu:en16931:2017"},
-		TransportProfile:   "urn:ces:eu:trns:transport:as4",
+		SupportedProfiles:   []string{"urn:cen.eu:en16931:2017"},
+		TransportProfile:    "urn:ces:eu:trns:transport:as4",
 	}
 
 	err := server.RegisterParticipant(metadata)
@@ -296,9 +297,9 @@ func TestServer_handleMetadata(t *testing.T) {
 	server.SetBaseURL("https://mps.example.com")
 
 	metadata := &ParticipantMetadata{
-		ParticipantOIB: "12345678901",
-		AccessPointOIB: "98765432109",
-		EndpointURL:    "https://as4.example.com",
+		ParticipantOIB:   "12345678901",
+		AccessPointOIB:   "98765432109",
+		EndpointURL:      "https://as4.example.com",
 		TransportProfile: "urn:ces:eu:trns:transport:as4",
 	}
 	server.RegisterParticipant(metadata)
@@ -394,7 +395,21 @@ func TestServer_handleMetadataWrongMethod(t *testing.T) {
 }
 
 func TestServer_PublishToAMS(t *testing.T) {
-	server := NewServer(DemoServerConfig())
+	payloadCh := make(chan amsPublishRequest, 1)
+	amsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload amsPublishRequest
+		_ = json.NewDecoder(r.Body).Decode(&payload)
+		payloadCh <- payload
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"published":true}`))
+	}))
+	defer amsServer.Close()
+
+	config := DemoServerConfig()
+	config.BaseURL = "https://mps.example.com"
+	config.AMSRegistrationEndpoint = amsServer.URL
+	server := NewServer(config)
 
 	metadata := &ParticipantMetadata{
 		ParticipantOIB: "12345678901",
@@ -416,6 +431,26 @@ func TestServer_PublishToAMS(t *testing.T) {
 	if stored.PublishedAt == nil {
 		t.Error("expected PublishedAt to be set")
 	}
+
+	select {
+	case payload := <-payloadCh:
+		expectedID := "iso6523-actorid-upis::9934:12345678901"
+		if payload.ParticipantIdentifier != expectedID {
+			t.Errorf("expected participant identifier '%s', got '%s'", expectedID, payload.ParticipantIdentifier)
+		}
+		expectedMetadataURL := "https://mps.example.com/metadata/" + expectedID
+		if payload.MetadataURL != expectedMetadataURL {
+			t.Errorf("expected metadata URL '%s', got '%s'", expectedMetadataURL, payload.MetadataURL)
+		}
+		if payload.AccessPointOIB != "12345678901" {
+			t.Errorf("expected AccessPointOIB to default to participant OIB, got '%s'", payload.AccessPointOIB)
+		}
+		if payload.Environment != "demo" {
+			t.Errorf("expected environment 'demo', got '%s'", payload.Environment)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("did not receive AMS publish payload")
+	}
 }
 
 func TestServer_PublishToAMSNotFound(t *testing.T) {
@@ -428,7 +463,18 @@ func TestServer_PublishToAMSNotFound(t *testing.T) {
 }
 
 func TestServer_PublishToAMSTimeout(t *testing.T) {
-	server := NewServer(DemoServerConfig())
+	amsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(200 * time.Millisecond)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"published":true}`))
+	}))
+	defer amsServer.Close()
+
+	config := DemoServerConfig()
+	config.BaseURL = "https://mps.example.com"
+	config.AMSRegistrationEndpoint = amsServer.URL
+	server := NewServer(config)
 
 	metadata := &ParticipantMetadata{
 		ParticipantOIB: "12345678901",
@@ -436,10 +482,15 @@ func TestServer_PublishToAMSTimeout(t *testing.T) {
 	}
 	server.RegisterParticipant(metadata)
 
-	// Use a very short timeout that will expire before the mock registration completes
-	err := server.PublishToAMS("12345678901", 1*time.Nanosecond)
+	// Use a short timeout that will expire before the mock registration completes
+	err := server.PublishToAMS("12345678901", 50*time.Millisecond)
 	if err == nil {
 		t.Error("expected timeout error")
+	}
+
+	stored, _ := server.GetParticipant("12345678901")
+	if stored.IsPublished {
+		t.Error("expected participant to remain unpublished on timeout")
 	}
 }
 
@@ -473,9 +524,9 @@ func TestServer_StartWithContextShutdown(t *testing.T) {
 
 func TestBuildParticipantIdentifier(t *testing.T) {
 	tests := []struct {
-		oib         string
-		code        string
-		expected    string
+		oib      string
+		code     string
+		expected string
 	}{
 		{
 			oib:      "12345678901",
@@ -561,9 +612,9 @@ func TestServer_buildSMPMetadata(t *testing.T) {
 	server := NewServer(config)
 
 	metadata := &ParticipantMetadata{
-		ParticipantOIB:    "12345678901",
-		AccessPointOIB:    "98765432109",
-		EndpointURL:       "https://as4.example.com",
+		ParticipantOIB:        "12345678901",
+		AccessPointOIB:        "98765432109",
+		EndpointURL:           "https://as4.example.com",
 		ParticipantIdentifier: "iso6523-actorid-upis::9934:12345678901",
 	}
 
@@ -583,11 +634,11 @@ func TestServer_buildSMPMetadataDetail(t *testing.T) {
 	server := NewServer(config)
 
 	metadata := &ParticipantMetadata{
-		ParticipantOIB:     "12345678901",
-		AccessPointOIB:     "98765432109",
-		EndpointURL:        "https://as4.example.com",
-		TransportProfile:   "urn:ces:eu:trns:transport:as4",
-		RequiresCertificate: true,
+		ParticipantOIB:        "12345678901",
+		AccessPointOIB:        "98765432109",
+		EndpointURL:           "https://as4.example.com",
+		TransportProfile:      "urn:ces:eu:trns:transport:as4",
+		RequiresCertificate:   true,
 		ParticipantIdentifier: "iso6523-actorid-upis::9934:12345678901",
 	}
 
