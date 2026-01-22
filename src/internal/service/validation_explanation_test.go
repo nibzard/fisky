@@ -639,7 +639,7 @@ func TestExplanationService_Integration(t *testing.T) {
 	validationErrors := invoiceService.ValidateForSend(invoice)
 
 	if validationErrors == nil {
-		t.Skip("No validation errors - test setup issue")
+		t.Fatal("Expected validation errors from empty invoice, but got none - this indicates a test setup or validation logic issue")
 	}
 
 	// Explain the errors
