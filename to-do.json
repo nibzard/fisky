@@ -40,6 +40,48 @@
         "src/internal/service/outbound.go"
       ],
       "updated_at": "2026-01-22T16:54:34Z"
+    },
+    {
+      "id": "T062",
+      "title": "Implement core error types/helpers in pkg/errors",
+      "priority": 1,
+      "status": "done",
+      "details": "pkg/errors references New/NewBusinessError/registerError/ErrorCode* without base definitions, breaking builds across packages. Add the shared Error type, error codes, constructors, and registry used by the package-level errors.",
+      "files": [
+        "src/pkg/errors"
+      ],
+      "updated_at": "2026-01-22T18:11:27Z"
+    },
+    {
+      "id": "T063",
+      "title": "Fix MockEvidenceStorage callbacks to pass context",
+      "priority": 2,
+      "status": "todo",
+      "details": "evidence_test.go calls retrieveFunc/deleteFunc without ctx, but the mock signatures require context; update the mock methods to pass ctx through.",
+      "files": [
+        "src/internal/compliance/evidence/service/evidence_test.go"
+      ]
+    },
+    {
+      "id": "T064",
+      "title": "Align HTTPAttrs duration units in logging tests",
+      "priority": 3,
+      "status": "todo",
+      "details": "HTTPAttrs takes time.Duration, but logger_test passes an untyped 150 (150ns). Update the test to use 150*time.Millisecond (or adjust HTTPAttrs semantics) so duration_ms matches expectations.",
+      "files": [
+        "src/pkg/logging/logger_test.go",
+        "src/pkg/logging/logger.go"
+      ]
+    },
+    {
+      "id": "T065",
+      "title": "Use or remove unused SOAP headers in AS4 MIME builder",
+      "priority": 2,
+      "status": "todo",
+      "details": "as4/client.go declares a headers map in buildAS4Message but never uses it, which will trigger a compile error once pkg/errors is fixed. Either apply the headers via CreatePart or drop the unused map.",
+      "files": [
+        "src/pkg/as4/client.go"
+      ]
     }
   ]
 }
