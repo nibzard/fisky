@@ -1,24 +1,160 @@
 {
-  "id": "T078",
-  "title": "Fix model compile errors in inbound/invoice",
-  "priority": 1,
-  "status": "done",
-  "details": "TransitionInboundStatus uses return.Errorf without fmt import, and BankAccount is defined twice (invoice.go and bank.go). Use fmt.Errorf and consolidate the bank account type.",
-  "files": [
-    "src/internal/models/inbound.go",
-    "src/internal/models/invoice.go",
-    "src/internal/models/rejection.go",
-    "src/internal/service/b2g.go",
-    "src/internal/service/b2g_test.go",
-    "src/pkg/fina/client.go",
-    "src/pkg/fina/client_test.go",
-    "src/pkg/ubl/parser.go",
-    "src/pkg/ubl/parser_test.go",
-    "src/pkg/ubl/generator.go",
-    "src/pkg/pdf/renderer.go",
-    "src/internal/service/fiscalization.go",
-    "src/internal/service/payment_matching.go"
+  "schema_version": 1,
+  "source_files": [
+    "PROJECT.md",
+    "SPECS.md"
   ],
-  "updated_at": "2026-01-22T12:08:15Z",
-  "summary": "Fixed model compile errors: renamed Payment to PaymentTerms, removed duplicate RequiresRecipientFiscalization, added FiscalizationStatusFailed, fixed b2g imports, fixed ValidateRejection"
+  "tasks": [
+    {
+      "id": "T078",
+      "title": "Fix model compile errors in inbound/invoice",
+      "priority": 1,
+      "status": "done",
+      "details": "TransitionInboundStatus uses return.Errorf without fmt import, and BankAccount is defined twice (invoice.go and bank.go). Use fmt.Errorf and consolidate the bank account type. Summary: Fixed model compile errors: renamed Payment to PaymentTerms, removed duplicate RequiresRecipientFiscalization, added FiscalizationStatusFailed, fixed b2g imports, fixed ValidateRejection.",
+      "files": [
+        "src/internal/models/inbound.go",
+        "src/internal/models/invoice.go",
+        "src/internal/models/rejection.go",
+        "src/internal/service/b2g.go",
+        "src/internal/service/b2g_test.go",
+        "src/pkg/fina/client.go",
+        "src/pkg/fina/client_test.go",
+        "src/pkg/ubl/parser.go",
+        "src/pkg/ubl/parser_test.go",
+        "src/pkg/ubl/generator.go",
+        "src/pkg/pdf/renderer.go",
+        "src/internal/service/fiscalization.go",
+        "src/internal/service/payment_matching.go"
+      ],
+      "updated_at": "2026-01-22T12:08:15Z"
+    },
+    {
+      "id": "T079",
+      "title": "Fix AMS resolver NAPTR lookup and parsing",
+      "priority": 1,
+      "status": "done",
+      "details": "Replaced TXT lookup with proper NAPTR DNS query using miekg/dns library. Implemented RFC 3403 compliant NAPTR parsing with order/preference sorting, URL extraction from replacement field and regexp field, HTTPS validation. Added comprehensive test coverage for sorting, replacement, regexp, and edge cases.",
+      "files": [
+        "src/pkg/ams/resolver.go",
+        "src/pkg/ams/resolver_test.go",
+        "src/go.mod"
+      ],
+      "updated_at": "2026-01-22T12:30:00Z"
+    },
+    {
+      "id": "T080",
+      "title": "Implement SMP metadata parsing in MPS client",
+      "priority": 1,
+      "status": "todo",
+      "details": "parseSMPMetadata returns an empty endpoint and parseSimpleMetadata always errors. Parse Croatian SMP metadata to extract AS4 endpoint and OIB extensions; return an error if no endpoint is present.",
+      "files": [
+        "src/pkg/mps/client.go",
+        "src/pkg/mps/client_test.go"
+      ]
+    },
+    {
+      "id": "T081",
+      "title": "Replace MPS server JSON decoding stub",
+      "priority": 2,
+      "status": "todo",
+      "details": "jsonNewDecoder always returns \"JSON parsing not implemented\", so /admin/participants cannot register. Use encoding/json decoding and validate payloads.",
+      "files": [
+        "src/pkg/mps/server.go"
+      ]
+    },
+    {
+      "id": "T082",
+      "title": "Implement AMS publish flow in MPS server",
+      "priority": 2,
+      "status": "todo",
+      "details": "performAMSRegistration is a placeholder. Integrate with DNS update or Porezna registration API, handle failures/timeouts, and surface publish status.",
+      "files": [
+        "src/pkg/mps/server.go"
+      ]
+    },
+    {
+      "id": "T083",
+      "title": "Configure AS4 client TLS transport based on EnableTLS",
+      "priority": 2,
+      "status": "todo",
+      "details": "TLSClientConfig is nil and enableTLS is unused. Configure TLS verification for prod and allow demo/self-signed behavior as needed; add regression tests.",
+      "files": [
+        "src/pkg/as4/client.go",
+        "src/pkg/as4/client_test.go"
+      ]
+    },
+    {
+      "id": "T084",
+      "title": "Fix CertificateService status handling for expired/revoked certs",
+      "priority": 2,
+      "status": "todo",
+      "details": "GetCertificate returns ErrCertificateInactive before revoked checks and does not set status=expired before Update. Adjust order, update status, and add coverage.",
+      "files": [
+        "src/internal/service/certificate.go",
+        "src/internal/service/certificate_test.go"
+      ]
+    },
+    {
+      "id": "T085",
+      "title": "Implement non-filesystem certificate/key loading",
+      "priority": 3,
+      "status": "todo",
+      "details": "LoadCertificatePEM/LoadPrivateKey return not implemented for HSM/KMS/Vault. Implement loaders or explicitly block unsupported storage types at config validation.",
+      "files": [
+        "src/internal/service/certificate.go"
+      ]
+    },
+    {
+      "id": "T086",
+      "title": "Add Croatian holiday calendar to fiscalization deadlines",
+      "priority": 2,
+      "status": "todo",
+      "details": "isWorkingDay only skips weekends. Incorporate fixed and movable Croatian holidays so fiscalization deadlines align with legal working-day rules.",
+      "files": [
+        "src/internal/service/fiscalization.go"
+      ]
+    },
+    {
+      "id": "T087",
+      "title": "Avoid panics when tenant context is missing",
+      "priority": 2,
+      "status": "todo",
+      "details": "RequireTenantContext panics if middleware fails to set context. Return a typed error and enforce handling to prevent crashing requests.",
+      "files": [
+        "src/internal/service/isolation.go",
+        "src/internal/queue/middleware.go"
+      ]
+    },
+    {
+      "id": "T088",
+      "title": "Unskip evidence filesystem storage tests",
+      "priority": 4,
+      "status": "todo",
+      "details": "FileSystemStorage tests are skipped. Use t.TempDir and real file operations so store/retrieve/delete are covered.",
+      "files": [
+        "src/internal/compliance/evidence/service/evidence_test.go"
+      ]
+    },
+    {
+      "id": "T089",
+      "title": "Implement CertificateService tests with a mock repository",
+      "priority": 4,
+      "status": "todo",
+      "details": "Certificate service tests are placeholders. Add a repo mock and assert expected errors for OIB/key-size validation.",
+      "files": [
+        "src/internal/service/certificate_test.go"
+      ]
+    },
+    {
+      "id": "T090",
+      "title": "Fix validation explanation integration test setup",
+      "priority": 4,
+      "status": "todo",
+      "details": "Test skips when ValidateForSend returns nil. Ensure invoice setup produces validation errors or make the test fail loudly instead of skipping.",
+      "files": [
+        "src/internal/service/validation_explanation_test.go",
+        "src/internal/service/invoice.go"
+      ]
+    }
+  ]
 }

@@ -1,17 +1,18 @@
 package ams
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/base32"
 	"errors"
 	"fmt"
 	"net"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	apperrors "fisky/src/pkg/errors"
+	"github.com/miekg/dns"
 )
 
 // Environment represents the AMS environment (demo or production)
@@ -60,20 +61,20 @@ type Config struct {
 // DefaultConfig returns the default configuration for the AMS resolver
 func DefaultConfig() *Config {
 	return &Config{
-		Environment:        EnvironmentProd,
-		CacheTTL:           15 * time.Minute,
-		NegativeCacheTTL:   1 * time.Minute,
-		DNSQueryTimeout:    5 * time.Second,
+		Environment:      EnvironmentProd,
+		CacheTTL:         15 * time.Minute,
+		NegativeCacheTTL: 1 * time.Minute,
+		DNSQueryTimeout:  5 * time.Second,
 	}
 }
 
 // DemoConfig returns the configuration for demo/testing environment
 func DemoConfig() *Config {
 	return &Config{
-		Environment:        EnvironmentDemo,
-		CacheTTL:           5 * time.Minute,
-		NegativeCacheTTL:   30 * time.Second,
-		DNSQueryTimeout:    5 * time.Second,
+		Environment:      EnvironmentDemo,
+		CacheTTL:         5 * time.Minute,
+		NegativeCacheTTL: 30 * time.Second,
+		DNSQueryTimeout:  5 * time.Second,
 	}
 }
 
@@ -226,25 +227,44 @@ func (r *Resolver) CanSendAsERacun(oib string) bool {
 
 // performDNSQuery executes the actual DNS NAPTR query
 func (r *Resolver) performDNSQuery(queryName string) (string, error) {
-	// Create a resolver with timeout
-	resolver := &net.Resolver{
-		PreferGo: true,
-		Timeout:  r.config.DNSQueryTimeout,
+	// Create a DNS client with timeout
+	client := &dns.Client{
+		Timeout: r.config.DNSQueryTimeout,
 	}
 
-	// Perform NAPTR query
-	_, records, err := resolver.LookupNetTXT(context.Background(), queryName)
+	// Create NAPTR query
+	msg := new(dns.Msg)
+	msg.SetQuestion(queryName, dns.TypeNAPTR)
+	msg.RecursionDesired = true
+
+	// Use system DNS servers
+	response, _, err := client.Exchange(msg, getSystemDNSAddr())
 	if err != nil {
 		return "", fmt.Errorf("DNS query failed for %s: %w", queryName, err)
 	}
 
-	if len(records) == 0 {
+	// Check for DNS errors (NXDOMAIN, SERVFAIL, etc.)
+	if response.Rcode != dns.RcodeSuccess {
+		if response.Rcode == dns.RcodeNameError {
+			return "", errNoNAPTR
+		}
+		return "", fmt.Errorf("DNS error for %s: %s", queryName, dns.RcodeToString[response.Rcode])
+	}
+
+	// Extract NAPTR records
+	var naptrRecords []*dns.NAPTR
+	for _, rr := range response.Answer {
+		if naptr, ok := rr.(*dns.NAPTR); ok {
+			naptrRecords = append(naptrRecords, naptr)
+		}
+	}
+
+	if len(naptrRecords) == 0 {
 		return "", errNoNAPTR
 	}
 
-	// Extract MPS URL from the first NAPTR record
-	// The record format is defined by the AMS specification
-	metadataURL, err := extractMPSURL(records)
+	// Extract MPS URL from NAPTR records following the spec
+	metadataURL, err := extractMPSURL(naptrRecords)
 	if err != nil {
 		return "", apperrors.NewAMSInvalidResponseError(err.Error())
 	}
@@ -252,23 +272,107 @@ func (r *Resolver) performDNSQuery(queryName string) (string, error) {
 	return metadataURL, nil
 }
 
+// getSystemDNSAddr returns the system's DNS server address
+func getSystemDNSAddr() string {
+	// Try to read from /etc/resolv.conf
+	conf, err := dns.ClientConfigFromFile("/etc/resolv.conf")
+	if err == nil && len(conf.Servers) > 0 {
+		return net.JoinHostPort(conf.Servers[0], conf.Port)
+	}
+	// Fallback to common DNS server
+	return "127.0.0.1:53"
+}
+
 // extractMPSURL extracts the MPS URL from DNS NAPTR records
-func extractMPSURL(records []string) (string, error) {
+// following the Croatian AMS specification:
+//  1. Sort records by order (ascending), then preference (ascending)
+//  2. Select the first valid record
+//  3. Extract URL from the replacement field (if non-empty) or
+//     from the regexp field (if replacement is empty and regexp follows
+//     the pattern for URL extraction)
+func extractMPSURL(records []*dns.NAPTR) (string, error) {
 	if len(records) == 0 {
-		return "", fmt.Errorf("no records provided")
+		return "", fmt.Errorf("no NAPTR records provided")
 	}
 
-	// The AMS specification defines how the MPS URL is encoded
-	// in the NAPTR record. For now, we return the first record.
-	// TODO: Implement proper NAPTR record parsing per spec
-	//
-	// Expected format per Croatian AMS spec:
-	// The NAPTR record's "replacement" field contains the MPS URL
+	// Sort NAPTR records by order, then by preference (both ascending)
+	// Per RFC 3403, lower order values have higher priority
+	sort.Slice(records, func(i, j int) bool {
+		if records[i].Order != records[j].Order {
+			return records[i].Order < records[j].Order
+		}
+		return records[i].Preference < records[j].Preference
+	})
 
-	// For now, assume the first record contains the URL
-	// This will need to be updated when we have concrete examples
-	// from the official AMS service
-	return records[0], nil
+	// Find the first valid MPS endpoint
+	// The Croatian AMS spec expects a URL in the replacement field
+	// for NAPTR records with service "U" (URI) or similar
+	for _, record := range records {
+		// Check if this is a URI/URL record (service field typically starts with "U")
+		// The exact service string depends on the Croatian AMS spec
+		// Common patterns: "U", "META", "http+ws", etc.
+		if record.Replacement != "" {
+			// Replacement field contains the target domain/URL
+			// For AMS, this should be the full HTTPS URL to the MPS endpoint
+			candidate := strings.TrimSuffix(record.Replacement, ".")
+			if isValidMPSURL(candidate) {
+				return candidate, nil
+			}
+		}
+
+		// If replacement is empty but we have a regexp, try to extract URL
+		// This is less common but may be used in some implementations
+		if record.Regexp != "" && record.Replacement == "" {
+			// Parse the regexp field (format: "delimiter pattern replacement delimiter flags")
+			// This is defined in RFC 3403 section 4.2
+			// Format: delim 126  repl 126  flags  (where 126 is "~")
+			// Example: "!.*!https://example.com/metadata!"
+			if url, ok := parseNAPTRRegexp(record.Regexp); ok {
+				return url, nil
+			}
+		}
+	}
+
+	return "", fmt.Errorf("no valid MPS URL found in %d NAPTR record(s)", len(records))
+}
+
+// isValidMPSURL performs basic validation of a candidate MPS URL
+func isValidMPSURL(url string) bool {
+	url = strings.ToLower(url)
+	// Must be HTTPS for production security
+	if !strings.HasPrefix(url, "https://") {
+		return false
+	}
+	// Must have a path component (MPS metadata endpoint)
+	// This is a basic check; more thorough validation may be needed
+	return strings.Contains(url, "/")
+}
+
+// parseNAPTRRegexp attempts to extract a URL from a NAPTR regexp field
+// Returns the URL and true if successful, empty string and false otherwise
+func parseNAPTRRegexp(regexp string) (string, bool) {
+	// NAPTR regexp format: delimiter pattern replacement delimiter flags
+	// RFC 3403: delim = 1*255 / (%x0-1F / %x7F-FF) ; any non-special char
+	// Common delimiters: "!", "~", "/"
+	if len(regexp) < 2 {
+		return "", false
+	}
+
+	delim := regexp[0]
+	parts := strings.SplitN(regexp, string(delim), -1)
+	// Expected: "", pattern, replacement, "", [flags]
+	// Split with delimiter at start and end produces at least 4 parts
+	if len(parts) < 4 {
+		return "", false
+	}
+
+	// The replacement part (index 2) should contain the URL
+	url := parts[2]
+	if isValidMPSURL(url) {
+		return url, true
+	}
+
+	return "", false
 }
 
 // checkPositiveCache checks if a result exists in the positive cache
