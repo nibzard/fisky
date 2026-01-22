@@ -120,6 +120,12 @@ func (s *OutboundService) SendInvoice(ctx context.Context, invoice *models.Invoi
 			return result, fmt.Errorf("recipient not deliverable: %s", deliverability.Reason)
 		}
 	}
+	// Verify we have the required deliverability information
+	if deliverability == nil || deliverability.ASEndpoint == "" {
+		result.Error = "delivery service or AS4 endpoint not available"
+		result.Status = models.DeliveryStatusDraft
+		return result, fmt.Errorf("delivery service or AS4 endpoint not available: configuration error")
+	}
 
 	// Generate UBL XML
 	var payload []byte

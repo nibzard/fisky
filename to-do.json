@@ -6,287 +6,36 @@
   ],
   "tasks": [
     {
-      "id": "T078",
-      "title": "Fix model compile errors in inbound/invoice",
+      "id": "T059",
+      "title": "Handle missing delivery service or AS4 endpoint in outbound send",
       "priority": 1,
       "status": "done",
-      "details": "TransitionInboundStatus uses return.Errorf without fmt import, and BankAccount is defined twice (invoice.go and bank.go). Use fmt.Errorf and consolidate the bank account type. Summary: Fixed model compile errors: renamed Payment to PaymentTerms, removed duplicate RequiresRecipientFiscalization, added FiscalizationStatusFailed, fixed b2g imports, fixed ValidateRejection.",
+      "details": "SendInvoice builds the AS4 request from deliverability.ASEndpoint even when deliveryService is nil; add an explicit guard and return a configuration error when deliverability or endpoint is missing to avoid nil pointer panics.",
       "files": [
-        "src/internal/models/inbound.go",
-        "src/internal/models/invoice.go",
-        "src/internal/models/rejection.go",
-        "src/internal/service/b2g.go",
-        "src/internal/service/b2g_test.go",
-        "src/pkg/fina/client.go",
-        "src/pkg/fina/client_test.go",
-        "src/pkg/ubl/parser.go",
-        "src/pkg/ubl/parser_test.go",
-        "src/pkg/ubl/generator.go",
-        "src/pkg/pdf/renderer.go",
-        "src/internal/service/fiscalization.go",
-        "src/internal/service/payment_matching.go"
+        "src/internal/service/outbound.go"
       ],
-      "updated_at": "2026-01-22T12:08:15Z"
+      "updated_at": "2026-01-22T15:53:45Z"
     },
     {
-      "id": "T079",
-      "title": "Fix AMS resolver NAPTR lookup and parsing",
-      "priority": 1,
-      "status": "done",
-      "details": "Replaced TXT lookup with proper NAPTR DNS query using miekg/dns library. Implemented RFC 3403 compliant NAPTR parsing with order/preference sorting, URL extraction from replacement field and regexp field, HTTPS validation. Added comprehensive test coverage for sorting, replacement, regexp, and edge cases.\n\nNote: No code changes needed in this iteration; implementation already present, so commit skipped.",
-      "files": [
-        "src/go.mod",
-        "src/pkg/ams/resolver.go",
-        "src/pkg/ams/resolver_test.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T12:27:14Z"
-    },
-    {
-      "id": "T080",
-      "title": "Implement SMP metadata parsing in MPS client",
-      "priority": 1,
-      "status": "done",
-      "details": "Implemented parseSMPMetadata to extract AS4 endpoint and OIB extensions from Croatian SMP metadata. Removed duplicate type definitions (ProcessList, Process, Endpoint) that were also defined in server.go. parseSMPMetadata now properly parses the ProcessList/Process/ServiceEndpoint structure and extracts the EndpointReference URL and ParticipantOIB/AccessPointOIB from Extension elements. Returns error if no endpoint is present. parseSimpleMetadata enhanced as fallback for simpler XML formats. Added comprehensive test coverage for different OIB scenarios.\n\nNote: No code changes needed in this iteration; implementation already present. Validation: go test ./pkg/mps (fails: TestServer_PublishToAMS: AMS registration timeout).",
-      "files": [
-        "src/pkg/mps/client.go",
-        "src/pkg/mps/client_test.go",
-        "src/pkg/mps/routing_test.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T12:36:26Z"
-    },
-    {
-      "id": "T081",
-      "title": "Replace MPS server JSON decoding stub",
+      "id": "T060",
+      "title": "Fix histogram snapshot deadlock and percentile reporting",
       "priority": 2,
-      "status": "done",
-      "details": "Replaced jsonNewDecoder stub with proper encoding/json implementation. Added encoding/json and io imports, removed stub jsonDecoder/jsonReader types. Now /admin/participants can properly decode JSON payloads.",
-      "files": [
-        "src/pkg/mps/server.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T12:39:12Z"
-    },
-    {
-      "id": "T082",
-      "title": "Implement AMS publish flow in MPS server",
-      "priority": 2,
-      "status": "done",
-      "details": "Implemented AMS registration flow via configurable HTTP endpoint, with payload building, response handling, and context timeouts. Registration worker now starts on demand, PublishToAMS and admin registration use context deadlines, and publish status updates reflect success or pending responses. Added tests for publish payloads and timeout behavior. Tests: go test ./pkg/mps.",
-      "files": [
-        "src/pkg/mps/server.go",
-        "src/pkg/mps/server_test.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T12:53:04Z"
-    },
-    {
-      "id": "T083",
-      "title": "Configure AS4 client TLS transport based on EnableTLS",
-      "priority": 2,
-      "status": "done",
-      "details": "Implemented buildTLSConfig function that configures TLS transport based on EnableTLS flag. When EnableTLS is true (production), uses strict TLS verification with TLS 1.2 minimum. When EnableTLS is false (demo/self-signed), allows insecure connections with InsecureSkipVerify. Added crypto/tls import. Added regression tests: TestClientTLSConfig, TestClientEnableTLSFlagStored, TestBuildTLSConfig covering both production and demo modes.\n\nNote: No code changes needed in this iteration; implementation already present.",
-      "files": [
-        "src/pkg/as4/client.go",
-        "src/pkg/as4/client_test.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T13:01:19Z"
-    },
-    {
-      "id": "T084",
-      "title": "Fix CertificateService status handling for expired/revoked certs",
-      "priority": 2,
-      "status": "done",
-      "details": "Fixed GetCertificate status handling order: now checks revoked before general status check, updates status to expired before returning error, and properly returns specific errors. Added mock repository and comprehensive test coverage for expired, revoked, pending, not-yet-valid, and active certificate scenarios.",
-      "files": [
-        "src/internal/service/certificate.go",
-        "src/internal/service/certificate_monitor.go",
-        "src/internal/service/certificate_monitor_test.go",
-        "src/internal/service/certificate_test.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T13:16:37Z"
-    },
-    {
-      "id": "T085",
-      "title": "Implement non-filesystem certificate/key loading",
-      "priority": 3,
-      "status": "done",
-      "details": "Added ErrCertificateStorageNotSupported error. Updated LoadCertificatePEM and LoadPrivateKey to return this error for HSM/KMS/Vault storage instead of \"not yet implemented\". Added Validate() method to CertificateConfig that explicitly blocks unsupported storage types at config validation. Added comprehensive test coverage.",
-      "files": [
-        "src/internal/config/certificate.go",
-        "src/internal/config/certificate_test.go",
-        "src/internal/service/certificate.go",
-        "src/internal/service/certificate_test.go",
-        "src/pkg/errors/certificate.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T14:50:57Z"
-    },
-    {
-      "id": "T086",
-      "title": "Add Croatian holiday calendar to fiscalization deadlines",
-      "priority": 2,
-      "status": "done",
-      "details": "Implemented Croatian holiday calendar for fiscalization deadlines. Added isCroatianHoliday function covering all 14 national holidays (8 fixed + 2 variable Easter-based + 4 year-dependent). Fixed holidays: Jan 1 (New Year), Jan 6 (Epiphany), May 1 (Labour Day), May 30/Jun 8 (Statehood Day - date varies by constitutional amendment), Jun 22 (Anti-Fascist Struggle Day), Aug 5 (Victory Day), Aug 15 (Assumption), Oct 8 (Independence Day), Nov 1 (All Saints), Dec 25-26 (Christmas). Variable holidays: Easter Monday (calculated via Anonymous Gregorian algorithm) and Corpus Christi (60 days post-Easter). Added comprehensive tests covering all holiday types, Statehood Day transition (2024→2025), Easter calculation verification, and working day calculation with holiday skip.",
-      "files": [
-        "src/internal/service/fiscalization.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T14:29:33Z"
-    },
-    {
-      "id": "T087",
-      "title": "Avoid panics when tenant context is missing",
-      "priority": 2,
-      "status": "done",
-      "details": "Replaced RequireTenantContext panic with ErrMissingTenantContext, propagated errors through isolation checks and role helpers, updated tenant admin guard and tests. Tests: go test ./internal/service (fails: duplicate error declarations in pkg/errors and unused import in pkg/storage).",
-      "files": [
-        "src/internal/service/isolation.go",
-        "src/internal/service/isolation_test.go",
-        "src/internal/service/security_test.go",
-        "src/internal/service/tenant.go",
-        "src/pkg/errors/tenant.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T14:45:49Z"
-    },
-    {
-      "id": "T088",
-      "title": "Unskip evidence filesystem storage tests",
-      "priority": 4,
-      "status": "done",
-      "details": "Unskipped FileSystemStorage tests using t.TempDir and real file operations for store/retrieve/delete. go test ./internal/compliance/evidence/service fails: repo.EvidenceRepository undefined in evidence.go (pre-existing build issue).",
-      "files": [
-        "src/internal/compliance/evidence/service/evidence_test.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T14:55:30Z"
-    },
-    {
-      "id": "T089",
-      "title": "Implement CertificateService tests with a mock repository",
-      "priority": 4,
-      "status": "done",
-      "details": "Tests already fully implemented with mockCertRepo and proper assertions for GetFiscalizationCertificate. Verified gofmt OK. Build fails due to pre-existing duplicate error declarations in pkg/errors (not related to this task).\\n\\nNote: No code changes needed in this iteration; commit skipped.",
-      "files": [
-        "src/internal/service/certificate_test.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T15:02:20Z"
-    },
-    {
-      "id": "T090",
-      "title": "Fix validation explanation integration test setup",
-      "priority": 4,
-      "status": "done",
-      "details": "Changed integration test to fail loudly with t.Fatal() instead of skipping when ValidateForSend returns nil. Test now properly fails with descriptive error message if validation setup produces no errors.\\n\\nNote: No code changes needed in this iteration; the update is already present in src/internal/service/validation_explanation_test.go.\\n\\nTests: go test ./internal/service -run TestExplanationService_Integration (fails: duplicate errors in pkg/errors and unused import in pkg/storage).",
-      "files": [
-        "src/internal/service/validation_explanation_test.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T15:09:07Z"
-    },
-    {
-      "id": "T091",
-      "title": "Fix evidence repository interface mismatch",
-      "priority": 1,
-      "status": "done",
-      "details": "Moved EvidenceRepository interface from models package to repo package for proper architectural ownership. The service already referenced repo.EvidenceRepository, so this aligns the interface declaration with its usage. The interface methods use models.Evidence and models.EvidenceFilter types, maintaining the separation of concerns.",
-      "files": [
-        "src/internal/compliance/evidence/models/evidence.go",
-        "src/internal/compliance/evidence/repo/evidence.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T15:17:48Z"
-    },
-    {
-      "id": "T092",
-      "title": "Resolve duplicate error identifiers in pkg/errors",
-      "priority": 1,
-      "status": "done",
-      "details": "Removed duplicate error identifiers in pkg/errors and aligned repo/tests to use typed errors.\\n\\nTests: go test ./pkg/errors (fails: undefined NewBusinessError/New in pkg/errors/audit.go/bank.go).",
-      "files": [
-        "src/internal/repo/user.go",
-        "src/internal/service/payment_matching_test.go",
-        "src/pkg/errors/catalog.go",
-        "src/pkg/errors/invoice.go",
-        "src/pkg/errors/tenant.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T15:28:03Z"
-    },
-    {
-      "id": "T093",
-      "title": "Remove unused models import in storage backend",
-      "priority": 2,
-      "status": "done",
-      "details": "Removed unused internal/models import from storage.go. The import was not used anywhere in the file.\\n\\nNote: No code changes needed in this iteration; import already removed.",
-      "files": [
-        "src/pkg/storage/storage.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T15:30:11Z"
-    },
-    {
-      "id": "T094",
-      "title": "Fix BankTransaction credit/debit helpers to respect Direction",
-      "priority": 2,
-      "status": "done",
-      "details": "Verified IsCredit/IsDebit prefer explicit Direction and treat zero amounts as neither credit nor debit. No code changes required; existing implementation already satisfies behavior. Tests: go test ./internal/models -run TestBankTransaction. Commit skipped.",
-      "files": [
-        "src/internal/models/bank.go",
-        "src/internal/models/bank_test.go",
-        "to-do.json"
-      ],
-      "updated_at": "2026-01-22T15:35:30Z"
-    },
-    {
-      "id": "T095",
-      "title": "Resolve observability compile errors",
-      "priority": 2,
-      "status": "done",
-      "details": "Renamed WithTenant to WithTenantTags in metrics.go to resolve duplicate declaration with tracing.go. Removed unused context import from metrics.go. Removed unused zero variable from TraceOperationWithResult in tracing.go.",
-      "files": [
-        "src/pkg/observability/metrics.go",
-        "src/pkg/observability/tracing.go"
-      ],
-      "updated_at": "2026-01-22T15:36:50Z"
-    },
-    {
-      "id": "T096",
-      "title": "Update PDF renderer tests for payment model changes",
-      "priority": 3,
-      "status": "done",
-      "details": "Updated renderer_test.go to use PaymentTerms instead of Payment and PaymentBankAccount instead of BankAccount. Fixed percent escaping in test format strings. Tests: go test ./pkg/pdf (5/6 pass, 1 pre-existing VAT format test failure unrelated to payment model changes).",
-      "files": [
-        "src/pkg/pdf/renderer_test.go"
-      ],
-      "updated_at": 1769096290.601426
-    },
-    {
-      "id": "T097",
-      "title": "Fix HTTPAttrs duration test unit mismatch",
-      "priority": 3,
       "status": "todo",
-      "details": "HTTPAttrs expects time.Duration but the test passes 150 (nanoseconds). Update the test to use 150*time.Millisecond or adjust helper semantics.",
+      "details": "Histogram.GetSnapshot locks the histogram and calls GetAverage (which re-locks), causing a deadlock. Compute average and P50/P95/P99 inside one lock (or drop percentiles if not needed).",
       "files": [
-        "src/pkg/logging/logger_test.go",
-        "src/pkg/logging/logger.go"
+        "src/pkg/observability/metrics.go"
       ]
     },
     {
-      "id": "T098",
-      "title": "Add missing logging/metrics in delivery and integration paths",
-      "priority": 4,
+      "id": "T061",
+      "title": "Add structured logging/metrics for outbound send and SOAP calls",
+      "priority": 3,
       "status": "todo",
-      "details": "TODO placeholders remain for logging/metrics when idempotency mark fails (AS4), invoice update fails (outbound), and FINA SOAP timing is captured. Add structured logging and/or metric hooks.",
+      "details": "Record SOAP call duration and failures in the FINA client, log idempotency mark errors in the AS4 client, and log invoice update failures after send to improve operational visibility.",
       "files": [
+        "src/pkg/fina/client.go",
         "src/pkg/as4/client.go",
-        "src/internal/service/outbound.go",
-        "src/pkg/fina/client.go"
+        "src/internal/service/outbound.go"
       ]
     }
   ]
