@@ -79,18 +79,19 @@
         "src/pkg/mps/server_test.go",
         "to-do.json"
       ],
-      "updated_at": "2026-01-22T12:52:26Z"
+      "updated_at": "2026-01-22T12:53:04Z"
     },
     {
       "id": "T083",
       "title": "Configure AS4 client TLS transport based on EnableTLS",
       "priority": 2,
-      "status": "todo",
-      "details": "TLSClientConfig is nil and enableTLS is unused. Configure TLS verification for prod and allow demo/self-signed behavior as needed; add regression tests.",
+      "status": "done",
+      "details": "Implemented buildTLSConfig function that configures TLS transport based on EnableTLS flag. When EnableTLS is true (production), uses strict TLS verification with TLS 1.2 minimum. When EnableTLS is false (demo/self-signed), allows insecure connections with InsecureSkipVerify. Added crypto/tls import. Added regression tests: TestClientTLSConfig, TestClientEnableTLSFlagStored, TestBuildTLSConfig covering both production and demo modes.",
       "files": [
         "src/pkg/as4/client.go",
         "src/pkg/as4/client_test.go"
-      ]
+      ],
+      "updated_at": "2026-01-22T12:56:02Z"
     },
     {
       "id": "T084",

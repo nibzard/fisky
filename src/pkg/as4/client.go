@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -21,17 +22,17 @@ import (
 // Client handles AS4 message submission to the Domibus gateway.
 // It implements the Croatia eRačun-AS4 profile based on CEF eDelivery AS4 v1.15.
 type Client struct {
-	httpClient      *http.Client
-	domibusURL      string
-	gatewayID       string // Our access point identifier
-	gatewayOIB      string // Our OIB for signing context
-	enableTLS       bool
-	requestTimeout  time.Duration
+	httpClient       *http.Client
+	domibusURL       string
+	gatewayID        string // Our access point identifier
+	gatewayOIB       string // Our OIB for signing context
+	enableTLS        bool
+	requestTimeout   time.Duration
 	idempotencyStore IdempotencyStore
-	maxRetries      int
-	retryBaseDelay  time.Duration
-	retryMaxDelay   time.Duration
-	residencyPolicy *compliance.ResidencyPolicy
+	maxRetries       int
+	retryBaseDelay   time.Duration
+	retryMaxDelay    time.Duration
+	residencyPolicy  *compliance.ResidencyPolicy
 }
 
 // Config holds the AS4 client configuration
@@ -116,20 +117,39 @@ func NewClient(cfg *Config) (*Client, error) {
 		httpClient: &http.Client{
 			Timeout: timeout,
 			Transport: &http.Transport{
-				TLSClientConfig: nil, // TODO: Configure TLS based on cfg.EnableTLS
+				TLSClientConfig: buildTLSConfig(cfg.EnableTLS),
 			},
 		},
-		domibusURL:      strings.TrimSuffix(cfg.DomibusURL, "/"),
-		gatewayID:       cfg.GatewayID,
-		gatewayOIB:      cfg.GatewayOIB,
-		enableTLS:       cfg.EnableTLS,
-		requestTimeout:  timeout,
+		domibusURL:       strings.TrimSuffix(cfg.DomibusURL, "/"),
+		gatewayID:        cfg.GatewayID,
+		gatewayOIB:       cfg.GatewayOIB,
+		enableTLS:        cfg.EnableTLS,
+		requestTimeout:   timeout,
 		idempotencyStore: cfg.IdempotencyStore,
-		maxRetries:      maxRetries,
-		retryBaseDelay:  retryBaseDelay,
-		retryMaxDelay:   retryMaxDelay,
-		residencyPolicy: cfg.ResidencyPolicy,
+		maxRetries:       maxRetries,
+		retryBaseDelay:   retryBaseDelay,
+		retryMaxDelay:    retryMaxDelay,
+		residencyPolicy:  cfg.ResidencyPolicy,
 	}, nil
+}
+
+// buildTLSConfig creates a TLS configuration based on the enableTLS flag.
+// When enableTLS is true (production), it returns a config with full certificate verification.
+// When enableTLS is false (demo/self-signed), it returns a config that skips certificate verification.
+func buildTLSConfig(enableTLS bool) *tls.Config {
+	if enableTLS {
+		// Production mode: strict TLS verification
+		return &tls.Config{
+			MinVersion: tls.VersionTLS12,
+			// Use system default certificate pool
+			// ServerName validation will be handled automatically
+		}
+	}
+	// Demo/self-signed mode: skip certificate verification
+	// WARNING: This should only be used in demo/test environments
+	return &tls.Config{
+		InsecureSkipVerify: true,
+	}
 }
 
 // SendRequest contains all information needed to send an AS4 message
@@ -236,10 +256,10 @@ func (c *Client) Send(ctx context.Context, req *SendRequest) (*SendResponse, err
 		}
 		if processed {
 			return &SendResponse{
-				Success:           true,
+				Success:            true,
 				TrackingIdentifier: req.TrackingIdentifier,
-				Status:            models.DeliveryStatusSent,
-				Timestamp:         time.Now(),
+				Status:             models.DeliveryStatusSent,
+				Timestamp:          time.Now(),
 			}, nil
 		}
 	}
@@ -286,11 +306,11 @@ func (c *Client) Send(ctx context.Context, req *SendRequest) (*SendResponse, err
 
 	if lastResp == nil {
 		lastResp = &SendResponse{
-			Success:           false,
+			Success:            false,
 			TrackingIdentifier: req.TrackingIdentifier,
-			Status:            models.DeliveryStatusFailed,
-			Timestamp:         time.Now(),
-			Error:             "AS4 send failed",
+			Status:             models.DeliveryStatusFailed,
+			Timestamp:          time.Now(),
+			Error:              "AS4 send failed",
 		}
 	}
 
@@ -346,14 +366,14 @@ func (c *Client) sendOnce(ctx context.Context, req *SendRequest, messageID strin
 	httpResp, err := c.httpClient.Do(httpReq)
 	if err != nil {
 		resp := &SendResponse{
-			Success:           false,
-			MessageID:         messageID,
+			Success:            false,
+			MessageID:          messageID,
 			TrackingIdentifier: req.TrackingIdentifier,
-			Status:            models.DeliveryStatusFailed,
-			Timestamp:         startTime,
-			Attempts:          attempt,
-			LastAttemptAt:     startTime,
-			Error:             fmt.Sprintf("HTTP request failed: %v", err),
+			Status:             models.DeliveryStatusFailed,
+			Timestamp:          startTime,
+			Attempts:           attempt,
+			LastAttemptAt:      startTime,
+			Error:              fmt.Sprintf("HTTP request failed: %v", err),
 		}
 		if ctx.Err() != nil {
 			resp.ErrorCode = ErrorCodeTimeout
@@ -375,15 +395,15 @@ func (c *Client) sendOnce(ctx context.Context, req *SendRequest, messageID strin
 	respBody, err := io.ReadAll(httpResp.Body)
 	if err != nil {
 		resp := &SendResponse{
-			Success:           false,
-			MessageID:         messageID,
+			Success:            false,
+			MessageID:          messageID,
 			TrackingIdentifier: req.TrackingIdentifier,
-			Status:            models.DeliveryStatusFailed,
-			Timestamp:         startTime,
-			Attempts:          attempt,
-			LastAttemptAt:     startTime,
-			Error:             fmt.Sprintf("failed to read response: %v", err),
-			ErrorCode:         ErrorCodeNetwork,
+			Status:             models.DeliveryStatusFailed,
+			Timestamp:          startTime,
+			Attempts:           attempt,
+			LastAttemptAt:      startTime,
+			Error:              fmt.Sprintf("failed to read response: %v", err),
+			ErrorCode:          ErrorCodeNetwork,
 		}
 		return resp, isRetryableTransportError(err), nil
 	}
@@ -396,14 +416,14 @@ func (c *Client) sendOnce(ctx context.Context, req *SendRequest, messageID strin
 	}
 
 	response := &SendResponse{
-		Success:           success,
-		MessageID:         messageID,
+		Success:            success,
+		MessageID:          messageID,
 		TrackingIdentifier: req.TrackingIdentifier,
-		Status:            status,
-		Timestamp:         startTime,
-		Attempts:          attempt,
-		LastAttemptAt:     startTime,
-		Receipt:           respBody,
+		Status:             status,
+		Timestamp:          startTime,
+		Attempts:           attempt,
+		LastAttemptAt:      startTime,
+		Receipt:            respBody,
 	}
 
 	if !success {
@@ -647,8 +667,8 @@ func (c *Client) buildAS4Message(req *SendRequest, messageID string) (io.Reader,
 
 	// Write payload part
 	payloadHeaders := map[string]string{
-		"Content-Type":       "application/xml",
-		"Content-ID":         fmt.Sprintf("<%s@payload>", req.PayloadID),
+		"Content-Type":              "application/xml",
+		"Content-ID":                fmt.Sprintf("<%s@payload>", req.PayloadID),
 		"Content-Transfer-Encoding": "binary",
 	}
 

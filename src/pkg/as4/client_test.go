@@ -2,6 +2,7 @@ package as4
 
 import (
 	"context"
+	"crypto/tls"
 	"io"
 	"net/http"
 	"strings"
@@ -85,6 +86,141 @@ func TestNewClient(t *testing.T) {
 	}
 }
 
+func TestClientTLSConfig(t *testing.T) {
+	tests := []struct {
+		name              string
+		enableTLS         bool
+		wantSkipVerify    bool
+		wantMinTLSVersion uint16
+	}{
+		{
+			name:              "TLS enabled - production mode",
+			enableTLS:         true,
+			wantSkipVerify:    false,
+			wantMinTLSVersion: tls.VersionTLS12,
+		},
+		{
+			name:              "TLS disabled - demo/self-signed mode",
+			enableTLS:         false,
+			wantSkipVerify:    true,
+			wantMinTLSVersion: 0, // MinVersion not set for insecure mode
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, err := NewClient(&Config{
+				DomibusURL: "https://domibus.example.com",
+				GatewayID:  "urn:fisky:as4:gateway",
+				GatewayOIB: "12345678901",
+				EnableTLS:  tt.enableTLS,
+			})
+			if err != nil {
+				t.Fatalf("NewClient() failed: %v", err)
+			}
+
+			transport, ok := client.httpClient.Transport.(*http.Transport)
+			if !ok {
+				t.Fatal("httpClient.Transport is not *http.Transport")
+			}
+
+			if transport.TLSClientConfig == nil {
+				t.Fatal("TLSClientConfig is nil")
+			}
+
+			if transport.TLSClientConfig.InsecureSkipVerify != tt.wantSkipVerify {
+				t.Errorf("InsecureSkipVerify = %v, want %v",
+					transport.TLSClientConfig.InsecureSkipVerify, tt.wantSkipVerify)
+			}
+
+			if tt.enableTLS {
+				if transport.TLSClientConfig.MinVersion != tt.wantMinTLSVersion {
+					t.Errorf("MinVersion = %v, want %v",
+						transport.TLSClientConfig.MinVersion, tt.wantMinTLSVersion)
+				}
+			}
+		})
+	}
+}
+
+func TestClientEnableTLSFlagStored(t *testing.T) {
+	tests := []struct {
+		name      string
+		enableTLS bool
+	}{
+		{
+			name:      "TLS enabled",
+			enableTLS: true,
+		},
+		{
+			name:      "TLS disabled",
+			enableTLS: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, err := NewClient(&Config{
+				DomibusURL: "https://domibus.example.com",
+				GatewayID:  "urn:fisky:as4:gateway",
+				GatewayOIB: "12345678901",
+				EnableTLS:  tt.enableTLS,
+			})
+			if err != nil {
+				t.Fatalf("NewClient() failed: %v", err)
+			}
+
+			if client.enableTLS != tt.enableTLS {
+				t.Errorf("enableTLS = %v, want %v", client.enableTLS, tt.enableTLS)
+			}
+		})
+	}
+}
+
+func TestBuildTLSConfig(t *testing.T) {
+	tests := []struct {
+		name              string
+		enableTLS         bool
+		wantSkipVerify    bool
+		wantMinTLSVersion uint16
+	}{
+		{
+			name:              "TLS enabled",
+			enableTLS:         true,
+			wantSkipVerify:    false,
+			wantMinTLSVersion: tls.VersionTLS12,
+		},
+		{
+			name:              "TLS disabled",
+			enableTLS:         false,
+			wantSkipVerify:    true,
+			wantMinTLSVersion: 0,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			config := buildTLSConfig(tt.enableTLS)
+
+			if config == nil {
+				t.Fatal("buildTLSConfig() returned nil")
+			}
+
+			if config.InsecureSkipVerify != tt.wantSkipVerify {
+				t.Errorf("InsecureSkipVerify = %v, want %v",
+					config.InsecureSkipVerify, tt.wantSkipVerify)
+			}
+
+			if tt.enableTLS {
+				if config.MinVersion != tt.wantMinTLSVersion {
+					t.Errorf("MinVersion = %v, want %v",
+						config.MinVersion, tt.wantMinTLSVersion)
+				}
+			}
+		})
+	}
+}
+
 func TestGenerateTrackingIdentifier(t *testing.T) {
 	oib := "12345678901"
 
@@ -139,12 +275,12 @@ func TestClientValidateSendRequest(t *testing.T) {
 		{
 			name: "valid request",
 			req: &SendRequest{
-				TrackingIdentifier:     "12345678901-20260120150000-abc12345",
-				OriginalSender:          "iso6523-actorid-upis::9934:12345678901",
-				FinalRecipient:          "iso6523-actorid-upis::9934:98765432199",
-				RecipientAS4Endpoint:    "https://recipient.example.com/as4",
-				Payload:                 []byte("<Invoice>...</Invoice>"),
-				PayloadID:               "payload-123",
+				TrackingIdentifier:   "12345678901-20260120150000-abc12345",
+				OriginalSender:       "iso6523-actorid-upis::9934:12345678901",
+				FinalRecipient:       "iso6523-actorid-upis::9934:98765432199",
+				RecipientAS4Endpoint: "https://recipient.example.com/as4",
+				Payload:              []byte("<Invoice>...</Invoice>"),
+				PayloadID:            "payload-123",
 			},
 			wantErr: false,
 		},
@@ -161,8 +297,8 @@ func TestClientValidateSendRequest(t *testing.T) {
 		{
 			name: "missing original sender",
 			req: &SendRequest{
-				TrackingIdentifier:  "12345678901-20260120150000-abc12345",
-				FinalRecipient:      "iso6523-actorid-upis::9934:98765432199",
+				TrackingIdentifier:   "12345678901-20260120150000-abc12345",
+				FinalRecipient:       "iso6523-actorid-upis::9934:98765432199",
 				RecipientAS4Endpoint: "https://recipient.example.com/as4",
 				Payload:              []byte("<Invoice>...</Invoice>"),
 			},
@@ -171,8 +307,8 @@ func TestClientValidateSendRequest(t *testing.T) {
 		{
 			name: "missing final recipient",
 			req: &SendRequest{
-				TrackingIdentifier:  "12345678901-20260120150000-abc12345",
-				OriginalSender:      "iso6523-actorid-upis::9934:12345678901",
+				TrackingIdentifier:   "12345678901-20260120150000-abc12345",
+				OriginalSender:       "iso6523-actorid-upis::9934:12345678901",
 				RecipientAS4Endpoint: "https://recipient.example.com/as4",
 				Payload:              []byte("<Invoice>...</Invoice>"),
 			},
@@ -191,9 +327,9 @@ func TestClientValidateSendRequest(t *testing.T) {
 		{
 			name: "missing payload",
 			req: &SendRequest{
-				TrackingIdentifier:  "12345678901-20260120150000-abc12345",
-				OriginalSender:      "iso6523-actorid-upis::9934:12345678901",
-				FinalRecipient:      "iso6523-actorid-upis::9934:98765432199",
+				TrackingIdentifier:   "12345678901-20260120150000-abc12345",
+				OriginalSender:       "iso6523-actorid-upis::9934:12345678901",
+				FinalRecipient:       "iso6523-actorid-upis::9934:98765432199",
 				RecipientAS4Endpoint: "https://recipient.example.com/as4",
 			},
 			wantErr: true,
@@ -213,22 +349,22 @@ func TestClientValidateSendRequest(t *testing.T) {
 func TestClientIdempotency(t *testing.T) {
 	store := newMockIdempotencyStore()
 	client, err := NewClient(&Config{
-		DomibusURL:        "https://domibus.example.com",
-		GatewayID:         "urn:fisky:as4:gateway",
-		GatewayOIB:        "12345678901",
-		IdempotencyStore:  store,
+		DomibusURL:       "https://domibus.example.com",
+		GatewayID:        "urn:fisky:as4:gateway",
+		GatewayOIB:       "12345678901",
+		IdempotencyStore: store,
 	})
 	if err != nil {
 		t.Fatalf("NewClient() failed: %v", err)
 	}
 
 	req := &SendRequest{
-		TrackingIdentifier:     "test-tracking-id-123",
-		OriginalSender:          "iso6523-actorid-upis::9934:12345678901",
-		FinalRecipient:          "iso6523-actorid-upis::9934:98765432199",
-		RecipientAS4Endpoint:    "https://recipient.example.com/as4",
-		Payload:                 []byte("<Invoice>...</Invoice>"),
-		PayloadID:               "payload-123",
+		TrackingIdentifier:   "test-tracking-id-123",
+		OriginalSender:       "iso6523-actorid-upis::9934:12345678901",
+		FinalRecipient:       "iso6523-actorid-upis::9934:98765432199",
+		RecipientAS4Endpoint: "https://recipient.example.com/as4",
+		Payload:              []byte("<Invoice>...</Invoice>"),
+		PayloadID:            "payload-123",
 	}
 
 	// First send - should not be marked as processed
@@ -269,12 +405,12 @@ func TestClientSendIdempotentSkipsRequest(t *testing.T) {
 	}
 
 	req := &SendRequest{
-		TrackingIdentifier:     "idempotent-tracking-123",
-		OriginalSender:          "iso6523-actorid-upis::9934:12345678901",
-		FinalRecipient:          "iso6523-actorid-upis::9934:98765432199",
-		RecipientAS4Endpoint:    "https://recipient.example.com/as4",
-		Payload:                 []byte("<Invoice>...</Invoice>"),
-		PayloadID:               "payload-123",
+		TrackingIdentifier:   "idempotent-tracking-123",
+		OriginalSender:       "iso6523-actorid-upis::9934:12345678901",
+		FinalRecipient:       "iso6523-actorid-upis::9934:98765432199",
+		RecipientAS4Endpoint: "https://recipient.example.com/as4",
+		Payload:              []byte("<Invoice>...</Invoice>"),
+		PayloadID:            "payload-123",
 	}
 
 	if err := store.Mark(context.Background(), req.TrackingIdentifier); err != nil {
@@ -311,12 +447,12 @@ func TestClientSendIdempotentSkipsRequest(t *testing.T) {
 func TestClientSendRetriesOnTransientHTTP(t *testing.T) {
 	attempts := 0
 	client, err := NewClient(&Config{
-		DomibusURL:      "https://domibus.example.com",
-		GatewayID:       "urn:fisky:as4:gateway",
-		GatewayOIB:      "12345678901",
-		MaxRetries:      2,
-		RetryBaseDelay:  5 * time.Millisecond,
-		RetryMaxDelay:   20 * time.Millisecond,
+		DomibusURL:     "https://domibus.example.com",
+		GatewayID:      "urn:fisky:as4:gateway",
+		GatewayOIB:     "12345678901",
+		MaxRetries:     2,
+		RetryBaseDelay: 5 * time.Millisecond,
+		RetryMaxDelay:  20 * time.Millisecond,
 	})
 	if err != nil {
 		t.Fatalf("NewClient() failed: %v", err)
@@ -341,12 +477,12 @@ func TestClientSendRetriesOnTransientHTTP(t *testing.T) {
 	}
 
 	req := &SendRequest{
-		TrackingIdentifier:     "retry-tracking-123",
-		OriginalSender:          "iso6523-actorid-upis::9934:12345678901",
-		FinalRecipient:          "iso6523-actorid-upis::9934:98765432199",
-		RecipientAS4Endpoint:    "https://recipient.example.com/as4",
-		Payload:                 []byte("<Invoice>...</Invoice>"),
-		PayloadID:               "payload-123",
+		TrackingIdentifier:   "retry-tracking-123",
+		OriginalSender:       "iso6523-actorid-upis::9934:12345678901",
+		FinalRecipient:       "iso6523-actorid-upis::9934:98765432199",
+		RecipientAS4Endpoint: "https://recipient.example.com/as4",
+		Payload:              []byte("<Invoice>...</Invoice>"),
+		PayloadID:            "payload-123",
 	}
 
 	resp, err := client.Send(context.Background(), req)
@@ -415,12 +551,12 @@ func TestBuildSOAPEnvelope(t *testing.T) {
 	})
 
 	req := &SendRequest{
-		TrackingIdentifier:     "12345678901-20260120150000-abc12345",
-		OriginalSender:          "iso6523-actorid-upis::9934:12345678901",
-		FinalRecipient:          "iso6523-actorid-upis::9934:98765432199",
-		RecipientAS4Endpoint:    "https://recipient.example.com/as4",
-		Payload:                 []byte("<Invoice>...</Invoice>"),
-		PayloadID:               "payload-123",
+		TrackingIdentifier:   "12345678901-20260120150000-abc12345",
+		OriginalSender:       "iso6523-actorid-upis::9934:12345678901",
+		FinalRecipient:       "iso6523-actorid-upis::9934:98765432199",
+		RecipientAS4Endpoint: "https://recipient.example.com/as4",
+		Payload:              []byte("<Invoice>...</Invoice>"),
+		PayloadID:            "payload-123",
 	}
 
 	soap := client.buildSOAPEnvelope(req, "msg-123")
@@ -478,8 +614,8 @@ func splitTrackingID(id string) []string {
 func contains(s, substr string) bool {
 	return len(s) >= len(substr) && (s == substr || len(substr) == 0 ||
 		(len(s) > len(substr) && (s[:len(substr)] == substr ||
-		s[len(s)-len(substr):] == substr ||
-		containsMiddle(s, substr))))
+			s[len(s)-len(substr):] == substr ||
+			containsMiddle(s, substr))))
 }
 
 func containsMiddle(s, substr string) bool {
@@ -510,10 +646,10 @@ func TestSendIntegration(t *testing.T) {
 	// Create AS4 client
 	store := newMockIdempotencyStore()
 	client, err := NewClient(&Config{
-		DomibusURL:        "https://domibus.test.example.com",
-		GatewayID:         "urn:fisky:as4:gateway:test",
-		GatewayOIB:        "12345678901",
-		IdempotencyStore:  store,
+		DomibusURL:       "https://domibus.test.example.com",
+		GatewayID:        "urn:fisky:as4:gateway:test",
+		GatewayOIB:       "12345678901",
+		IdempotencyStore: store,
 	})
 	if err != nil {
 		t.Fatalf("NewClient() failed: %v", err)
@@ -521,12 +657,12 @@ func TestSendIntegration(t *testing.T) {
 
 	// Create send request
 	req := &SendRequest{
-		TrackingIdentifier:     GenerateTrackingIdentifier("12345678901"),
-		OriginalSender:          "iso6523-actorid-upis::9934:12345678901",
-		FinalRecipient:          "iso6523-actorid-upis::9934:98765432199",
-		RecipientAS4Endpoint:    "https://recipient.example.com/as4",
-		Payload:                 payload,
-		PayloadID:               "invoice-" + invoice.ID,
+		TrackingIdentifier:   GenerateTrackingIdentifier("12345678901"),
+		OriginalSender:       "iso6523-actorid-upis::9934:12345678901",
+		FinalRecipient:       "iso6523-actorid-upis::9934:98765432199",
+		RecipientAS4Endpoint: "https://recipient.example.com/as4",
+		Payload:              payload,
+		PayloadID:            "invoice-" + invoice.ID,
 	}
 
 	// Send (this will fail without a real Domibus instance)
@@ -692,33 +828,33 @@ func TestSendResponseJobPriority(t *testing.T) {
 		expected int
 	}{
 		{
-			name: "rate limited - lowest priority",
-			resp: SendResponse{ErrorCode: ErrorCodeRateLimited},
+			name:     "rate limited - lowest priority",
+			resp:     SendResponse{ErrorCode: ErrorCodeRateLimited},
 			expected: 1,
 		},
 		{
-			name: "server error - lower priority",
-			resp: SendResponse{ErrorCode: ErrorCodeServer},
+			name:     "server error - lower priority",
+			resp:     SendResponse{ErrorCode: ErrorCodeServer},
 			expected: 3,
 		},
 		{
-			name: "timeout - medium priority",
-			resp: SendResponse{ErrorCode: ErrorCodeTimeout},
+			name:     "timeout - medium priority",
+			resp:     SendResponse{ErrorCode: ErrorCodeTimeout},
 			expected: 5,
 		},
 		{
-			name: "network error - medium priority",
-			resp: SendResponse{ErrorCode: ErrorCodeNetwork},
+			name:     "network error - medium priority",
+			resp:     SendResponse{ErrorCode: ErrorCodeNetwork},
 			expected: 5,
 		},
 		{
-			name: "transient error - medium priority",
-			resp: SendResponse{ErrorCode: ErrorCodeTransient},
+			name:     "transient error - medium priority",
+			resp:     SendResponse{ErrorCode: ErrorCodeTransient},
 			expected: 5,
 		},
 		{
-			name: "unknown error - default medium priority",
-			resp: SendResponse{ErrorCode: ErrorCodeUnknown},
+			name:     "unknown error - default medium priority",
+			resp:     SendResponse{ErrorCode: ErrorCodeUnknown},
 			expected: 5,
 		},
 	}
@@ -904,12 +1040,12 @@ func TestClientClassifyHTTPError(t *testing.T) {
 func TestClientSendPopulatesResponseFields(t *testing.T) {
 	attempts := 0
 	client, _ := NewClient(&Config{
-		DomibusURL:      "https://domibus.example.com",
-		GatewayID:       "urn:fisky:as4:gateway",
-		GatewayOIB:      "12345678901",
-		MaxRetries:      1,
-		RetryBaseDelay:  5 * time.Millisecond,
-		RetryMaxDelay:   20 * time.Millisecond,
+		DomibusURL:     "https://domibus.example.com",
+		GatewayID:      "urn:fisky:as4:gateway",
+		GatewayOIB:     "12345678901",
+		MaxRetries:     1,
+		RetryBaseDelay: 5 * time.Millisecond,
+		RetryMaxDelay:  20 * time.Millisecond,
 	})
 
 	client.httpClient = &http.Client{
@@ -924,12 +1060,12 @@ func TestClientSendPopulatesResponseFields(t *testing.T) {
 	}
 
 	req := &SendRequest{
-		TrackingIdentifier:     "retry-fields-123",
-		OriginalSender:          "iso6523-actorid-upis::9934:12345678901",
-		FinalRecipient:          "iso6523-actorid-upis::9934:98765432199",
-		RecipientAS4Endpoint:    "https://recipient.example.com/as4",
-		Payload:                 []byte("<Invoice>...</Invoice>"),
-		PayloadID:               "payload-123",
+		TrackingIdentifier:   "retry-fields-123",
+		OriginalSender:       "iso6523-actorid-upis::9934:12345678901",
+		FinalRecipient:       "iso6523-actorid-upis::9934:98765432199",
+		RecipientAS4Endpoint: "https://recipient.example.com/as4",
+		Payload:              []byte("<Invoice>...</Invoice>"),
+		PayloadID:            "payload-123",
 	}
 
 	resp, err := client.Send(context.Background(), req)
@@ -954,12 +1090,12 @@ func TestClientSendPopulatesResponseFields(t *testing.T) {
 
 func TestClientSendHandlesNonRetryableErrors(t *testing.T) {
 	client, _ := NewClient(&Config{
-		DomibusURL:      "https://domibus.example.com",
-		GatewayID:       "urn:fisky:as4:gateway",
-		GatewayOIB:      "12345678901",
-		MaxRetries:      3,
-		RetryBaseDelay:  5 * time.Millisecond,
-		RetryMaxDelay:   20 * time.Millisecond,
+		DomibusURL:     "https://domibus.example.com",
+		GatewayID:      "urn:fisky:as4:gateway",
+		GatewayOIB:     "12345678901",
+		MaxRetries:     3,
+		RetryBaseDelay: 5 * time.Millisecond,
+		RetryMaxDelay:  20 * time.Millisecond,
 	})
 
 	attempts := 0
@@ -976,12 +1112,12 @@ func TestClientSendHandlesNonRetryableErrors(t *testing.T) {
 	}
 
 	req := &SendRequest{
-		TrackingIdentifier:     "auth-error-123",
-		OriginalSender:          "iso6523-actorid-upis::9934:12345678901",
-		FinalRecipient:          "iso6523-actorid-upis::9934:98765432199",
-		RecipientAS4Endpoint:    "https://recipient.example.com/as4",
-		Payload:                 []byte("<Invoice>...</Invoice>"),
-		PayloadID:               "payload-123",
+		TrackingIdentifier:   "auth-error-123",
+		OriginalSender:       "iso6523-actorid-upis::9934:12345678901",
+		FinalRecipient:       "iso6523-actorid-upis::9934:98765432199",
+		RecipientAS4Endpoint: "https://recipient.example.com/as4",
+		Payload:              []byte("<Invoice>...</Invoice>"),
+		PayloadID:            "payload-123",
 	}
 
 	resp, err := client.Send(context.Background(), req)
