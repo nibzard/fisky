@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"fisky/src/internal/models"
@@ -13,13 +14,14 @@ import (
 // OutboundService handles outbound AS4 message sending for eRačun delivery.
 // It orchestrates UBL generation, AS4 client interaction, and invoice status updates.
 type OutboundService struct {
-	as4Client        *as4.Client
-	ublGenerator     *ubl.Generator
-	deliveryService  *DeliveryService
-	fallbackService  *FallbackService
-	invoiceRepo      InvoiceRepository
-	auditLogger      AuditLogger
-	gatewayOIB       string // Our access point OIB
+	as4Client       *as4.Client
+	ublGenerator    *ubl.Generator
+	deliveryService *DeliveryService
+	fallbackService *FallbackService
+	invoiceRepo     InvoiceRepository
+	auditLogger     AuditLogger
+	gatewayOIB      string // Our access point OIB
+	logger          *slog.Logger
 }
 
 // NewOutboundService creates a new outbound service
@@ -40,6 +42,7 @@ func NewOutboundService(
 		invoiceRepo:     invoiceRepo,
 		auditLogger:     auditLogger,
 		gatewayOIB:      gatewayOIB,
+		logger:          slog.Default(),
 	}
 }
 
@@ -151,7 +154,7 @@ func (s *OutboundService) SendInvoice(ctx context.Context, invoice *models.Invoi
 
 	// Build AS4 send request
 	req := &as4.SendRequest{
-		TrackingIdentifier:  invoice.TrackingIdentifier,
+		TrackingIdentifier:   invoice.TrackingIdentifier,
 		OriginalSender:       formatParticipantID(invoice.Supplier.OIB),
 		FinalRecipient:       formatParticipantID(invoice.Customer.OIB),
 		RecipientAS4Endpoint: deliverability.ASEndpoint,
@@ -220,9 +223,16 @@ func (s *OutboundService) SendInvoice(ctx context.Context, invoice *models.Invoi
 	// Save updated invoice
 	if s.invoiceRepo != nil {
 		if err := s.invoiceRepo.Update(ctx, invoice); err != nil {
-			// Log error but don't fail the send
-			// TODO: Add proper logging
-			_ = err
+			// Log invoice update failure after send but don't fail the operation
+			s.logger.LogAttrs(ctx, slog.LevelError,
+				"failed to update invoice after AS4 send",
+				slog.String("invoice_id", invoice.ID),
+				slog.String("tenant_id", invoice.TenantID),
+				slog.String("tracking_identifier", invoice.TrackingIdentifier),
+				slog.String("status", string(invoice.StatusDelivery)),
+				slog.Bool("as4_success", as4Resp.Success),
+				slog.String("error", err.Error()),
+			)
 		}
 	}
 
@@ -237,23 +247,23 @@ func (s *OutboundService) SendInvoice(ctx context.Context, invoice *models.Invoi
 		}
 		if as4Resp.Success {
 			_ = s.auditLogger.Log(ctx, &models.AuditLog{
-				ActorID:     actorID,
-				TenantID:    invoice.TenantID,
-				Action:      models.AuditActionInvoiceSent,
-				TargetType:  "invoice",
-				TargetID:    invoice.ID,
-				Success:     true,
-				Details:     details,
+				ActorID:    actorID,
+				TenantID:   invoice.TenantID,
+				Action:     models.AuditActionInvoiceSent,
+				TargetType: "invoice",
+				TargetID:   invoice.ID,
+				Success:    true,
+				Details:    details,
 			})
 		} else {
 			_ = s.auditLogger.Log(ctx, &models.AuditLog{
-				ActorID:     actorID,
-				TenantID:    invoice.TenantID,
-				Action:      models.AuditActionInvoiceSent,
-				TargetType:  "invoice",
-				TargetID:    invoice.ID,
-				Success:     false,
-				Details:     details,
+				ActorID:    actorID,
+				TenantID:   invoice.TenantID,
+				Action:     models.AuditActionInvoiceSent,
+				TargetType: "invoice",
+				TargetID:   invoice.ID,
+				Success:    false,
+				Details:    details,
 			})
 		}
 	}
@@ -284,8 +294,8 @@ func (s *OutboundService) SendBulk(ctx context.Context, invoices []*models.Invoi
 // 4. Returning send readiness information
 func (s *OutboundService) PrepareToSend(ctx context.Context, invoice *models.Invoice) (*SendReadiness, error) {
 	readiness := &SendReadiness{
-		Ready:     true,
-		CanSendER: true,
+		Ready:      true,
+		CanSendER:  true,
 		NextAction: "Review and send",
 	}
 
@@ -360,11 +370,11 @@ func (s *OutboundService) GetTrackingInfo(invoice *models.Invoice) *TrackingInfo
 
 // TrackingInfo contains tracking information for a sent invoice
 type TrackingInfo struct {
-	InvoiceID          string              `json:"invoice_id"`
-	TrackingIdentifier string              `json:"tracking_identifier"`
+	InvoiceID          string                `json:"invoice_id"`
+	TrackingIdentifier string                `json:"tracking_identifier"`
 	Status             models.DeliveryStatus `json:"status"`
-	CreatedAt          time.Time           `json:"created_at"`
-	UpdatedAt          time.Time           `json:"updated_at"`
+	CreatedAt          time.Time             `json:"created_at"`
+	UpdatedAt          time.Time             `json:"updated_at"`
 }
 
 // formatParticipantID formats an OIB as an ISO6523 participant identifier

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime/multipart"
 	"net"
 	"net/http"
@@ -33,6 +34,7 @@ type Client struct {
 	retryBaseDelay   time.Duration
 	retryMaxDelay    time.Duration
 	residencyPolicy  *compliance.ResidencyPolicy
+	logger           *slog.Logger
 }
 
 // Config holds the AS4 client configuration
@@ -66,6 +68,9 @@ type Config struct {
 
 	// ResidencyPolicy enforces EU-only endpoint checks when configured
 	ResidencyPolicy *compliance.ResidencyPolicy
+
+	// Logger is the structured logger for observability
+	Logger *slog.Logger
 }
 
 // IdempotencyStore prevents duplicate AS4 message submissions
@@ -113,6 +118,11 @@ func NewClient(cfg *Config) (*Client, error) {
 		retryMaxDelay = 30 * time.Second
 	}
 
+	logger := cfg.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+
 	return &Client{
 		httpClient: &http.Client{
 			Timeout: timeout,
@@ -130,6 +140,7 @@ func NewClient(cfg *Config) (*Client, error) {
 		retryBaseDelay:   retryBaseDelay,
 		retryMaxDelay:    retryMaxDelay,
 		residencyPolicy:  cfg.ResidencyPolicy,
+		logger:           logger,
 	}, nil
 }
 
@@ -281,8 +292,13 @@ func (c *Client) Send(ctx context.Context, req *SendRequest) (*SendResponse, err
 		if resp.Success {
 			if c.idempotencyStore != nil {
 				if err := c.idempotencyStore.Mark(ctx, req.TrackingIdentifier); err != nil {
-					// Log error but don't fail the send
-					// TODO: Add proper logging
+					// Log idempotency mark error but don't fail the send
+					c.logger.LogAttrs(ctx, slog.LevelWarn,
+						"failed to mark idempotency after successful AS4 send",
+						slog.String("tracking_identifier", req.TrackingIdentifier),
+						slog.String("message_id", resp.MessageID),
+						slog.String("error", err.Error()),
+					)
 				}
 			}
 			return resp, nil

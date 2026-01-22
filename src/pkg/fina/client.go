@@ -11,6 +11,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -18,21 +19,28 @@ import (
 	"fisky/src/internal/config"
 	"fisky/src/internal/models"
 	apperrors "fisky/src/pkg/errors"
+	"fisky/src/pkg/observability"
 )
 
 // Client is a SOAP client for FINA B2G web services
 type Client struct {
-	httpClient    *http.Client
-	config        *config.B2GConfig
-	supplierID    string
-	additionalID  string
-	erpID         string
+	httpClient   *http.Client
+	config       *config.B2GConfig
+	supplierID   string
+	additionalID string
+	erpID        string
+	metrics      *observability.MetricsRegistry
+	logger       *slog.Logger
 }
 
 // NewClient creates a new FINA B2G client
-func NewClient(cfg *config.B2GConfig) (*Client, error) {
+func NewClient(cfg *config.B2GConfig, metrics *observability.MetricsRegistry) (*Client, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, fmt.Errorf("invalid B2G config: %w", err)
+	}
+
+	if metrics == nil {
+		metrics = observability.NewMetricsRegistry()
 	}
 
 	tlsConfig, err := cfg.TLSConfig()
@@ -51,6 +59,8 @@ func NewClient(cfg *config.B2GConfig) (*Client, error) {
 		supplierID:   cfg.SupplierID,
 		additionalID: cfg.AdditionalSupplierID,
 		erpID:        cfg.ERPID,
+		metrics:      metrics,
+		logger:       slog.Default(),
 	}, nil
 }
 
@@ -133,8 +143,8 @@ func (c *Client) GetInvoiceStatus(ctx context.Context, supplierInvoiceID string,
 			AdditionalID: c.additionalID,
 			MessageType:  models.B2GMessageGetStatus,
 		},
-		SupplierInvoiceID: supplierInvoiceID,
-		InvoiceYear:       invoiceYear,
+		SupplierInvoiceID:    supplierInvoiceID,
+		InvoiceYear:          invoiceYear,
 		DocumentCurrencyCode: documentCurrencyCode,
 	}
 
@@ -184,37 +194,77 @@ func (c *Client) validateSendInvoiceRequest(req *models.B2GSendInvoiceRequest) e
 
 // sendSOAP sends a SOAP request and returns the response
 func (c *Client) sendSOAP(ctx context.Context, endpoint string, soapEnv []byte) ([]byte, error) {
+	startTime := time.Now()
+
 	httpReq, err := http.NewRequestWithContext(ctx, "POST", endpoint, bytes.NewReader(soapEnv))
 	if err != nil {
+		c.metrics.NewCounter("fina_soap_request_failed", observability.NewMetricTags("error", "request_creation")).Inc()
+		c.logger.LogAttrs(ctx, slog.LevelError,
+			"failed to create FINA SOAP request",
+			slog.String("endpoint", endpoint),
+			slog.String("error", err.Error()),
+		)
 		return nil, &apperrors.ErrB2GConnectionFailed{Reason: "failed to create HTTP request", Err: err}
 	}
 
 	httpReq.Header.Set("Content-Type", "text/xml; charset=utf-8")
 	httpReq.Header.Set("SOAPAction", endpoint)
 
-	startTime := time.Now()
+	timer := c.metrics.StartOperationTimer("fina_soap_request", nil)
 	httpResp, err := c.httpClient.Do(httpReq)
 	if err != nil {
+		duration := time.Since(startTime)
+		timer.Stop()
+		c.metrics.NewCounter("fina_soap_request_failed", observability.NewMetricTags("error", "http_request")).Inc()
+		c.logger.LogAttrs(ctx, slog.LevelError,
+			"FINA SOAP request failed",
+			slog.String("endpoint", endpoint),
+			slog.Duration("duration_ms", duration),
+			slog.String("error", err.Error()),
+		)
 		return nil, &apperrors.ErrB2GConnectionFailed{Reason: "HTTP request failed", Err: err}
 	}
 	defer httpResp.Body.Close()
 
-	// Log timing
-	duration := time.Since(startTime)
-	_ = duration // TODO: Add metrics/logging
+	timer.Stop()
 
 	respBody, err := io.ReadAll(httpResp.Body)
 	if err != nil {
+		duration := time.Since(startTime)
+		c.metrics.NewCounter("fina_soap_request_failed", observability.NewMetricTags("error", "response_read")).Inc()
+		c.logger.LogAttrs(ctx, slog.LevelError,
+			"failed to read FINA SOAP response",
+			slog.String("endpoint", endpoint),
+			slog.Duration("duration_ms", duration),
+			slog.String("error", err.Error()),
+		)
 		return nil, &apperrors.ErrB2GConnectionFailed{Reason: "failed to read response", Err: err}
 	}
 
 	if httpResp.StatusCode != http.StatusOK {
+		duration := time.Since(startTime)
+		c.metrics.NewCounter("fina_soap_request_failed", observability.NewMetricTags("error", "http_status", "status_code", fmt.Sprintf("%d", httpResp.StatusCode))).Inc()
+		c.logger.LogAttrs(ctx, slog.LevelError,
+			"FINA SOAP request returned non-OK status",
+			slog.String("endpoint", endpoint),
+			slog.Int("status_code", httpResp.StatusCode),
+			slog.Duration("duration_ms", duration),
+			slog.String("response_body", string(respBody)),
+		)
 		return nil, &apperrors.ErrB2GConnectionFailed{
 			Reason: fmt.Sprintf("unexpected status code: %d", httpResp.StatusCode),
 			Err:    fmt.Errorf("response: %s", string(respBody)),
 		}
 	}
 
+	duration := time.Since(startTime)
+	c.metrics.NewCounter("fina_soap_request_success", nil).Inc()
+	c.logger.LogAttrs(ctx, slog.LevelDebug,
+		"FINA SOAP request completed",
+		slog.String("endpoint", endpoint),
+		slog.Duration("duration_ms", duration),
+		slog.Int("status_code", httpResp.StatusCode),
+	)
 	return respBody, nil
 }
 
@@ -357,9 +407,9 @@ func Base64Encode(s string) string {
 // SOAP envelope structures for XML marshaling
 
 type soapEnvelope struct {
-	XMLName xml.Name `xml:"http://schemas.xmlsoap.org/soap/envelope/ Envelope"`
+	XMLName xml.Name    `xml:"http://schemas.xmlsoap.org/soap/envelope/ Envelope"`
 	Header  *soapHeader `xml:"Header,omitempty"`
-	Body    soapBody `xml:"Body"`
+	Body    soapBody    `xml:"Body"`
 }
 
 type soapHeader struct {
@@ -372,14 +422,14 @@ type wsSecurity struct {
 }
 
 type soapBody struct {
-	XMLName        xml.Name                  `xml:"http://schemas.xmlsoap.org/soap/envelope/ Body"`
-	Fault          *soapFault                `xml:"Fault,omitempty"`
-	EchoRequest    *models.B2GEchoRequest `xml:"EchoMsg,omitempty"`
-	EchoAck        *models.B2GEchoResponse `xml:"EchoAckMsg,omitempty"`
-	SendInvoiceReq *models.B2GSendInvoiceRequest `xml:"SendB2GOutgoingInvoiceMsg,omitempty"`
+	XMLName        xml.Name                       `xml:"http://schemas.xmlsoap.org/soap/envelope/ Body"`
+	Fault          *soapFault                     `xml:"Fault,omitempty"`
+	EchoRequest    *models.B2GEchoRequest         `xml:"EchoMsg,omitempty"`
+	EchoAck        *models.B2GEchoResponse        `xml:"EchoAckMsg,omitempty"`
+	SendInvoiceReq *models.B2GSendInvoiceRequest  `xml:"SendB2GOutgoingInvoiceMsg,omitempty"`
 	SendInvoiceAck *models.B2GSendInvoiceResponse `xml:"SendB2GOutgoingInvoiceAckMsg,omitempty"`
-	GetStatusReq   *models.B2GGetStatusRequest `xml:"GetB2GOutgoingInvoiceStatusMsg,omitempty"`
-	GetStatusAck   *models.B2GGetStatusResponse `xml:"GetB2GOutgoingInvoiceStatusAckMsg,omitempty"`
+	GetStatusReq   *models.B2GGetStatusRequest    `xml:"GetB2GOutgoingInvoiceStatusMsg,omitempty"`
+	GetStatusAck   *models.B2GGetStatusResponse   `xml:"GetB2GOutgoingInvoiceStatusAckMsg,omitempty"`
 }
 
 type soapFault struct {

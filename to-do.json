@@ -26,19 +26,20 @@
       "files": [
         "src/pkg/observability/metrics.go"
       ],
-      "updated_at": "2026-01-22T15:55:01Z"
+      "updated_at": "2026-01-22T16:48:56Z"
     },
     {
       "id": "T061",
       "title": "Add structured logging/metrics for outbound send and SOAP calls",
       "priority": 3,
-      "status": "todo",
+      "status": "done",
       "details": "Record SOAP call duration and failures in the FINA client, log idempotency mark errors in the AS4 client, and log invoice update failures after send to improve operational visibility.",
       "files": [
         "src/pkg/fina/client.go",
         "src/pkg/as4/client.go",
         "src/internal/service/outbound.go"
-      ]
+      ],
+      "updated_at": "2026-01-22T16:54:34Z"
     }
   ]
 }
