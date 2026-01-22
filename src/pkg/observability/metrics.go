@@ -209,16 +209,17 @@ func (h *Histogram) GetSnapshot() HistogramSnapshot {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	// Calculate percentiles on the sorted observations
-	sorted := make([]float64, len(h.observations))
-	copy(sorted, h.observations)
+	avg := 0.0
+	if h.count > 0 {
+		avg = h.sum / float64(h.count)
+	}
 
 	return HistogramSnapshot{
 		Name:  h.name,
 		Tags:  h.tags,
 		Count: h.count,
 		Sum:   h.sum,
-		Avg:   h.GetAverage(),
+		Avg:   avg,
 	}
 }
 

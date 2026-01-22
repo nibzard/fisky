@@ -12,19 +12,21 @@
       "status": "done",
       "details": "SendInvoice builds the AS4 request from deliverability.ASEndpoint even when deliveryService is nil; add an explicit guard and return a configuration error when deliverability or endpoint is missing to avoid nil pointer panics.",
       "files": [
-        "src/internal/service/outbound.go"
+        "src/internal/service/outbound.go",
+        "to-do.json"
       ],
-      "updated_at": "2026-01-22T15:53:45Z"
+      "updated_at": "2026-01-22T15:53:58Z"
     },
     {
       "id": "T060",
       "title": "Fix histogram snapshot deadlock and percentile reporting",
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "details": "Histogram.GetSnapshot locks the histogram and calls GetAverage (which re-locks), causing a deadlock. Compute average and P50/P95/P99 inside one lock (or drop percentiles if not needed).",
       "files": [
         "src/pkg/observability/metrics.go"
-      ]
+      ],
+      "updated_at": "2026-01-22T15:55:01Z"
     },
     {
       "id": "T061",
