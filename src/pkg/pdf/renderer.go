@@ -560,11 +560,11 @@ func (r *Renderer) addPaymentInfo(pdf *document, invoice *models.Invoice) {
 	y += lineHeight
 
 	// Payment terms
-	if invoice.Payment.Terms != "" {
+	if invoice.PaymentTerms.Terms != "" {
 		pdf.blocks = append(pdf.blocks, textBlock{
 			x:     marginLeft,
 			y:     y,
-			text:  fmt.Sprintf("Terms: %s", invoice.Payment.Terms),
+			text:  fmt.Sprintf("Terms: %s", invoice.PaymentTerms.Terms),
 			size:  fontSizeSmall,
 			bold:  false,
 			align: "left",
@@ -573,11 +573,11 @@ func (r *Renderer) addPaymentInfo(pdf *document, invoice *models.Invoice) {
 	}
 
 	// Bank account
-	if invoice.Payment.BankAccount.IBAN != "" {
+	if invoice.PaymentTerms.BankAccount.IBAN != "" {
 		pdf.blocks = append(pdf.blocks, textBlock{
 			x:     marginLeft,
 			y:     y,
-			text:  fmt.Sprintf("IBAN: %s", invoice.Payment.BankAccount.IBAN),
+			text:  fmt.Sprintf("IBAN: %s", invoice.PaymentTerms.BankAccount.IBAN),
 			size:  fontSizeSmall,
 			bold:  false,
 			align: "left",
@@ -585,11 +585,11 @@ func (r *Renderer) addPaymentInfo(pdf *document, invoice *models.Invoice) {
 		y += lineHeight
 	}
 
-	if invoice.Payment.BankAccount.BIC != "" {
+	if invoice.PaymentTerms.BankAccount.BIC != "" {
 		pdf.blocks = append(pdf.blocks, textBlock{
 			x:     marginLeft,
 			y:     y,
-			text:  fmt.Sprintf("SWIFT/BIC: %s", invoice.Payment.BankAccount.BIC),
+			text:  fmt.Sprintf("SWIFT/BIC: %s", invoice.PaymentTerms.BankAccount.BIC),
 			size:  fontSizeSmall,
 			bold:  false,
 			align: "left",
@@ -598,11 +598,11 @@ func (r *Renderer) addPaymentInfo(pdf *document, invoice *models.Invoice) {
 	}
 
 	// Virtual account (Croatia-specific)
-	if invoice.Payment.VirtualAccount != "" {
+	if invoice.PaymentTerms.VirtualAccount != "" {
 		pdf.blocks = append(pdf.blocks, textBlock{
 			x:     marginLeft,
 			y:     y,
-			text:  fmt.Sprintf("Virtual Account: %s", invoice.Payment.VirtualAccount),
+			text:  fmt.Sprintf("Virtual Account: %s", invoice.PaymentTerms.VirtualAccount),
 			size:  fontSizeSmall,
 			bold:  false,
 			align: "left",
@@ -611,11 +611,11 @@ func (r *Renderer) addPaymentInfo(pdf *document, invoice *models.Invoice) {
 	}
 
 	// Payment reference
-	if invoice.Payment.Reference != "" {
+	if invoice.PaymentTerms.Reference != "" {
 		pdf.blocks = append(pdf.blocks, textBlock{
 			x:     marginLeft,
 			y:     y,
-			text:  fmt.Sprintf("Reference: %s", invoice.Payment.Reference),
+			text:  fmt.Sprintf("Reference: %s", invoice.PaymentTerms.Reference),
 			size:  fontSizeSmall,
 			bold:  false,
 			align: "left",

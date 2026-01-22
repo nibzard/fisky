@@ -205,20 +205,20 @@ func TestParser_ParseValidInvoice(t *testing.T) {
 	}
 
 	// Verify payment
-	if inv.Payment.Means != "30" {
-		t.Errorf("Expected Payment.Means=30, got: %s", inv.Payment.Means)
+	if inv.PaymentTerms.Means != "30" {
+		t.Errorf("Expected Payment.Means=30, got: %s", inv.PaymentTerms.Means)
 	}
 
-	if inv.Payment.Reference != "REF-001" {
-		t.Errorf("Expected Payment.Reference=REF-001, got: %s", inv.Payment.Reference)
+	if inv.PaymentTerms.Reference != "REF-001" {
+		t.Errorf("Expected Payment.Reference=REF-001, got: %s", inv.PaymentTerms.Reference)
 	}
 
-	if inv.Payment.BankAccount.IBAN != "HR1723400009111111111" {
-		t.Errorf("Expected Payment.BankAccount.IBAN=HR1723400009111111111, got: %s", inv.Payment.BankAccount.IBAN)
+	if inv.PaymentTerms.BankAccount.IBAN != "HR1723400009111111111" {
+		t.Errorf("Expected Payment.BankAccount.IBAN=HR1723400009111111111, got: %s", inv.PaymentTerms.BankAccount.IBAN)
 	}
 
-	if inv.Payment.Terms != "Payment due within 30 days" {
-		t.Errorf("Expected Payment.Terms='Payment due within 30 days', got: %s", inv.Payment.Terms)
+	if inv.PaymentTerms.Terms != "Payment due within 30 days" {
+		t.Errorf("Expected Payment.Terms='Payment due within 30 days', got: %s", inv.PaymentTerms.Terms)
 	}
 
 	// Verify purchase order reference

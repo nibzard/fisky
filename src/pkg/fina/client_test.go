@@ -9,7 +9,7 @@ import (
 
 	"fisky/src/internal/models"
 	"fisky/src/internal/config"
-	b2gerrors "fisky/src/pkg/errors/b2g"
+	apperrors "fisky/src/pkg/errors"
 )
 
 func TestNewClient(t *testing.T) {
@@ -336,47 +336,47 @@ func TestBuildGetStatusSOAP(t *testing.T) {
 
 func TestB2GErrorCreation(t *testing.T) {
 	t.Run("ErrB2GInvalidMessage", func(t *testing.T) {
-		err := &b2gerrors.ErrB2GInvalidMessage{Field: "SupplierInvoiceID"}
+		err := &apperrors.ErrB2GInvalidMessage{Field: "SupplierInvoiceID"}
 		if !strings.Contains(err.Error(), "SupplierInvoiceID") {
 			t.Errorf("error message should contain field name: %v", err)
 		}
-		if !b2gerrors.IsErrB2GInvalidMessage(err) {
+		if !apperrors.IsErrB2GInvalidMessage(err) {
 			t.Error("IsErrB2GInvalidMessage should return true")
 		}
 	})
 
 	t.Run("ErrB2GInvalidSupplierID", func(t *testing.T) {
-		err := &b2gerrors.ErrB2GInvalidSupplierID{SupplierID: "invalid", Reason: "wrong format"}
+		err := &apperrors.ErrB2GInvalidSupplierID{SupplierID: "invalid", Reason: "wrong format"}
 		if !strings.Contains(err.Error(), "invalid") {
 			t.Errorf("error message should contain supplier ID: %v", err)
 		}
-		if !b2gerrors.IsErrB2GInvalidSupplierID(err) {
+		if !apperrors.IsErrB2GInvalidSupplierID(err) {
 			t.Error("IsErrB2GInvalidSupplierID should return true")
 		}
 	})
 
 	t.Run("ErrB2GInvalidBuyerID", func(t *testing.T) {
-		err := &b2gerrors.ErrB2GInvalidBuyerID{BuyerID: "invalid", Reason: "wrong format"}
+		err := &apperrors.ErrB2GInvalidBuyerID{BuyerID: "invalid", Reason: "wrong format"}
 		if !strings.Contains(err.Error(), "invalid") {
 			t.Errorf("error message should contain buyer ID: %v", err)
 		}
-		if !b2gerrors.IsErrB2GInvalidBuyerID(err) {
+		if !apperrors.IsErrB2GInvalidBuyerID(err) {
 			t.Error("IsErrB2GInvalidBuyerID should return true")
 		}
 	})
 
 	t.Run("ErrB2GNotRegistered", func(t *testing.T) {
-		err := &b2gerrors.ErrB2GNotRegistered{TenantID: "tenant-123"}
+		err := &apperrors.ErrB2GNotRegistered{TenantID: "tenant-123"}
 		if !strings.Contains(err.Error(), "tenant-123") {
 			t.Errorf("error message should contain tenant ID: %v", err)
 		}
-		if !b2gerrors.IsErrB2GNotRegistered(err) {
+		if !apperrors.IsErrB2GNotRegistered(err) {
 			t.Error("IsErrB2GNotRegistered should return true")
 		}
 	})
 
 	t.Run("ErrB2GMessageRejected", func(t *testing.T) {
-		err := &b2gerrors.ErrB2GMessageRejected{
+		err := &apperrors.ErrB2GMessageRejected{
 			MessageID:   "MSG-001",
 			StatusCode:  90,
 			StatusText:  "Invalid XML",
@@ -386,20 +386,20 @@ func TestB2GErrorCreation(t *testing.T) {
 		if !strings.Contains(err.Error(), "MSG-001") {
 			t.Errorf("error message should contain message ID: %v", err)
 		}
-		if !b2gerrors.IsErrB2GMessageRejected(err) {
+		if !apperrors.IsErrB2GMessageRejected(err) {
 			t.Error("IsErrB2GMessageRejected should return true")
 		}
 	})
 
 	t.Run("ErrB2GInvalidInvoice", func(t *testing.T) {
-		err := &b2gerrors.ErrB2GInvalidInvoice{
+		err := &apperrors.ErrB2GInvalidInvoice{
 			SupplierInvoiceID: "INV-001",
 			Errors:            []string{"Missing buyer OIB", "Invalid VAT amount"},
 		}
 		if !strings.Contains(err.Error(), "INV-001") {
 			t.Errorf("error message should contain invoice ID: %v", err)
 		}
-		if !b2gerrors.IsErrB2GInvalidInvoice(err) {
+		if !apperrors.IsErrB2GInvalidInvoice(err) {
 			t.Error("IsErrB2GInvalidInvoice should return true")
 		}
 		if len(err.Errors()) != 2 {
@@ -408,41 +408,41 @@ func TestB2GErrorCreation(t *testing.T) {
 	})
 
 	t.Run("ErrB2GInvalidSignature", func(t *testing.T) {
-		err := &b2gerrors.ErrB2GInvalidSignature{Reason: "certificate expired"}
+		err := &apperrors.ErrB2GInvalidSignature{Reason: "certificate expired"}
 		if !strings.Contains(err.Error(), "certificate expired") {
 			t.Errorf("error message should contain reason: %v", err)
 		}
-		if !b2gerrors.IsErrB2GInvalidSignature(err) {
+		if !apperrors.IsErrB2GInvalidSignature(err) {
 			t.Error("IsErrB2GInvalidSignature should return true")
 		}
 	})
 
 	t.Run("ErrB2GSystemError", func(t *testing.T) {
-		err := &b2gerrors.ErrB2GSystemError{MessageID: "MSG-001", Details: "Internal server error"}
+		err := &apperrors.ErrB2GSystemError{MessageID: "MSG-001", Details: "Internal server error"}
 		if !strings.Contains(err.Error(), "MSG-001") {
 			t.Errorf("error message should contain message ID: %v", err)
 		}
-		if !b2gerrors.IsErrB2GSystemError(err) {
+		if !apperrors.IsErrB2GSystemError(err) {
 			t.Error("IsErrB2GSystemError should return true")
 		}
 	})
 
 	t.Run("ErrB2GInvalidXMLStandard", func(t *testing.T) {
-		err := &b2gerrors.ErrB2GInvalidXMLStandard{XMLStandard: "INVALID"}
+		err := &apperrors.ErrB2GInvalidXMLStandard{XMLStandard: "INVALID"}
 		if !strings.Contains(err.Error(), "INVALID") {
 			t.Errorf("error message should contain standard: %v", err)
 		}
-		if !b2gerrors.IsErrB2GInvalidXMLStandard(err) {
+		if !apperrors.IsErrB2GInvalidXMLStandard(err) {
 			t.Error("IsErrB2GInvalidXMLStandard should return true")
 		}
 	})
 
 	t.Run("ErrB2GInvoiceNotFound", func(t *testing.T) {
-		err := &b2gerrors.ErrB2GInvoiceNotFound{SupplierInvoiceID: "INV-001", InvoiceYear: 2024}
+		err := &apperrors.ErrB2GInvoiceNotFound{SupplierInvoiceID: "INV-001", InvoiceYear: 2024}
 		if !strings.Contains(err.Error(), "INV-001") {
 			t.Errorf("error message should contain invoice ID: %v", err)
 		}
-		if !b2gerrors.IsErrB2GInvoiceNotFound(err) {
+		if !apperrors.IsErrB2GInvoiceNotFound(err) {
 			t.Error("IsErrB2GInvoiceNotFound should return true")
 		}
 	})

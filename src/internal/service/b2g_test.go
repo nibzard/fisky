@@ -9,7 +9,7 @@ import (
 
 	"fisky/src/internal/models"
 	"fisky/src/internal/config"
-	b2gerrors "fisky/src/pkg/errors/b2g"
+	apperrors "fisky/src/pkg/errors"
 )
 
 // Mock implementations
@@ -622,7 +622,7 @@ func TestB2GService_SendInvoice_NotRegistered(t *testing.T) {
 		t.Error("expected error when tenant is not registered")
 	}
 
-	if !b2gerrors.IsErrB2GNotRegistered(err) {
+	if !apperrors.IsErrB2GNotRegistered(err) {
 		t.Errorf("expected ErrB2GNotRegistered, got: %T", err)
 	}
 }
@@ -797,7 +797,7 @@ func TestB2GService_UploadDocument(t *testing.T) {
 		t.Error("expected error when uploading duplicate document type")
 	}
 
-	if !b2gerrors.IsErrB2GDocumentAlreadyExists(err) {
+	if !apperrors.IsErrB2GDocumentAlreadyExists(err) {
 		t.Errorf("expected ErrB2GDocumentAlreadyExists, got: %T", err)
 	}
 }

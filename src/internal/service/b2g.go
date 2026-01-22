@@ -12,7 +12,7 @@ import (
 	"fisky/src/internal/config"
 	"fisky/src/internal/models"
 	"fisky/src/internal/repo"
-	b2gerrors "fisky/src/pkg/errors/b2g"
+	apperrors "fisky/src/pkg/errors"
 	"fisky/src/pkg/fina"
 	"fisky/src/pkg/ubl"
 )
@@ -67,7 +67,7 @@ func (s *B2GService) SendInvoice(ctx context.Context, tenantID, userID string, r
 	// Check if tenant is registered for B2G
 	registration, err := s.registrationRepo.GetRegistration(ctx, tenantID)
 	if err != nil || !registration.IsRegistered {
-		return nil, &b2gerrors.ErrB2GNotRegistered{TenantID: tenantID}
+		return nil, &apperrors.ErrB2GNotRegistered{TenantID: tenantID}
 	}
 
 	// Generate UBL XML if not provided
@@ -81,7 +81,7 @@ func (s *B2GService) SendInvoice(ctx context.Context, tenantID, userID string, r
 	}
 
 	if ublXML == nil {
-		return nil, &b2gerrors.ErrB2GInvalidMessage{Field: "UBLXML", Message: "UBL XML or canonical invoice is required"}
+		return nil, &apperrors.ErrB2GInvalidMessage{Field: "UBLXML", Message: "UBL XML or canonical invoice is required"}
 	}
 
 	// Encode UBL XML to Base64
@@ -224,7 +224,7 @@ func (s *B2GService) CheckConnection(ctx context.Context, tenantID string) error
 	}
 
 	if resp.AckStatus != models.B2GAckStatusAccepted {
-		return &b2gerrors.ErrB2GConnectionFailed{
+		return &apperrors.ErrB2GConnectionFailed{
 			Reason: fmt.Sprintf("echo rejected: [%d] %s", resp.AckStatusCode, resp.AckStatusText),
 		}
 	}
@@ -307,13 +307,13 @@ func (s *B2GService) GetRegistration(ctx context.Context, tenantID string) (*mod
 // validateSendInvoiceRequest validates the send invoice request
 func (s *B2GService) validateSendInvoiceRequest(ctx context.Context, tenantID string, req *SendB2GInvoiceRequest) error {
 	if req == nil {
-		return &b2gerrors.ErrB2GInvalidMessage{Message: "request is nil"}
+		return &apperrors.ErrB2GInvalidMessage{Message: "request is nil"}
 	}
 	if req.SupplierInvoiceID == "" {
-		return &b2gerrors.ErrB2GInvalidMessage{Field: "SupplierInvoiceID"}
+		return &apperrors.ErrB2GInvalidMessage{Field: "SupplierInvoiceID"}
 	}
 	if req.BuyerID == "" {
-		return &b2gerrors.ErrB2GInvalidMessage{Field: "BuyerID"}
+		return &apperrors.ErrB2GInvalidMessage{Field: "BuyerID"}
 	}
 	return nil
 }
@@ -321,7 +321,7 @@ func (s *B2GService) validateSendInvoiceRequest(ctx context.Context, tenantID st
 // validateSupplierID validates the supplier ID format (9934:OIB)
 func validateSupplierID(supplierID string) error {
 	if supplierID == "" {
-		return &b2gerrors.ErrB2GInvalidSupplierID{SupplierID: supplierID, Reason: "supplier ID is empty"}
+		return &apperrors.ErrB2GInvalidSupplierID{SupplierID: supplierID, Reason: "supplier ID is empty"}
 	}
 	// Additional validation can be added here
 	return nil
@@ -469,7 +469,7 @@ func (s *B2GService) StartRegistrationWorkflow(ctx context.Context, tenantID, us
 		}
 		if existing.CurrentStep != models.B2GStepFailed {
 			// Workflow is in progress
-			return nil, &b2gerrors.ErrB2GWorkflowAlreadyStarted{TenantID: tenantID, CurrentStep: string(existing.CurrentStep)}
+			return nil, &apperrors.ErrB2GWorkflowAlreadyStarted{TenantID: tenantID, CurrentStep: string(existing.CurrentStep)}
 		}
 		// Failed workflow - can restart
 	}
@@ -525,7 +525,7 @@ func (s *B2GService) StartRegistrationWorkflow(ctx context.Context, tenantID, us
 func (s *B2GService) GetRegistrationWorkflow(ctx context.Context, tenantID string) (*models.B2GRegistrationWorkflow, error) {
 	workflow, err := s.workflowRepo.GetWorkflow(ctx, tenantID)
 	if err != nil {
-		return nil, &b2gerrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
+		return nil, &apperrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
 	}
 	return workflow, nil
 }
@@ -534,12 +534,12 @@ func (s *B2GService) GetRegistrationWorkflow(ctx context.Context, tenantID strin
 func (s *B2GService) ConfigureRegistrationStep(ctx context.Context, tenantID, userID, supplierID, additionalID, certificateSerial string) error {
 	workflow, err := s.workflowRepo.GetWorkflow(ctx, tenantID)
 	if err != nil {
-		return &b2gerrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
+		return &apperrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
 	}
 
 	// Validate current step
 	if workflow.CurrentStep != models.B2GStepInitial && workflow.CurrentStep != models.B2GStepConfiguration {
-		return &b2gerrors.ErrB2GInvalidWorkflowStep{
+		return &apperrors.ErrB2GInvalidWorkflowStep{
 			CurrentStep: string(workflow.CurrentStep),
 			NextStep:    "configuration",
 		}
@@ -578,12 +578,12 @@ func (s *B2GService) ConfigureRegistrationStep(ctx context.Context, tenantID, us
 func (s *B2GService) TestConnectionStep(ctx context.Context, tenantID, userID string) error {
 	workflow, err := s.workflowRepo.GetWorkflow(ctx, tenantID)
 	if err != nil {
-		return &b2gerrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
+		return &apperrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
 	}
 
 	// Validate current step
 	if workflow.CurrentStep != models.B2GStepConfiguration {
-		return &b2gerrors.ErrB2GInvalidWorkflowStep{
+		return &apperrors.ErrB2GInvalidWorkflowStep{
 			CurrentStep: string(workflow.CurrentStep),
 			NextStep:    "connection_test",
 		}
@@ -624,13 +624,13 @@ func (s *B2GService) UploadDocument(ctx context.Context, tenantID, userID string
 	// Check if document of this type already exists
 	existing, _ := s.documentRepo.GetDocumentByType(ctx, tenantID, req.DocumentType)
 	if existing != nil {
-		return nil, &b2gerrors.ErrB2GDocumentAlreadyExists{TenantID: tenantID, DocType: string(req.DocumentType)}
+		return nil, &apperrors.ErrB2GDocumentAlreadyExists{TenantID: tenantID, DocType: string(req.DocumentType)}
 	}
 
 	// Validate document content
 	signatureInfo, err := validateDocumentSignature(ctx, req.Content, req.DocumentType)
 	if err != nil {
-		return nil, &b2gerrors.ErrB2GInvalidDocument{DocType: string(req.DocumentType), Reason: err.Error()}
+		return nil, &apperrors.ErrB2GInvalidDocument{DocType: string(req.DocumentType), Reason: err.Error()}
 	}
 
 	// Store the document in artifact storage
@@ -692,12 +692,12 @@ func (s *B2GService) UploadDocument(ctx context.Context, tenantID, userID string
 func (s *B2GService) UploadDocumentsToOSPD(ctx context.Context, tenantID, userID string) (*B2GOSPDUploadResult, error) {
 	workflow, err := s.workflowRepo.GetWorkflow(ctx, tenantID)
 	if err != nil {
-		return nil, &b2gerrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
+		return nil, &apperrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
 	}
 
 	// Check if all documents are ready
 	if !allDocumentsUploaded(workflow) {
-		return nil, &b2gerrors.ErrB2GInvalidDocument{
+		return nil, &apperrors.ErrB2GInvalidDocument{
 			DocType: "all",
 			Reason:  "not all required documents have been uploaded",
 		}
@@ -749,7 +749,7 @@ func (s *B2GService) UploadDocumentsToOSPD(ctx context.Context, tenantID, userID
 		workflow.CurrentStep = models.B2GStepDocumentationReady
 		workflow.LastError = fmt.Sprintf("partial OSPD upload failed: %d documents", len(results.FailedDocs))
 		_ = s.workflowRepo.UpdateWorkflow(ctx, workflow)
-		return results, &b2gerrors.ErrB2GOSPDUploadFailed{
+		return results, &apperrors.ErrB2GOSPDUploadFailed{
 			Reason: fmt.Sprintf("%d documents failed to upload", len(results.FailedDocs)),
 		}
 	}
@@ -773,13 +773,13 @@ func (s *B2GService) UploadDocumentsToOSPD(ctx context.Context, tenantID, userID
 func (s *B2GService) CompleteRegistrationStep(ctx context.Context, tenantID, userID string) error {
 	workflow, err := s.workflowRepo.GetWorkflow(ctx, tenantID)
 	if err != nil {
-		return &b2gerrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
+		return &apperrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
 	}
 
 	// Must be at documentation_uploaded or pending_approval step
 	if workflow.CurrentStep != models.B2GStepDocumentationUploaded &&
 	   workflow.CurrentStep != models.B2GStepPendingApproval {
-		return &b2gerrors.ErrB2GInvalidWorkflowStep{
+		return &apperrors.ErrB2GInvalidWorkflowStep{
 			CurrentStep: string(workflow.CurrentStep),
 			NextStep:    "registered",
 		}
@@ -818,10 +818,10 @@ func (s *B2GService) GetDocuments(ctx context.Context, tenantID string) ([]*mode
 func (s *B2GService) GetDocument(ctx context.Context, tenantID, documentID string) (*models.B2GSignedDocument, error) {
 	doc, err := s.documentRepo.GetDocument(ctx, documentID)
 	if err != nil {
-		return nil, &b2gerrors.ErrB2GDocumentNotFound{ID: documentID}
+		return nil, &apperrors.ErrB2GDocumentNotFound{ID: documentID}
 	}
 	if doc.TenantID != tenantID {
-		return nil, &b2gerrors.ErrB2GDocumentNotFound{ID: documentID}
+		return nil, &apperrors.ErrB2GDocumentNotFound{ID: documentID}
 	}
 	return doc, nil
 }
@@ -830,7 +830,7 @@ func (s *B2GService) GetDocument(ctx context.Context, tenantID, documentID strin
 func (s *B2GService) GetWorkflowStatus(ctx context.Context, tenantID string) (*B2GWorkflowStatus, error) {
 	workflow, err := s.workflowRepo.GetWorkflow(ctx, tenantID)
 	if err != nil {
-		return nil, &b2gerrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
+		return nil, &apperrors.ErrB2GWorkflowNotFound{TenantID: tenantID}
 	}
 
 	documents, _ := s.documentRepo.ListDocuments(ctx, tenantID)
@@ -943,19 +943,19 @@ func stepPtrToString(step *models.B2GRegistrationStep) string {
 // validateUploadDocumentRequest validates the document upload request
 func validateUploadDocumentRequest(req *UploadDocumentRequest) error {
 	if req == nil {
-		return &b2gerrors.ErrB2GInvalidDocument{DocType: "unknown", Reason: "request is nil"}
+		return &apperrors.ErrB2GInvalidDocument{DocType: "unknown", Reason: "request is nil"}
 	}
 	if req.DocumentType == "" {
-		return &b2gerrors.ErrB2GInvalidDocument{DocType: "unknown", Reason: "document type is required"}
+		return &apperrors.ErrB2GInvalidDocument{DocType: "unknown", Reason: "document type is required"}
 	}
 	if req.FileName == "" {
-		return &b2gerrors.ErrB2GInvalidDocument{DocType: string(req.DocumentType), Reason: "filename is required"}
+		return &apperrors.ErrB2GInvalidDocument{DocType: string(req.DocumentType), Reason: "filename is required"}
 	}
 	if len(req.Content) == 0 {
-		return &b2gerrors.ErrB2GInvalidDocument{DocType: string(req.DocumentType), Reason: "content is empty"}
+		return &apperrors.ErrB2GInvalidDocument{DocType: string(req.DocumentType), Reason: "content is empty"}
 	}
 	if len(req.Content) > 50*1024*1024 { // 50MB max
-		return &b2gerrors.ErrB2GInvalidDocument{DocType: string(req.DocumentType), Reason: "file size exceeds 50MB limit"}
+		return &apperrors.ErrB2GInvalidDocument{DocType: string(req.DocumentType), Reason: "file size exceeds 50MB limit"}
 	}
 	return nil
 }

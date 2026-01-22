@@ -272,7 +272,7 @@ func (s *PaymentMatchingService) scoreMatch(
 	}
 
 	// Strategy 2: Virtual account reference (Croatian specific)
-	virtualAccount := strings.TrimSpace(invoice.Payment.VirtualAccount)
+	virtualAccount := strings.TrimSpace(invoice.PaymentTerms.VirtualAccount)
 	if virtualAccount != "" {
 		// Check payment reference
 		if strings.Contains(strings.ToUpper(transaction.PaymentReference), strings.ToUpper(virtualAccount)) {

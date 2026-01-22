@@ -153,7 +153,7 @@ func (p *Parser) mapUBLToCanonical(ublInv *UBLInvoice, result *ParseResult) *mod
 
 	// Map payment terms
 	if len(ublInv.PaymentTerms) > 0 && ublInv.PaymentTerms[0].Note != "" {
-		inv.Payment.Terms = ublInv.PaymentTerms[0].Note
+		inv.PaymentTerms.Terms = ublInv.PaymentTerms[0].Note
 	}
 
 	// Map buyer reference (purchase order)
@@ -326,30 +326,30 @@ func (p *Parser) mapParty(ublParty Party, result *ParseResult) models.Party {
 func (p *Parser) mapPaymentMeans(ublPM PaymentMeans, inv *models.Invoice, result *ParseResult) {
 	// Payment means code
 	if ublPM.PaymentMeansCode != "" {
-		inv.Payment.Means = ublPM.PaymentMeansCode
+		inv.PaymentTerms.Means = ublPM.PaymentMeansCode
 	} else if ublPM.Code != "" {
-		inv.Payment.Means = ublPM.Code
+		inv.PaymentTerms.Means = ublPM.Code
 	}
 
 	// Payment reference
 	if ublPM.PaymentID != "" {
-		inv.Payment.Reference = ublPM.PaymentID
+		inv.PaymentTerms.Reference = ublPM.PaymentID
 	}
 
 	// Bank account
 	if ublPM.PayeeFinancialAccount != nil {
-		inv.Payment.BankAccount.IBAN = ublPM.PayeeFinancialAccount.ID.Value
+		inv.PaymentTerms.BankAccount.IBAN = ublPM.PayeeFinancialAccount.ID.Value
 		if ublPM.PayeeFinancialAccount.Name != "" {
-			inv.Payment.BankAccount.BankName = ublPM.PayeeFinancialAccount.Name
+			inv.PaymentTerms.BankAccount.BankName = ublPM.PayeeFinancialAccount.Name
 		}
 		if ublPM.PayeeFinancialAccount.FinancialInstitutionBranch != nil {
-			inv.Payment.BankAccount.BIC = ublPM.PayeeFinancialAccount.FinancialInstitutionBranch.ID.Value
+			inv.PaymentTerms.BankAccount.BIC = ublPM.PayeeFinancialAccount.FinancialInstitutionBranch.ID.Value
 		}
 	}
 
 	// Virtual account (payment mandate - Croatian specific)
 	if ublPM.PaymentMandate != nil {
-		inv.Payment.VirtualAccount = ublPM.PaymentMandate.ID.Value
+		inv.PaymentTerms.VirtualAccount = ublPM.PaymentMandate.ID.Value
 	}
 }
 

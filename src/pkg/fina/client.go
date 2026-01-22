@@ -17,7 +17,7 @@ import (
 
 	"fisky/src/internal/config"
 	"fisky/src/internal/models"
-	b2gerrors "fisky/src/pkg/errors/b2g"
+	apperrors "fisky/src/pkg/errors"
 )
 
 // Client is a SOAP client for FINA B2G web services
@@ -101,7 +101,7 @@ func (c *Client) SendInvoice(ctx context.Context, req *models.B2GSendInvoiceRequ
 
 	// Validate XML standard
 	if !strings.EqualFold(req.XMLStandard, "UBL") && !strings.EqualFold(req.XMLStandard, "CII") {
-		return nil, &b2gerrors.ErrB2GInvalidXMLStandard{XMLStandard: req.XMLStandard}
+		return nil, &apperrors.ErrB2GInvalidXMLStandard{XMLStandard: req.XMLStandard}
 	}
 
 	soapEnv, err := c.buildSendInvoiceSOAP(req)
@@ -120,10 +120,10 @@ func (c *Client) SendInvoice(ctx context.Context, req *models.B2GSendInvoiceRequ
 // GetInvoiceStatus retrieves the status of a B2G invoice from FINA
 func (c *Client) GetInvoiceStatus(ctx context.Context, supplierInvoiceID string, invoiceYear int, documentCurrencyCode *string) (*models.B2GGetStatusResponse, error) {
 	if supplierInvoiceID == "" {
-		return nil, &b2gerrors.ErrB2GInvalidMessage{Field: "SupplierInvoiceID"}
+		return nil, &apperrors.ErrB2GInvalidMessage{Field: "SupplierInvoiceID"}
 	}
 	if invoiceYear <= 0 {
-		return nil, &b2gerrors.ErrB2GInvalidMessage{Field: "InvoiceYear", Message: "must be a positive year"}
+		return nil, &apperrors.ErrB2GInvalidMessage{Field: "InvoiceYear", Message: "must be a positive year"}
 	}
 
 	req := &models.B2GGetStatusRequest{
@@ -154,29 +154,29 @@ func (c *Client) GetInvoiceStatus(ctx context.Context, supplierInvoiceID string,
 // validateSendInvoiceRequest validates the send invoice request
 func (c *Client) validateSendInvoiceRequest(req *models.B2GSendInvoiceRequest) error {
 	if req == nil {
-		return &b2gerrors.ErrB2GInvalidMessage{Message: "request is nil"}
+		return &apperrors.ErrB2GInvalidMessage{Message: "request is nil"}
 	}
 	if req.SupplierInvoiceID == "" {
-		return &b2gerrors.ErrB2GInvalidMessage{Field: "SupplierInvoiceID"}
+		return &apperrors.ErrB2GInvalidMessage{Field: "SupplierInvoiceID"}
 	}
 	if req.BuyerID == "" {
-		return &b2gerrors.ErrB2GInvalidMessage{Field: "BuyerID"}
+		return &apperrors.ErrB2GInvalidMessage{Field: "BuyerID"}
 	}
 	if req.XMLStandard == "" {
-		return &b2gerrors.ErrB2GInvalidMessage{Field: "XMLStandard"}
+		return &apperrors.ErrB2GInvalidMessage{Field: "XMLStandard"}
 	}
 	if req.InvoiceEnvelope == "" && req.CreditNoteEnvelope == "" {
-		return &b2gerrors.ErrB2GInvalidMessage{Field: "InvoiceEnvelope", Message: "either InvoiceEnvelope or CreditNoteEnvelope is required"}
+		return &apperrors.ErrB2GInvalidMessage{Field: "InvoiceEnvelope", Message: "either InvoiceEnvelope or CreditNoteEnvelope is required"}
 	}
 
 	// Validate OIB format for supplier ID
 	if err := validateOIBIdentifier(req.SupplierID); err != nil {
-		return &b2gerrors.ErrB2GInvalidSupplierID{SupplierID: req.SupplierID, Reason: err.Error()}
+		return &apperrors.ErrB2GInvalidSupplierID{SupplierID: req.SupplierID, Reason: err.Error()}
 	}
 
 	// Validate OIB format for buyer ID
 	if err := validateOIBIdentifier(req.BuyerID); err != nil {
-		return &b2gerrors.ErrB2GInvalidBuyerID{BuyerID: req.BuyerID, Reason: err.Error()}
+		return &apperrors.ErrB2GInvalidBuyerID{BuyerID: req.BuyerID, Reason: err.Error()}
 	}
 
 	return nil
@@ -186,7 +186,7 @@ func (c *Client) validateSendInvoiceRequest(req *models.B2GSendInvoiceRequest) e
 func (c *Client) sendSOAP(ctx context.Context, endpoint string, soapEnv []byte) ([]byte, error) {
 	httpReq, err := http.NewRequestWithContext(ctx, "POST", endpoint, bytes.NewReader(soapEnv))
 	if err != nil {
-		return nil, &b2gerrors.ErrB2GConnectionFailed{Reason: "failed to create HTTP request", Err: err}
+		return nil, &apperrors.ErrB2GConnectionFailed{Reason: "failed to create HTTP request", Err: err}
 	}
 
 	httpReq.Header.Set("Content-Type", "text/xml; charset=utf-8")
@@ -195,7 +195,7 @@ func (c *Client) sendSOAP(ctx context.Context, endpoint string, soapEnv []byte) 
 	startTime := time.Now()
 	httpResp, err := c.httpClient.Do(httpReq)
 	if err != nil {
-		return nil, &b2gerrors.ErrB2GConnectionFailed{Reason: "HTTP request failed", Err: err}
+		return nil, &apperrors.ErrB2GConnectionFailed{Reason: "HTTP request failed", Err: err}
 	}
 	defer httpResp.Body.Close()
 
@@ -205,11 +205,11 @@ func (c *Client) sendSOAP(ctx context.Context, endpoint string, soapEnv []byte) 
 
 	respBody, err := io.ReadAll(httpResp.Body)
 	if err != nil {
-		return nil, &b2gerrors.ErrB2GConnectionFailed{Reason: "failed to read response", Err: err}
+		return nil, &apperrors.ErrB2GConnectionFailed{Reason: "failed to read response", Err: err}
 	}
 
 	if httpResp.StatusCode != http.StatusOK {
-		return nil, &b2gerrors.ErrB2GConnectionFailed{
+		return nil, &apperrors.ErrB2GConnectionFailed{
 			Reason: fmt.Sprintf("unexpected status code: %d", httpResp.StatusCode),
 			Err:    fmt.Errorf("response: %s", string(respBody)),
 		}
@@ -257,11 +257,11 @@ func (c *Client) parseSendInvoiceResponse(soapBody []byte) (*models.B2GSendInvoi
 	if ack.AckStatus != models.B2GAckStatusAccepted {
 		switch ack.AckStatusCode {
 		case models.B2GAckStatusCodeInvalidSignature:
-			return nil, &b2gerrors.ErrB2GInvalidSignature{Reason: ack.AckStatusText}
+			return nil, &apperrors.ErrB2GInvalidSignature{Reason: ack.AckStatusText}
 		case models.B2GAckStatusCodeSystemError:
-			return nil, &b2gerrors.ErrB2GSystemError{MessageID: ack.MessageAckID, Details: ack.AckStatusText}
+			return nil, &apperrors.ErrB2GSystemError{MessageID: ack.MessageAckID, Details: ack.AckStatusText}
 		default:
-			return nil, &b2gerrors.ErrB2GMessageRejected{
+			return nil, &apperrors.ErrB2GMessageRejected{
 				MessageID:   ack.MessageAckID,
 				StatusCode:  int(ack.AckStatusCode),
 				StatusText:  ack.AckStatusText,
@@ -291,7 +291,7 @@ func (c *Client) parseGetStatusResponse(soapBody []byte) (*models.B2GGetStatusRe
 
 	// Handle error statuses
 	if resp.AckStatus != models.B2GAckStatusAccepted {
-		return nil, &b2gerrors.ErrB2GMessageRejected{
+		return nil, &apperrors.ErrB2GMessageRejected{
 			MessageID:   resp.MessageAckID,
 			StatusCode:  int(resp.AckStatusCode),
 			StatusText:  resp.AckStatusText,

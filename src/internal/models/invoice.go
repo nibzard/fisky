@@ -49,7 +49,7 @@ type Invoice struct {
 	Customer Party `json:"customer" db:"customer"`
 
 	// Payment terms and instructions
-	Payment Payment `json:"payment" db:"payment"`
+	PaymentTerms PaymentTerms `json:"payment" db:"payment"`
 
 	// Line items (goods and/or services)
 	// Each line MUST have a KPD code for eRačun compliance
@@ -178,8 +178,8 @@ type Contact struct {
 	Department  string `json:"department,omitempty"`    // Department (e.g., "Accounts Payable")
 }
 
-// Payment represents payment terms and instructions
-type Payment struct {
+// PaymentTerms represents payment terms and instructions
+type PaymentTerms struct {
 	// Payment means (how payment is made)
 	// Common values: cash, card, bank_transfer, direct_debit, etc.
 	Means string `json:"means,omitempty"`
@@ -404,6 +404,7 @@ const (
 	FiscalizationStatusSubmitted FiscalizationStatus = "submitted" // Sent to Porezna
 	FiscalizationStatusAccepted  FiscalizationStatus = "accepted"  // Accepted by Porezna
 	FiscalizationStatusRejected  FiscalizationStatus = "rejected"  // Rejected by Porezna
+	FiscalizationStatusFailed    FiscalizationStatus = "failed"    // Permanent failure
 	FiscalizationStatusRetrying  FiscalizationStatus = "retrying"  // Transient failure, retrying
 )
 
@@ -454,11 +455,6 @@ func (i *Invoice) HasKPDComplete() bool {
 // RequiresFiscalization returns true if issuer fiscalization is required
 func (i *Invoice) RequiresFiscalization() bool {
 	return i.IsOutbound() && !i.IsDraft()
-}
-
-// RequiresRecipientFiscalization returns true if recipient fiscalization is required
-func (i *Invoice) RequiresRecipientFiscalization() bool {
-	return i.IsInbound() && i.StatusDelivery != DeliveryStatusDraft
 }
 
 // HasDueDate returns true if the invoice has a due date set

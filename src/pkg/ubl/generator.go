@@ -88,9 +88,9 @@ func (g *Generator) mapToUBLInvoice(inv *models.Invoice) *UBLInvoice {
 	ubl.PaymentMeans = g.mapPaymentMeans(inv)
 
 	// Payment terms
-	if inv.Payment.Terms != "" {
+	if inv.PaymentTerms.Terms != "" {
 		ubl.PaymentTerms = []PaymentTerms{
-			{Note: inv.Payment.Terms},
+			{Note: inv.PaymentTerms.Terms},
 		}
 	}
 
@@ -216,36 +216,36 @@ func (g *Generator) mapAddress(addr models.Address) Address {
 // mapPaymentMeans converts Payment information to UBL PaymentMeans
 func (g *Generator) mapPaymentMeans(inv *models.Invoice) []PaymentMeans {
 	pm := PaymentMeans{
-		Code: paymentMeansCode(inv.Payment.Means),
+		Code: paymentMeansCode(inv.PaymentTerms.Means),
 	}
 
-	if inv.Payment.Reference != "" {
-		pm.PaymentID = inv.Payment.Reference
+	if inv.PaymentTerms.Reference != "" {
+		pm.PaymentID = inv.PaymentTerms.Reference
 	}
 
 	// Payment means channel (bank transfer)
-	if inv.Payment.BankAccount.IBAN != "" || inv.Payment.BankAccount.AccountNumber != "" {
-		pm.PaymentMeansCode = paymentMeansCode(inv.Payment.Means)
+	if inv.PaymentTerms.BankAccount.IBAN != "" || inv.PaymentTerms.BankAccount.AccountNumber != "" {
+		pm.PaymentMeansCode = paymentMeansCode(inv.PaymentTerms.Means)
 	}
 
 	// Payee financial account (bank account)
-	if inv.Payment.BankAccount.IBAN != "" {
+	if inv.PaymentTerms.BankAccount.IBAN != "" {
 		pm.PayeeFinancialAccount = &PayeeFinancialAccount{
-			ID: ID{Value: inv.Payment.BankAccount.IBAN},
-			Name: inv.Payment.BankAccount.BankName,
+			ID: ID{Value: inv.PaymentTerms.BankAccount.IBAN},
+			Name: inv.PaymentTerms.BankAccount.BankName,
 		}
 	}
 
-	if inv.Payment.BankAccount.BIC != "" {
+	if inv.PaymentTerms.BankAccount.BIC != "" {
 		pm.PayeeFinancialAccount.FinancialInstitutionBranch = &FinancialInstitutionBranch{
-			ID: ID{Value: inv.Payment.BankAccount.BIC},
+			ID: ID{Value: inv.PaymentTerms.BankAccount.BIC},
 		}
 	}
 
 	// Virtual account reference (Croatian specific)
-	if inv.Payment.VirtualAccount != "" {
+	if inv.PaymentTerms.VirtualAccount != "" {
 		pm.PaymentMandate = &PaymentMandate{
-			ID: ID{Value: inv.Payment.VirtualAccount},
+			ID: ID{Value: inv.PaymentTerms.VirtualAccount},
 		}
 	}
 

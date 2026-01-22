@@ -113,9 +113,9 @@ func (s *FiscalizationService) ExtractIssuerDataset(invoice *models.Invoice, ope
 		TotalGrossAmount: invoice.Totals.GrossAmount,
 
 		// Payment
-		PaymentMeans:   invoice.Payment.Means,
+		PaymentMeans:   invoice.PaymentTerms.Means,
 		BankAccount:    s.extractBankAccount(invoice),
-		VirtualAccount: invoice.Payment.VirtualAccount,
+		VirtualAccount: invoice.PaymentTerms.VirtualAccount,
 
 		// KPD codes
 		LineKPDs: kpds,
@@ -313,12 +313,12 @@ func (s *FiscalizationService) extractTaxBreakdown(invoice *models.Invoice) ([]m
 // extractBankAccount extracts the bank account identifier for fiscalization
 func (s *FiscalizationService) extractBankAccount(invoice *models.Invoice) string {
 	// Prefer IBAN
-	if invoice.Payment.BankAccount.IBAN != "" {
-		return invoice.Payment.BankAccount.IBAN
+	if invoice.PaymentTerms.BankAccount.IBAN != "" {
+		return invoice.PaymentTerms.BankAccount.IBAN
 	}
 	// Fallback to local account number
-	if invoice.Payment.BankAccount.AccountNumber != "" {
-		return invoice.Payment.BankAccount.AccountNumber
+	if invoice.PaymentTerms.BankAccount.AccountNumber != "" {
+		return invoice.PaymentTerms.BankAccount.AccountNumber
 	}
 	return ""
 }

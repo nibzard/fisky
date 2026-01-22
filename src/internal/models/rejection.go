@@ -1,6 +1,9 @@
 package models
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 // RejectionReason represents the structured reason for rejecting an inbound invoice.
 // These codes are used for UBL ApplicationResponse and monthly rejection reporting.
@@ -253,11 +256,11 @@ func ValidateRejection(reason RejectionReason, notes string) error {
 		}
 	}
 	if !valid {
-		return &ErrInvalidRejectionReason{Reason: reason}
+		return fmt.Errorf("invalid rejection reason: %s", reason)
 	}
 
 	if reason.RequiresText() && notes == "" {
-		return &ErrRejectionRequiresNotes{Reason: reason}
+		return fmt.Errorf("rejection reason %s requires additional notes", reason)
 	}
 
 	return nil
