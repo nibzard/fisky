@@ -14,16 +14,13 @@ var (
 	ErrInvalidTenantID = errors.New("invalid tenant ID")
 
 	// User errors
-	ErrUserNotFound       = errors.New("user not found")
 	ErrUserExists         = errors.New("user with this email already exists")
-	ErrInvalidCredentials = errors.New("invalid credentials")
 
 	// TenantUser (membership) errors
 	ErrNotMemberOfTenant    = errors.New("user is not a member of this tenant")
 	ErrMembershipPending    = errors.New("membership is pending acceptance")
 	ErrMembershipRevoked    = errors.New("membership has been revoked")
 	ErrAlreadyMember        = errors.New("user is already a member of this tenant")
-	ErrInvalidRole          = errors.New("invalid role")
 	ErrOwnerRequired        = errors.New("at least one owner is required")
 	ErrLastOwnerCannotLeave = errors.New("last owner cannot leave the tenant")
 

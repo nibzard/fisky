@@ -70,7 +70,7 @@ func (r *userRepository) Create(ctx context.Context, user *models.User) error {
 	if err == nil {
 		return apperrors.ErrUserExists
 	}
-	if !stderrors.Is(err, apperrors.ErrUserNotFound) {
+	if !stderrors.Is(err, &apperrors.ErrUserNotFound{}) {
 		return err
 	}
 
@@ -80,18 +80,18 @@ func (r *userRepository) Create(ctx context.Context, user *models.User) error {
 
 func (r *userRepository) GetByID(ctx context.Context, userID string) (*models.User, error) {
 	if userID == "" {
-		return nil, apperrors.ErrUserNotFound
+		return nil, &apperrors.ErrUserNotFound{Email: userID}
 	}
 	// SELECT * FROM users WHERE id = ? AND deleted_at IS NULL
-	return nil, apperrors.ErrUserNotFound
+	return nil, &apperrors.ErrUserNotFound{Email: userID}
 }
 
 func (r *userRepository) GetByEmail(ctx context.Context, email string) (*models.User, error) {
 	if email == "" {
-		return nil, apperrors.ErrUserNotFound
+		return nil, &apperrors.ErrUserNotFound{Email: email}
 	}
 	// SELECT * FROM users WHERE email = ? AND deleted_at IS NULL
-	return nil, apperrors.ErrUserNotFound
+	return nil, &apperrors.ErrUserNotFound{Email: email}
 }
 
 func (r *userRepository) Update(ctx context.Context, user *models.User) error {

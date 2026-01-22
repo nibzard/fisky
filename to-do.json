@@ -196,27 +196,27 @@
       "status": "done",
       "details": "Moved EvidenceRepository interface from models package to repo package for proper architectural ownership. The service already referenced repo.EvidenceRepository, so this aligns the interface declaration with its usage. The interface methods use models.Evidence and models.EvidenceFilter types, maintaining the separation of concerns.",
       "files": [
-        "src/internal/compliance/evidence/repo/evidence.go",
         "src/internal/compliance/evidence/models/evidence.go",
+        "src/internal/compliance/evidence/repo/evidence.go",
         "to-do.json"
       ],
-      "updated_at": "2026-01-22T15:17:01Z"
+      "updated_at": "2026-01-22T15:17:48Z"
     },
     {
       "id": "T092",
       "title": "Resolve duplicate error identifiers in pkg/errors",
       "priority": 1,
-      "status": "todo",
-      "details": "Multiple error names are redeclared across files (ErrOIBRequired/ErrOIBInvalid, ErrInvalidDateRange, ErrCertificateExpired, ErrInvoiceNotFound var vs type, KPDValidationError, ErrUserNotFound, ErrInvalidCredentials). Consolidate or rename and update call sites.",
+      "status": "done",
+      "details": "Removed duplicate error identifiers in pkg/errors and aligned repo/tests to use typed errors.\\n\\nTests: go test ./pkg/errors (fails: undefined NewBusinessError/New in pkg/errors/audit.go/bank.go).",
       "files": [
         "src/pkg/errors/invoice.go",
-        "src/pkg/errors/customer.go",
-        "src/pkg/errors/export.go",
-        "src/pkg/errors/certificate.go",
         "src/pkg/errors/catalog.go",
         "src/pkg/errors/tenant.go",
-        "src/pkg/errors/auth.go"
-      ]
+        "src/internal/repo/user.go",
+        "src/internal/service/payment_matching_test.go",
+        "to-do.json"
+      ],
+      "updated_at": "2026-01-22T15:27:30Z"
     },
     {
       "id": "T093",

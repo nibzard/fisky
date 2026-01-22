@@ -54,26 +54,3 @@ func IsProductError(err error) bool {
 	_, ok := err.(*ProductError)
 	return ok
 }
-
-// KPDValidationError represents a KPD code validation error
-type KPDValidationError struct {
-	KPDCode    string
-	LineNumber int
-	Message    string
-}
-
-func (e *KPDValidationError) Error() string {
-	if e.LineNumber >= 0 {
-		return fmt.Sprintf("line %d: KPD code '%s': %s", e.LineNumber, e.KPDCode, e.Message)
-	}
-	return fmt.Sprintf("KPD code '%s': %s", e.KPDCode, e.Message)
-}
-
-// NewKPDValidationError creates a new KPD validation error
-func NewKPDValidationError(kpdCode string, lineNumber int, message string) *KPDValidationError {
-	return &KPDValidationError{
-		KPDCode:    kpdCode,
-		LineNumber: lineNumber,
-		Message:    message,
-	}
-}

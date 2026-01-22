@@ -7,7 +7,6 @@ import (
 
 var (
 	// Invoice validation errors
-	ErrInvoiceNotFound        = errors.New("invoice not found")
 	ErrInvoiceInvalid         = errors.New("invoice validation failed")
 	ErrInvoiceDeleted         = errors.New("invoice is deleted")
 	ErrInvoiceAlreadySent     = errors.New("invoice already sent")
@@ -28,14 +27,10 @@ var (
 
 	// Party errors
 	ErrPartyMissing      = errors.New("party information is required")
-	ErrOIBRequired       = errors.New("OIB is required for domestic invoices")
-	ErrOIBInvalid        = errors.New("OIB is invalid")
-	ErrAddressRequired   = errors.New("address is required")
 
 	// Date errors
 	ErrIssueDateRequired    = errors.New("issue date is required")
 	ErrDueDateRequired      = errors.New("due date is required for fiscalization")
-	ErrInvalidDateRange     = errors.New("invalid date range")
 	ErrInvoiceDateAfterDue = errors.New("invoice date cannot be after due date")
 
 	// Line item errors
@@ -64,7 +59,6 @@ var (
 	ErrFiscalizationRequired = errors.New("fiscalization is required")
 	ErrFiscalizationFailed   = errors.New("fiscalization failed")
 	ErrCertificateRequired   = errors.New("certificate required for fiscalization")
-	ErrCertificateExpired    = errors.New("certificate has expired")
 	ErrFiscalizationSLA      = errors.New("fiscalization SLA exceeded")
 
 	// Reporting errors

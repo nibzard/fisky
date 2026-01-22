@@ -29,7 +29,7 @@ func (m *mockInvoiceRepository) Create(ctx context.Context, invoice *models.Invo
 func (m *mockInvoiceRepository) GetByID(ctx context.Context, tenantID, invoiceID string) (*models.Invoice, error) {
 	inv, ok := m.invoices[invoiceID]
 	if !ok {
-		return nil, errors.ErrInvoiceNotFound
+		return nil, &errors.ErrInvoiceNotFound{InvoiceID: invoiceID}
 	}
 	return inv, nil
 }
@@ -60,7 +60,7 @@ func (m *mockInvoiceRepository) GetByInvoiceNumber(ctx context.Context, tenantID
 			return inv, nil
 		}
 	}
-	return nil, errors.ErrInvoiceNotFound
+	return nil, &errors.ErrInvoiceNotFound{InvoiceID: number}
 }
 
 func (m *mockInvoiceRepository) GetNextInvoiceNumber(ctx context.Context, tenantID, schemeID string) (string, error) {
