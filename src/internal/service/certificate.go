@@ -21,10 +21,10 @@ import (
 
 // CertificateService handles certificate management operations
 type CertificateService struct {
-	certRepo   *repo.CertificateRepository
-	auditSvc   *AuditService
-	config     *config.CertificateConfig
-	logger     *logging.Logger
+	certRepo *repo.CertificateRepository
+	auditSvc *AuditService
+	config   *config.CertificateConfig
+	logger   *logging.Logger
 }
 
 // NewCertificateService creates a new certificate service
@@ -49,15 +49,19 @@ func (s *CertificateService) GetCertificate(ctx context.Context, tenantID, id st
 		return nil, err
 	}
 
-	// Validate certificate status
-	if cert.Status != models.CertificateStatusActive {
-		return nil, &errors.ErrCertificateInactive{ID: id, Status: string(cert.Status)}
+	// Check if revoked - must check before general status check
+	if cert.Status == models.CertificateStatusRevoked {
+		return nil, &errors.ErrCertificateRevoked{
+			ID:           id,
+			RevokedAt:    *cert.RevokedAt,
+			RevokeReason: cert.RevokeReason,
+		}
 	}
 
-	// Check expiry
+	// Check expiry - update status before returning error
 	if cert.IsExpired() {
-		// Auto-update status to expired
-		_ = s.certRepo.Update(ctx, cert) // Ignore update errors, cert is still usable for return
+		cert.Status = models.CertificateStatusExpired
+		_ = s.certRepo.Update(ctx, cert) // Ignore update errors for error return
 		return nil, &errors.ErrCertificateExpired{
 			ID:        id,
 			NotAfter:  cert.NotAfter,
@@ -74,13 +78,9 @@ func (s *CertificateService) GetCertificate(ctx context.Context, tenantID, id st
 		}
 	}
 
-	// Check if revoked
-	if cert.Status == models.CertificateStatusRevoked {
-		return nil, &errors.ErrCertificateRevoked{
-			ID:          id,
-			RevokedAt:   *cert.RevokedAt,
-			RevokeReason: cert.RevokeReason,
-		}
+	// Validate certificate status for other inactive states
+	if cert.Status != models.CertificateStatusActive {
+		return nil, &errors.ErrCertificateInactive{ID: id, Status: string(cert.Status)}
 	}
 
 	// Warn if near expiry
@@ -149,15 +149,15 @@ func (s *CertificateService) LoadCertificatePEM(ctx context.Context, cert *model
 	case models.CertificateStorageHSM, models.CertificateStorageKMS, models.CertificateStorageVault:
 		// TODO: Implement HSM/KMS/Vault loading
 		return nil, &errors.ErrCertificateStorageFailed{
-			Operation:  "load",
+			Operation:   "load",
 			StorageType: string(cert.StorageType),
-			Reason:     "not yet implemented",
+			Reason:      "not yet implemented",
 		}
 	default:
 		return nil, &errors.ErrCertificateStorageFailed{
-			Operation:  "load",
+			Operation:   "load",
 			StorageType: string(cert.StorageType),
-			Reason:     "unknown storage type",
+			Reason:      "unknown storage type",
 		}
 	}
 }
@@ -170,15 +170,15 @@ func (s *CertificateService) LoadPrivateKey(ctx context.Context, cert *models.Ce
 	case models.CertificateStorageHSM, models.CertificateStorageKMS, models.CertificateStorageVault:
 		// TODO: Implement HSM/KMS/Vault loading
 		return nil, &errors.ErrCertificateStorageFailed{
-			Operation:  "load_key",
+			Operation:   "load_key",
 			StorageType: string(cert.StorageType),
-			Reason:     "not yet implemented",
+			Reason:      "not yet implemented",
 		}
 	default:
 		return nil, &errors.ErrCertificateStorageFailed{
-			Operation:  "load_key",
+			Operation:   "load_key",
 			StorageType: string(cert.StorageType),
-			Reason:     "unknown storage type",
+			Reason:      "unknown storage type",
 		}
 	}
 }
@@ -285,14 +285,14 @@ func (s *CertificateService) ValidateCertificate(cert *x509.Certificate, certTyp
 // RecordUsage records a certificate usage event for auditing
 func (s *CertificateService) RecordUsage(ctx context.Context, tenantID, certID, usedBy, purpose string, success bool, errMsg string) error {
 	record := &models.CertificateUsageRecord{
-		ID:           generateID(),
+		ID:            generateID(),
 		CertificateID: certID,
-		TenantID:     tenantID,
-		UsedAt:       time.Now(),
-		UsedBy:       usedBy,
-		Purpose:      purpose,
-		Success:      success,
-		Error:        errMsg,
+		TenantID:      tenantID,
+		UsedAt:        time.Now(),
+		UsedBy:        usedBy,
+		Purpose:       purpose,
+		Success:       success,
+		Error:         errMsg,
 	}
 
 	return s.certRepo.RecordUsage(ctx, record)
@@ -388,9 +388,9 @@ func (s *CertificateService) loadFromFilesystem(path string) ([]byte, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, &errors.ErrCertificateStorageFailed{
-			Operation:  "load",
+			Operation:   "load",
 			StorageType: "filesystem",
-			Reason:     err.Error(),
+			Reason:      err.Error(),
 		}
 	}
 	return data, nil
@@ -400,9 +400,9 @@ func (s *CertificateService) loadKeyFromFilesystem(path string) (crypto.PrivateK
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, &errors.ErrCertificateStorageFailed{
-			Operation:  "load_key",
+			Operation:   "load_key",
 			StorageType: "filesystem",
-			Reason:     err.Error(),
+			Reason:      err.Error(),
 		}
 	}
 
@@ -469,13 +469,13 @@ func (s *CertificateService) GetKeyPath(keyID string) string {
 
 // CertificateHealth represents the health status of certificates
 type CertificateHealth struct {
-	TenantID               string
-	ActiveCerts           int
-	ExpiringWarning       int
-	ExpiringCritical      int
-	Expired               int
-	Revoked               int
-	NeedsRotation         bool
+	TenantID         string
+	ActiveCerts      int
+	ExpiringWarning  int
+	ExpiringCritical int
+	Expired          int
+	Revoked          int
+	NeedsRotation    bool
 }
 
 // GetTenantCertificateHealth returns certificate health summary for a tenant

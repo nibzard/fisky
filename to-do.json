@@ -86,23 +86,25 @@
       "title": "Configure AS4 client TLS transport based on EnableTLS",
       "priority": 2,
       "status": "done",
-      "details": "Implemented buildTLSConfig function that configures TLS transport based on EnableTLS flag. When EnableTLS is true (production), uses strict TLS verification with TLS 1.2 minimum. When EnableTLS is false (demo/self-signed), allows insecure connections with InsecureSkipVerify. Added crypto/tls import. Added regression tests: TestClientTLSConfig, TestClientEnableTLSFlagStored, TestBuildTLSConfig covering both production and demo modes.",
+      "details": "Implemented buildTLSConfig function that configures TLS transport based on EnableTLS flag. When EnableTLS is true (production), uses strict TLS verification with TLS 1.2 minimum. When EnableTLS is false (demo/self-signed), allows insecure connections with InsecureSkipVerify. Added crypto/tls import. Added regression tests: TestClientTLSConfig, TestClientEnableTLSFlagStored, TestBuildTLSConfig covering both production and demo modes.\n\nNote: No code changes needed in this iteration; implementation already present.",
       "files": [
         "src/pkg/as4/client.go",
-        "src/pkg/as4/client_test.go"
+        "src/pkg/as4/client_test.go",
+        "to-do.json"
       ],
-      "updated_at": "2026-01-22T12:56:02Z"
+      "updated_at": "2026-01-22T13:01:19Z"
     },
     {
       "id": "T084",
       "title": "Fix CertificateService status handling for expired/revoked certs",
       "priority": 2,
-      "status": "todo",
-      "details": "GetCertificate returns ErrCertificateInactive before revoked checks and does not set status=expired before Update. Adjust order, update status, and add coverage.",
+      "status": "done",
+      "details": "Fixed GetCertificate status handling order: now checks revoked before general status check, updates status to expired before returning error, and properly returns specific errors. Added mock repository and comprehensive test coverage for expired, revoked, pending, not-yet-valid, and active certificate scenarios.",
       "files": [
         "src/internal/service/certificate.go",
         "src/internal/service/certificate_test.go"
-      ]
+      ],
+      "updated_at": "2026-01-22T13:02:50Z"
     },
     {
       "id": "T085",
