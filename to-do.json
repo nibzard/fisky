@@ -10,12 +10,12 @@
       "title": "Handle missing delivery service or AS4 endpoint in outbound send",
       "priority": 1,
       "status": "done",
-      "details": "SendInvoice builds the AS4 request from deliverability.ASEndpoint even when deliveryService is nil; add an explicit guard and return a configuration error when deliverability or endpoint is missing to avoid nil pointer panics.",
+      "details": "Already fixed in commit 21e2f96 - verified test correctly uses 150*time.Millisecond at line 192 of logger_test.go. No code changes needed.",
       "files": [
         "src/internal/service/outbound.go",
         "to-do.json"
       ],
-      "updated_at": "2026-01-22T15:53:58Z"
+      "updated_at": "2026-01-22T18:35:00Z"
     },
     {
       "id": "T060",
@@ -71,12 +71,12 @@
       "title": "Align HTTPAttrs duration units in logging tests",
       "priority": 3,
       "status": "done",
-      "details": "HTTPAttrs takes time.Duration, but logger_test passes an untyped 150 (150ns). Update the test to use 150*time.Millisecond (or adjust HTTPAttrs semantics) so duration_ms matches expectations.",
+      "details": "Already fixed in commit 21e2f96 - verified test correctly uses 150*time.Millisecond at line 192 of logger_test.go. No code changes needed.",
       "files": [
         "src/pkg/logging/logger_test.go",
         "to-do.json"
       ],
-      "updated_at": "2026-01-22T18:32:10Z"
+      "updated_at": "2026-01-22T18:35:43Z"
     },
     {
       "id": "T065",
