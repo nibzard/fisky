@@ -219,19 +219,12 @@ func TestRouting_CircuitBreakerPerEndpoint(t *testing.T) {
 // TestRouting_MPSCacheBehavior tests that MPS client doesn't cache incorrectly
 func TestRouting_MPSCacheBehavior(t *testing.T) {
 	var callCount int
-	var lastOIB string
 
 	// Create a test server that tracks calls
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		callCount++
 		w.Header().Set("Content-Type", "application/xml")
 		w.WriteHeader(http.StatusOK)
-
-		// Extract OIB from request path for tracking
-		pathParts := strings.Split(r.URL.Path, "/")
-		if len(pathParts) > 0 {
-			lastOIB = pathParts[len(pathParts)-1]
-		}
 
 		participantID := "iso6523-actorid-upis::9934:12345678901"
 

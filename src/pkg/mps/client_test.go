@@ -219,13 +219,24 @@ func TestLookupEndpointSuccess(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/xml")
 		w.WriteHeader(http.StatusOK)
-		// Return a minimal valid XML response
+		// Return a valid SMP metadata response with ProcessList
 		w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
 <SignedServiceMetadata>
 	<ServiceMetadata>
 		<ServiceInformation>
 			<ParticipantIdentifier>iso6523-actorid-upis::9934:12345678901</ParticipantIdentifier>
 		</ServiceInformation>
+		<ProcessList>
+			<Process processIdentifier="urn:cen.eu:en16931:2017">
+				<ServiceEndpoint transportProfile="urn:ces:eu:trns:transport:as4">
+					<EndpointReference>https://as4.example.com/mps</EndpointReference>
+					<Extension>
+						<ParticipantOIB>12345678901</ParticipantOIB>
+						<AccessPointOIB>12345678901</AccessPointOIB>
+					</Extension>
+				</ServiceEndpoint>
+			</Process>
+		</ProcessList>
 	</ServiceMetadata>
 </SignedServiceMetadata>`))
 	}))
@@ -245,6 +256,14 @@ func TestLookupEndpointSuccess(t *testing.T) {
 
 	if len(info.RawMetadata) == 0 {
 		t.Error("expected raw metadata to be populated")
+	}
+
+	if info.URL != "https://as4.example.com/mps" {
+		t.Errorf("expected URL 'https://as4.example.com/mps', got %s", info.URL)
+	}
+
+	if info.ParticipantOIB != "12345678901" {
+		t.Errorf("expected ParticipantOIB '12345678901', got %s", info.ParticipantOIB)
 	}
 }
 
@@ -280,6 +299,17 @@ func TestCanSendTo(t *testing.T) {
 		<ServiceInformation>
 			<ParticipantIdentifier>iso6523-actorid-upis::9934:12345678901</ParticipantIdentifier>
 		</ServiceInformation>
+		<ProcessList>
+			<Process processIdentifier="urn:cen.eu:en16931:2017">
+				<ServiceEndpoint transportProfile="urn:ces:eu:trns:transport:as4">
+					<EndpointReference>https://as4.example.com/mps</EndpointReference>
+					<Extension>
+						<ParticipantOIB>12345678901</ParticipantOIB>
+						<AccessPointOIB>12345678901</AccessPointOIB>
+					</Extension>
+				</ServiceEndpoint>
+			</Process>
+		</ProcessList>
 	</ServiceMetadata>
 </SignedServiceMetadata>`))
 	}))
@@ -400,5 +430,116 @@ func TestParseSimpleMetadataFallback(t *testing.T) {
 	_, err := parseSimpleMetadata([]byte("not valid xml"))
 	if err == nil {
 		t.Error("expected error from parseSimpleMetadata for invalid data")
+	}
+}
+
+// TestParseSMPMetadataWithDifferentOIBs tests parsing SMP metadata with different
+// participant and access point OIBs
+func TestParseSMPMetadataWithDifferentOIBs(t *testing.T) {
+	tests := []struct {
+		name             string
+		xml              string
+		expectedURL      string
+		expectedPartOIB  string
+		expectedAPOIB    string
+		expectError      bool
+	}{
+		{
+			name: "same participant and access point OIB",
+			xml: `<?xml version="1.0" encoding="UTF-8"?>
+<SignedServiceMetadata>
+	<ServiceMetadata>
+		<ServiceInformation>
+			<ParticipantIdentifier>iso6523-actorid-upis::9934:12345678901</ParticipantIdentifier>
+		</ServiceInformation>
+		<ProcessList>
+			<Process processIdentifier="urn:cen.eu:en16931:2017">
+				<ServiceEndpoint transportProfile="urn:ces:eu:trns:transport:as4">
+					<EndpointReference>https://as4.example.com/mps</EndpointReference>
+					<Extension>
+						<ParticipantOIB>12345678901</ParticipantOIB>
+						<AccessPointOIB>12345678901</AccessPointOIB>
+					</Extension>
+				</ServiceEndpoint>
+			</Process>
+		</ProcessList>
+	</ServiceMetadata>
+</SignedServiceMetadata>`,
+			expectedURL:     "https://as4.example.com/mps",
+			expectedPartOIB: "12345678901",
+			expectedAPOIB:   "12345678901",
+			expectError:     false,
+		},
+		{
+			name: "different access point OIB",
+			xml: `<?xml version="1.0" encoding="UTF-8"?>
+<SignedServiceMetadata>
+	<ServiceMetadata>
+		<ServiceInformation>
+			<ParticipantIdentifier>iso6523-actorid-upis::9934:98765432109</ParticipantIdentifier>
+		</ServiceInformation>
+		<ProcessList>
+			<Process processIdentifier="urn:cen.eu:en16931:2017">
+				<ServiceEndpoint transportProfile="urn:ces:eu:trns:transport:as4">
+					<EndpointReference>https://as4-intermediary.example.com</EndpointReference>
+					<Extension>
+						<ParticipantOIB>98765432109</ParticipantOIB>
+						<AccessPointOIB>11111111111</AccessPointOIB>
+					</Extension>
+				</ServiceEndpoint>
+			</Process>
+		</ProcessList>
+	</ServiceMetadata>
+</SignedServiceMetadata>`,
+			expectedURL:     "https://as4-intermediary.example.com",
+			expectedPartOIB: "98765432109",
+			expectedAPOIB:   "11111111111",
+			expectError:     false,
+		},
+		{
+			name: "no endpoint in metadata",
+			xml: `<?xml version="1.0" encoding="UTF-8"?>
+<SignedServiceMetadata>
+	<ServiceMetadata>
+		<ServiceInformation>
+			<ParticipantIdentifier>iso6523-actorid-upis::9934:12345678901</ParticipantIdentifier>
+		</ServiceInformation>
+		<ProcessList>
+			<Process processIdentifier="urn:cen.eu:en16931:2017">
+			</Process>
+		</ProcessList>
+	</ServiceMetadata>
+</SignedServiceMetadata>`,
+			expectError: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			info, err := parseSMPMetadata([]byte(tt.xml))
+
+			if tt.expectError {
+				if err == nil {
+					t.Error("expected error but got none")
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			if info.URL != tt.expectedURL {
+				t.Errorf("expected URL %s, got %s", tt.expectedURL, info.URL)
+			}
+
+			if info.ParticipantOIB != tt.expectedPartOIB {
+				t.Errorf("expected ParticipantOIB %s, got %s", tt.expectedPartOIB, info.ParticipantOIB)
+			}
+
+			if info.AccessPointOIB != tt.expectedAPOIB {
+				t.Errorf("expected AccessPointOIB %s, got %s", tt.expectedAPOIB, info.AccessPointOIB)
+			}
+		})
 	}
 }

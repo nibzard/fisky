@@ -232,35 +232,13 @@ type ServiceMetadata struct {
 
 // ServiceInformation contains information about the service
 type ServiceInformation struct {
-	XMLName    xml.Name `xml:"ServiceInformation"`
+	XMLName             xml.Name `xml:"ServiceInformation"`
 	ParticipantIdentifier string `xml:"ParticipantIdentifier"`
-	ServiceGroup string `xml:"ServiceGroup"`
+	ServiceGroup         string `xml:"ServiceGroup"`
 }
 
-// ProcessList represents a list of processes/services
-type ProcessList struct {
-	XMLName  xml.Name  `xml:"ProcessList"`
-	Process  []Process `xml:"Process"`
-}
-
-// Process represents a business process
-type Process struct {
-	ProcessIdentifier string   `xml:"processIdentifier"`
-	ServiceEndpoint   []Endpoint `xml:"ServiceEndpoint"`
-}
-
-// Endpoint represents a service endpoint
-type Endpoint struct {
-	TransportProfile string   `xml:"transportProfile"`
-	EndpointReference string  `xml:"EndpointReference"`
-	Extension        SMPExtension `xml:"Extension"`
-}
-
-// SMPExtension contains Croatian-specific extensions for OIB information
-type SMPExtension struct {
-	ParticipantOIB   string `xml:"ParticipantOIB"`
-	AccessPointOIB   string `xml:"AccessPointOIB"`
-}
+// Note: ProcessList, Process, Endpoint, and EndpointExtension types
+// are defined in server.go and shared between client and server.
 
 // LookupEndpoint queries the MPS at the given URL to retrieve
 // the recipient's access point endpoint information.
@@ -366,27 +344,120 @@ func parseSMPMetadata(data []byte) (*EndpointInfo, error) {
 	}
 
 	// Extract endpoint information from parsed metadata
-	// Note: This is a simplified parser based on the expected structure
-	// The actual implementation should match the Croatian MPS specification
+	// The Croatian MPS follows the Peppol SMP specification structure
+	// We need to look for:
+	// 1. ServiceMetadata/ServiceInformation/ParticipantIdentifier -> extract OIB
+	// 2. ServiceMetadata/ServiceMetadataReference/ProcessList/Process/ServiceEndpoint -> extract AS4 endpoint
 
-	// For now, return a basic endpoint info
-	// TODO: Implement full SMP metadata parsing per Croatian spec
-	return &EndpointInfo{
-		URL:          "", // Will be extracted from full SMP structure
-		RawMetadata:   data,
-	}, nil
+	info := &EndpointInfo{
+		RawMetadata: data,
+	}
+
+	// Extract OIB from ParticipantIdentifier (format: iso6523-actorid-upis::9934:OIB)
+	participantID := metadata.ServiceMetadata.ServiceInformation.ParticipantIdentifier
+	if participantID != "" {
+		// Parse the OIB from the participant identifier
+		// Format: iso6523-actorid-upis::9934:<OIB>
+		parts := strings.Split(participantID, ":")
+		if len(parts) >= 4 {
+			info.ParticipantOIB = parts[3]
+			info.AccessPointOIB = parts[3] // Default to participant OIB
+		}
+	}
+
+	// Try to extract the endpoint URL by re-parsing to get ProcessList
+	// The SMPMetadata struct only captures top-level elements, we need to parse deeper
+	var fullMetadata struct {
+		XMLName xml.Name `xml:"SignedServiceMetadata"`
+		ServiceMetadata struct {
+			XMLName      xml.Name `xml:"ServiceMetadata"`
+			ServiceInformation struct {
+				ParticipantIdentifier string `xml:"ParticipantIdentifier"`
+			} `xml:"ServiceInformation"`
+			ProcessList struct {
+				Process []struct {
+					ProcessIdentifier string `xml:"processIdentifier"`
+					ServiceEndpoint  []struct {
+						TransportProfile   string `xml:"transportProfile"`
+						EndpointReference string `xml:"EndpointReference"`
+						Extension          struct {
+							ParticipantOIB string `xml:"ParticipantOIB"`
+							AccessPointOIB string `xml:"AccessPointOIB"`
+						} `xml:"Extension"`
+					} `xml:"ServiceEndpoint"`
+				} `xml:"Process"`
+			} `xml:"ProcessList"`
+		} `xml:"ServiceMetadata"`
+	}
+
+	if err := xml.Unmarshal(data, &fullMetadata); err == nil {
+		// Look for the first process with service endpoints
+		for _, process := range fullMetadata.ServiceMetadata.ProcessList.Process {
+			for _, endpoint := range process.ServiceEndpoint {
+				// We're looking for the AS4 endpoint (typically uses "busdox-transport-https" profile)
+				if endpoint.EndpointReference != "" {
+					info.URL = endpoint.EndpointReference
+					// Override OIB if provided in extension
+					if endpoint.Extension.ParticipantOIB != "" {
+						info.ParticipantOIB = endpoint.Extension.ParticipantOIB
+					}
+					if endpoint.Extension.AccessPointOIB != "" {
+						info.AccessPointOIB = endpoint.Extension.AccessPointOIB
+					}
+				}
+			}
+		}
+	}
+
+	// If no endpoint found, return an error
+	if info.URL == "" {
+		return nil, fmt.Errorf("no AS4 endpoint found in SMP metadata")
+	}
+
+	return info, nil
 }
 
 // parseSimpleMetadata attempts to parse simpler metadata formats
 func parseSimpleMetadata(data []byte) (*EndpointInfo, error) {
-	// Try to find an endpoint URL in the XML content
-	content := string(data)
+	// This is a fallback for when the full SMP structure is not available.
+	// It attempts to extract at least the endpoint URL from simpler XML formats.
 
-	// Look for common endpoint patterns
-	// This is a fallback for when full SMP parsing fails
+	// Try to find an endpoint URL in the XML content
+	type SimpleEndpoint struct {
+		XMLName          xml.Name `xml:"Endpoint"`
+		URL              string   `xml:"address"`
+		TransportProfile string   `xml:"transportProfile"`
+		ParticipantOIB   string   `xml:"participantOIB"`
+		AccessPointOIB   string   `xml:"accessPointOIB"`
+	}
+
+	var simpleEndpoint SimpleEndpoint
+	if err := xml.Unmarshal(data, &simpleEndpoint); err == nil && simpleEndpoint.URL != "" {
+		return &EndpointInfo{
+			URL:             simpleEndpoint.URL,
+			ParticipantOIB:  simpleEndpoint.ParticipantOIB,
+			AccessPointOIB:  simpleEndpoint.AccessPointOIB,
+			RawMetadata:     data,
+		}, nil
+	}
+
+	// Last resort: look for any URL-like element in the XML
+	// Look for common endpoint reference patterns
+	// This handles cases where only the endpoint URL is provided
+	type MinimalEndpoint struct {
+		EndpointReference string `xml:"EndpointReference"`
+	}
+
+	var minimal MinimalEndpoint
+	if err := xml.Unmarshal(data, &minimal); err == nil && minimal.EndpointReference != "" {
+		return &EndpointInfo{
+			URL:         minimal.EndpointReference,
+			RawMetadata: data,
+		}, nil
+	}
 
 	// If we can't parse, return an error with the raw content
-	return nil, fmt.Errorf("unable to parse metadata format")
+	return nil, fmt.Errorf("unable to parse metadata format: no valid endpoint found")
 }
 
 // CanSendTo checks if a recipient can receive eRačun by querying their MPS

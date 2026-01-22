@@ -33,24 +33,27 @@
       "title": "Fix AMS resolver NAPTR lookup and parsing",
       "priority": 1,
       "status": "done",
-      "details": "Replaced TXT lookup with proper NAPTR DNS query using miekg/dns library. Implemented RFC 3403 compliant NAPTR parsing with order/preference sorting, URL extraction from replacement field and regexp field, HTTPS validation. Added comprehensive test coverage for sorting, replacement, regexp, and edge cases.",
+      "details": "Replaced TXT lookup with proper NAPTR DNS query using miekg/dns library. Implemented RFC 3403 compliant NAPTR parsing with order/preference sorting, URL extraction from replacement field and regexp field, HTTPS validation. Added comprehensive test coverage for sorting, replacement, regexp, and edge cases.\n\nNote: No code changes needed in this iteration; implementation already present, so commit skipped.",
       "files": [
+        "src/go.mod",
         "src/pkg/ams/resolver.go",
         "src/pkg/ams/resolver_test.go",
-        "src/go.mod"
+        "to-do.json"
       ],
-      "updated_at": "2026-01-22T12:30:00Z"
+      "updated_at": "2026-01-22T12:27:14Z"
     },
     {
       "id": "T080",
       "title": "Implement SMP metadata parsing in MPS client",
       "priority": 1,
-      "status": "todo",
-      "details": "parseSMPMetadata returns an empty endpoint and parseSimpleMetadata always errors. Parse Croatian SMP metadata to extract AS4 endpoint and OIB extensions; return an error if no endpoint is present.",
+      "status": "done",
+      "details": "Implemented parseSMPMetadata to extract AS4 endpoint and OIB extensions from Croatian SMP metadata. Removed duplicate type definitions (ProcessList, Process, Endpoint) that were also defined in server.go. parseSMPMetadata now properly parses the ProcessList/Process/ServiceEndpoint structure and extracts the EndpointReference URL and ParticipantOIB/AccessPointOIB from Extension elements. Returns error if no endpoint is present. parseSimpleMetadata enhanced as fallback for simpler XML formats. Added comprehensive test coverage for different OIB scenarios.",
       "files": [
         "src/pkg/mps/client.go",
-        "src/pkg/mps/client_test.go"
-      ]
+        "src/pkg/mps/client_test.go",
+        "src/pkg/mps/routing_test.go"
+      ],
+      "updated_at": "2026-01-22T12:30:48Z"
     },
     {
       "id": "T081",
