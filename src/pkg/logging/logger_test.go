@@ -5,6 +5,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"log/slog"
 )
@@ -188,7 +189,7 @@ func TestHelperFunctions(t *testing.T) {
 	})
 
 	t.Run("HTTPAttrs", func(t *testing.T) {
-		attrs := HTTPAttrs("POST", "/api/v1/invoices", 201, 150)
+		attrs := HTTPAttrs("POST", "/api/v1/invoices", 201, 150*time.Millisecond)
 
 		if attrs["http_method"] != "POST" {
 			t.Errorf("Expected http_method 'POST', got '%v'", attrs["http_method"])

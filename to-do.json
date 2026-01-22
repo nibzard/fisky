@@ -70,12 +70,12 @@
       "id": "T064",
       "title": "Align HTTPAttrs duration units in logging tests",
       "priority": 3,
-      "status": "todo",
+      "status": "done",
       "details": "HTTPAttrs takes time.Duration, but logger_test passes an untyped 150 (150ns). Update the test to use 150*time.Millisecond (or adjust HTTPAttrs semantics) so duration_ms matches expectations.",
       "files": [
-        "src/pkg/logging/logger_test.go",
-        "src/pkg/logging/logger.go"
-      ]
+        "src/pkg/logging/logger_test.go"
+      ],
+      "updated_at": "2026-01-22T18:26:00ZZ"
     },
     {
       "id": "T065",
@@ -84,9 +84,10 @@
       "status": "done",
       "details": "as4/client.go declares a headers map in buildAS4Message but never uses it, which will trigger a compile error once pkg/errors is fixed. Either apply the headers via CreatePart or drop the unused map.",
       "files": [
-        "src/pkg/as4/client.go"
+        "src/pkg/as4/client.go",
+        "to-do.json"
       ],
-      "updated_at": "2026-01-22T18:24:21Z"
+      "updated_at": "2026-01-22T18:24:47Z"
     }
   ]
 }
