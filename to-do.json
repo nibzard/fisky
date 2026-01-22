@@ -52,17 +52,19 @@
         "src/pkg/fina/client_test.go",
         "to-do.json"
       ],
-      "updated_at": "2026-01-22T18:20:55Z"
+      "updated_at": "2026-01-22T18:21:49Z"
     },
     {
       "id": "T063",
       "title": "Fix MockEvidenceStorage callbacks to pass context",
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "details": "evidence_test.go calls retrieveFunc/deleteFunc without ctx, but the mock signatures require context; update the mock methods to pass ctx through.",
       "files": [
-        "src/internal/compliance/evidence/service/evidence_test.go"
-      ]
+        "src/internal/compliance/evidence/service/evidence_test.go",
+        "to-do.json"
+      ],
+      "updated_at": "2026-01-22T18:30:00Z"
     },
     {
       "id": "T064",

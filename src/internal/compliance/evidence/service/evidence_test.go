@@ -29,14 +29,14 @@ func (m *MockEvidenceStorage) Store(ctx context.Context, path string, data []byt
 
 func (m *MockEvidenceStorage) Retrieve(ctx context.Context, location string) ([]byte, error) {
 	if m.retrieveFunc != nil {
-		return m.retrieveFunc(location)
+		return m.retrieveFunc(ctx, location)
 	}
 	return []byte("mock data"), nil
 }
 
 func (m *MockEvidenceStorage) Delete(ctx context.Context, location string) error {
 	if m.deleteFunc != nil {
-		return m.deleteFunc(location)
+		return m.deleteFunc(ctx, location)
 	}
 	return nil
 }
