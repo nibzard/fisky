@@ -2,6 +2,10 @@ package service_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -147,17 +151,80 @@ func (e *ErrNotFound) Error() string {
 }
 
 func TestFileSystemStorage_Store(t *testing.T) {
-	// This test would require a temporary directory setup
-	// For now, we'll skip it or implement it with a temp dir
-	t.Skip("requires temporary directory setup")
+	baseDir := t.TempDir()
+	storage := service.NewFileSystemStorage(baseDir)
+	ctx := context.Background()
+
+	relPath := filepath.Join("tenant-1", "evidence.txt")
+	data := []byte("evidence payload")
+
+	location, hash, err := storage.Store(ctx, relPath, data)
+	if err != nil {
+		t.Fatalf("store failed: %v", err)
+	}
+
+	expectedPath := filepath.Join(baseDir, relPath)
+	if location != expectedPath {
+		t.Fatalf("expected location %s, got %s", expectedPath, location)
+	}
+
+	onDisk, err := os.ReadFile(location)
+	if err != nil {
+		t.Fatalf("read stored file: %v", err)
+	}
+	if string(onDisk) != string(data) {
+		t.Fatalf("expected stored data %q, got %q", string(data), string(onDisk))
+	}
+
+	sum := sha256.Sum256(data)
+	expectedHash := hex.EncodeToString(sum[:])
+	if hash != expectedHash {
+		t.Fatalf("expected hash %s, got %s", expectedHash, hash)
+	}
 }
 
 func TestFileSystemStorage_Retrieve(t *testing.T) {
-	t.Skip("requires temporary directory setup")
+	baseDir := t.TempDir()
+	storage := service.NewFileSystemStorage(baseDir)
+	ctx := context.Background()
+
+	relPath := filepath.Join("tenant-1", "evidence.txt")
+	data := []byte("retrieve me")
+
+	location, _, err := storage.Store(ctx, relPath, data)
+	if err != nil {
+		t.Fatalf("store failed: %v", err)
+	}
+
+	retrieved, err := storage.Retrieve(ctx, location)
+	if err != nil {
+		t.Fatalf("retrieve failed: %v", err)
+	}
+	if string(retrieved) != string(data) {
+		t.Fatalf("expected data %q, got %q", string(data), string(retrieved))
+	}
 }
 
 func TestFileSystemStorage_Delete(t *testing.T) {
-	t.Skip("requires temporary directory setup")
+	baseDir := t.TempDir()
+	storage := service.NewFileSystemStorage(baseDir)
+	ctx := context.Background()
+
+	relPath := filepath.Join("tenant-1", "evidence.txt")
+	data := []byte("delete me")
+
+	location, _, err := storage.Store(ctx, relPath, data)
+	if err != nil {
+		t.Fatalf("store failed: %v", err)
+	}
+
+	if err := storage.Delete(ctx, location); err != nil {
+		t.Fatalf("delete failed: %v", err)
+	}
+
+	if _, err := os.Stat(location); !os.IsNotExist(err) {
+		t.Fatalf("expected file to be deleted, stat err: %v", err)
+	}
 }
 
 // TestEvidenceStatusTransitions tests that evidence status is correctly set

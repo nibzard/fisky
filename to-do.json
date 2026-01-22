@@ -156,11 +156,12 @@
       "id": "T088",
       "title": "Unskip evidence filesystem storage tests",
       "priority": 4,
-      "status": "todo",
-      "details": "FileSystemStorage tests are skipped. Use t.TempDir and real file operations so store/retrieve/delete are covered.",
+      "status": "done",
+      "details": "Unskipped FileSystemStorage tests using t.TempDir and real file operations for store/retrieve/delete. go test ./internal/compliance/evidence/service fails: repo.EvidenceRepository undefined in evidence.go (pre-existing build issue).",
       "files": [
         "src/internal/compliance/evidence/service/evidence_test.go"
-      ]
+      ],
+      "updated_at": "2026-01-22T14:52:15Z"
     },
     {
       "id": "T089",
