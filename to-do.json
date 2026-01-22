@@ -102,9 +102,11 @@
       "details": "Fixed GetCertificate status handling order: now checks revoked before general status check, updates status to expired before returning error, and properly returns specific errors. Added mock repository and comprehensive test coverage for expired, revoked, pending, not-yet-valid, and active certificate scenarios.",
       "files": [
         "src/internal/service/certificate.go",
-        "src/internal/service/certificate_test.go"
+        "src/internal/service/certificate_test.go",
+        "src/internal/service/certificate_monitor.go",
+        "src/internal/service/certificate_monitor_test.go"
       ],
-      "updated_at": "2026-01-22T13:02:50Z"
+      "updated_at": "2026-01-22T13:15:10Z"
     },
     {
       "id": "T085",

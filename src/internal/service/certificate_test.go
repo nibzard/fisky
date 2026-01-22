@@ -51,10 +51,18 @@ func (m *mockCertRepo) RecordUsage(_ context.Context, _ *models.CertificateUsage
 	return nil
 }
 
-// mockAuditSvc is a minimal mock for audit service
+// mockAuditSvc is a minimal mock for audit logging
 type mockAuditSvc struct{}
 
-func (m *mockAuditSvc) Log(_ context.Context, _, _, _, _ string, _ map[string]interface{}) error {
+func (m *mockAuditSvc) Log(_ context.Context, _ *models.AuditLog) error {
+	return nil
+}
+
+func (m *mockAuditSvc) LogAction(_ context.Context, _ models.AuditAction, _, _ string, _ bool, _ map[string]interface{}) error {
+	return nil
+}
+
+func (m *mockAuditSvc) LogWithState(_ context.Context, _ models.AuditAction, _, _ string, _ bool, _, _ map[string]interface{}) error {
 	return nil
 }
 

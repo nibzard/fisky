@@ -12,11 +12,11 @@ import (
 
 // mockAlertRepository is a mock implementation of AlertRepository for testing
 type mockAlertRepository struct {
-	alerts         []*models.CertificateAlert
-	createCalled   int
-	updateCalled   int
-	getByIDCalled  int
-	getActiveCert  map[string]*models.CertificateAlert // certificate_id -> alert
+	alerts        []*models.CertificateAlert
+	createCalled  int
+	updateCalled  int
+	getByIDCalled int
+	getActiveCert map[string]*models.CertificateAlert // certificate_id -> alert
 }
 
 func newMockAlertRepository() *mockAlertRepository {
@@ -58,7 +58,7 @@ func (m *mockAlertRepository) GetByID(ctx context.Context, id string) (*models.C
 func (m *mockAlertRepository) GetActiveByTenant(ctx context.Context, tenantID string) ([]*models.CertificateAlert, error) {
 	result := make([]*models.CertificateAlert, 0)
 	for _, alert := range m.alerts {
-		if alert.TenantID == tenantID && alert.Status == models.models.AlertStatusActive {
+		if alert.TenantID == tenantID && alert.Status == models.AlertStatusActive {
 			result = append(result, alert)
 		}
 	}
@@ -82,7 +82,7 @@ func (m *mockAlertRepository) GetActiveByCertificate(ctx context.Context, certID
 	if !exists {
 		return nil, nil
 	}
-	if alert.Status != models.models.AlertStatusActive {
+	if alert.Status != models.AlertStatusActive {
 		return nil, nil
 	}
 	return alert, nil
@@ -91,7 +91,7 @@ func (m *mockAlertRepository) GetActiveByCertificate(ctx context.Context, certID
 func (m *mockAlertRepository) GetAllActive(ctx context.Context) ([]*models.CertificateAlert, error) {
 	result := make([]*models.CertificateAlert, 0)
 	for _, alert := range m.alerts {
-		if alert.Status == models.models.AlertStatusActive {
+		if alert.Status == models.AlertStatusActive {
 			result = append(result, alert)
 		}
 	}
@@ -148,7 +148,15 @@ func (m *mockCertificateRepository) GetByID(ctx context.Context, tenantID, id st
 // mockAuditService is a mock implementation for testing
 type mockAuditService struct{}
 
-func (m *mockAuditService) Log(ctx context.Context, tenantID, actor, action, target string, metadata map[string]interface{}) error {
+func (m *mockAuditService) Log(_ context.Context, _ *models.AuditLog) error {
+	return nil
+}
+
+func (m *mockAuditService) LogAction(_ context.Context, _ models.AuditAction, _, _ string, _ bool, _ map[string]interface{}) error {
+	return nil
+}
+
+func (m *mockAuditService) LogWithState(_ context.Context, _ models.AuditAction, _, _ string, _ bool, _, _ map[string]interface{}) error {
 	return nil
 }
 
@@ -156,17 +164,17 @@ func (m *mockAuditService) Log(ctx context.Context, tenantID, actor, action, tar
 func createTestCert(id, tenantID string, daysUntilExpiry int, certType models.CertificateType) *models.Certificate {
 	notAfter := time.Now().Add(time.Duration(daysUntilExpiry) * 24 * time.Hour)
 	return &models.Certificate{
-		ID:          id,
-		TenantID:    tenantID,
-		Type:        certType,
-		Status:      models.CertificateStatusActive,
-		CommonName:  "Test Certificate " + id,
-		NotBefore:   time.Now().Add(-24 * time.Hour),
-		NotAfter:    notAfter,
-		CreatedAt:   time.Now().Add(-48 * time.Hour),
-		UpdatedAt:   time.Now().Add(-48 * time.Hour),
-		KeyType:     "RSA",
-		KeyBits:     2048,
+		ID:               id,
+		TenantID:         tenantID,
+		Type:             certType,
+		Status:           models.CertificateStatusActive,
+		CommonName:       "Test Certificate " + id,
+		NotBefore:        time.Now().Add(-24 * time.Hour),
+		NotAfter:         notAfter,
+		CreatedAt:        time.Now().Add(-48 * time.Hour),
+		UpdatedAt:        time.Now().Add(-48 * time.Hour),
+		KeyType:          "RSA",
+		KeyBits:          2048,
 		IssuerCommonName: "Test CA",
 	}
 }
@@ -249,7 +257,7 @@ func TestRunExpiryCheck_CriticalExpiry(t *testing.T) {
 	}
 
 	alert := alerts[0]
-	if alert.Severity != models.models.AlertSeverityCritical {
+	if alert.Severity != models.AlertSeverityCritical {
 		t.Errorf("Expected severity 'critical', got '%s'", alert.Severity)
 	}
 
@@ -299,7 +307,7 @@ func TestRunExpiryCheck_WarningExpiry(t *testing.T) {
 	}
 
 	alert := alerts[0]
-	if alert.Severity != models.models.AlertSeverityWarning {
+	if alert.Severity != models.AlertSeverityWarning {
 		t.Errorf("Expected severity 'warning', got '%s'", alert.Severity)
 	}
 }
@@ -341,7 +349,7 @@ func TestRunExpiryCheck_NoticeExpiry(t *testing.T) {
 	}
 
 	alert := alerts[0]
-	if alert.Severity != models.models.AlertSeverityNotice {
+	if alert.Severity != models.AlertSeverityNotice {
 		t.Errorf("Expected severity 'notice', got '%s'", alert.Severity)
 	}
 }
@@ -421,7 +429,7 @@ func TestRunExpiryCheck_ExpiredCertificate(t *testing.T) {
 	}
 
 	alert := alerts[0]
-	if alert.Severity != models.models.AlertSeverityCritical {
+	if alert.Severity != models.AlertSeverityCritical {
 		t.Errorf("Expected severity 'critical' for expired cert, got '%s'", alert.Severity)
 	}
 }
@@ -447,13 +455,13 @@ func TestRunExpiryCheck_UpdateExistingAlert(t *testing.T) {
 	cert := createTestCert("cert1", "tenant1", 20, models.CertificateTypeFiscalization)
 	mockCertRepo.addCert(cert)
 
-	existingAlert := &CertificateAlert{
+	existingAlert := &models.CertificateAlert{
 		ID:              "existing-alert",
 		TenantID:        "tenant1",
 		CertificateID:   "cert1",
 		CertificateType: string(models.CertificateTypeFiscalization),
-		Severity:        models.models.AlertSeverityNotice,
-		Status:          models.models.AlertStatusActive,
+		Severity:        models.AlertSeverityNotice,
+		Status:          models.AlertStatusActive,
 		NotAfter:        cert.NotAfter,
 		DaysUntilExpiry: 45,
 		Message:         "Old message",
@@ -481,7 +489,7 @@ func TestRunExpiryCheck_UpdateExistingAlert(t *testing.T) {
 
 	// Verify the alert was updated
 	updatedAlert, _ := mockAlertRepo.GetByID(ctx, "existing-alert")
-	if updatedAlert.Severity != models.models.AlertSeverityWarning {
+	if updatedAlert.Severity != models.AlertSeverityWarning {
 		t.Errorf("Expected severity updated to 'warning', got '%s'", updatedAlert.Severity)
 	}
 
@@ -554,13 +562,13 @@ func TestAcknowledgeAlert(t *testing.T) {
 	)
 
 	// Create an active alert
-	alert := &CertificateAlert{
+	alert := &models.CertificateAlert{
 		ID:              "alert1",
 		TenantID:        "tenant1",
 		CertificateID:   "cert1",
 		CertificateType: string(models.CertificateTypeFiscalization),
-		Severity:        models.models.AlertSeverityCritical,
-		Status:          models.models.AlertStatusActive,
+		Severity:        models.AlertSeverityCritical,
+		Status:          models.AlertStatusActive,
 		NotAfter:        time.Now().Add(7 * 24 * time.Hour),
 		DaysUntilExpiry: 7,
 		Message:         "Test message",
@@ -610,13 +618,13 @@ func TestResolveAlert(t *testing.T) {
 	)
 
 	// Create an active alert
-	alert := &CertificateAlert{
+	alert := &models.CertificateAlert{
 		ID:              "alert1",
 		TenantID:        "tenant1",
 		CertificateID:   "cert1",
 		CertificateType: string(models.CertificateTypeFiscalization),
-		Severity:        models.models.AlertSeverityCritical,
-		Status:          models.models.AlertStatusActive,
+		Severity:        models.AlertSeverityCritical,
+		Status:          models.AlertStatusActive,
 		NotAfter:        time.Now().Add(7 * 24 * time.Hour),
 		DaysUntilExpiry: 7,
 		Message:         "Test message",
@@ -666,13 +674,13 @@ func TestGetAlertSummary(t *testing.T) {
 	)
 
 	// Create alerts for tenant1
-	mockAlertRepo.Create(ctx, &CertificateAlert{
+	mockAlertRepo.Create(ctx, &models.CertificateAlert{
 		ID:              "alert1",
 		TenantID:        "tenant1",
 		CertificateID:   "cert1",
 		CertificateType: string(models.CertificateTypeFiscalization),
-		Severity:        models.models.AlertSeverityCritical,
-		Status:          models.models.AlertStatusActive,
+		Severity:        models.AlertSeverityCritical,
+		Status:          models.AlertStatusActive,
 		NotAfter:        time.Now().Add(7 * 24 * time.Hour),
 		DaysUntilExpiry: 7,
 		Message:         "Test",
@@ -683,13 +691,13 @@ func TestGetAlertSummary(t *testing.T) {
 		Issuer:          "Test",
 	})
 
-	mockAlertRepo.Create(ctx, &CertificateAlert{
+	mockAlertRepo.Create(ctx, &models.CertificateAlert{
 		ID:              "alert2",
 		TenantID:        "tenant1",
 		CertificateID:   "cert2",
 		CertificateType: string(models.CertificateTypeFiscalization),
-		Severity:        models.models.AlertSeverityWarning,
-		Status:          models.models.AlertStatusActive,
+		Severity:        models.AlertSeverityWarning,
+		Status:          models.AlertStatusActive,
 		NotAfter:        time.Now().Add(20 * 24 * time.Hour),
 		DaysUntilExpiry: 20,
 		Message:         "Test",
@@ -737,13 +745,13 @@ func TestGetPlatformAlertSummary(t *testing.T) {
 	)
 
 	// Create alerts across multiple tenants
-	mockAlertRepo.Create(ctx, &CertificateAlert{
+	mockAlertRepo.Create(ctx, &models.CertificateAlert{
 		ID:              "alert1",
 		TenantID:        "tenant1",
 		CertificateID:   "cert1",
 		CertificateType: string(models.CertificateTypeFiscalization),
-		Severity:        models.models.AlertSeverityCritical,
-		Status:          models.models.AlertStatusActive,
+		Severity:        models.AlertSeverityCritical,
+		Status:          models.AlertStatusActive,
 		NotAfter:        time.Now().Add(7 * 24 * time.Hour),
 		DaysUntilExpiry: 7,
 		Message:         "Test",
@@ -754,13 +762,13 @@ func TestGetPlatformAlertSummary(t *testing.T) {
 		Issuer:          "Test",
 	})
 
-	mockAlertRepo.Create(ctx, &CertificateAlert{
+	mockAlertRepo.Create(ctx, &models.CertificateAlert{
 		ID:              "alert2",
 		TenantID:        "tenant2",
 		CertificateID:   "cert2",
 		CertificateType: string(models.CertificateTypeIntermediary),
-		Severity:        models.models.AlertSeverityCritical,
-		Status:          models.models.AlertStatusActive,
+		Severity:        models.AlertSeverityCritical,
+		Status:          models.AlertStatusActive,
 		NotAfter:        time.Now().Add(10 * 24 * time.Hour),
 		DaysUntilExpiry: 10,
 		Message:         "Test",
@@ -814,19 +822,19 @@ func TestGetActionRequired(t *testing.T) {
 	}{
 		{
 			name:           "Critical fiscalization",
-			severity:       models.models.AlertSeverityCritical,
+			severity:       models.AlertSeverityCritical,
 			certType:       models.CertificateTypeFiscalization,
 			expectedSubstr: "URGENT",
 		},
 		{
 			name:           "Warning intermediary",
-			severity:       models.models.AlertSeverityWarning,
+			severity:       models.AlertSeverityWarning,
 			certType:       models.CertificateTypeIntermediary,
 			expectedSubstr: "intermediary/PT",
 		},
 		{
 			name:           "Notice TLS",
-			severity:       models.models.AlertSeverityNotice,
+			severity:       models.AlertSeverityNotice,
 			certType:       models.CertificateTypeTLS,
 			expectedSubstr: "TLS",
 		},
@@ -871,16 +879,16 @@ func TestAlertThresholds(t *testing.T) {
 	)
 
 	tests := []struct {
-		name           string
-		daysUntil      int
-		expectedSev    models.AlertSeverity
+		name        string
+		daysUntil   int
+		expectedSev models.AlertSeverity
 	}{
-		{"7 days - critical", 7, models.models.AlertSeverityCritical},
-		{"14 days - critical", 14, models.models.AlertSeverityCritical},
-		{"15 days - warning", 15, models.models.AlertSeverityWarning},
-		{"30 days - warning", 30, models.models.AlertSeverityWarning},
-		{"31 days - notice", 31, models.models.AlertSeverityNotice},
-		{"60 days - notice", 60, models.models.AlertSeverityNotice},
+		{"7 days - critical", 7, models.AlertSeverityCritical},
+		{"14 days - critical", 14, models.AlertSeverityCritical},
+		{"15 days - warning", 15, models.AlertSeverityWarning},
+		{"30 days - warning", 30, models.AlertSeverityWarning},
+		{"31 days - notice", 31, models.AlertSeverityNotice},
+		{"60 days - notice", 60, models.AlertSeverityNotice},
 		{"61 days - no alert", 61, ""},
 		{"90 days - no alert", 90, ""},
 	}

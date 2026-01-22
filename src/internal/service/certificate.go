@@ -14,31 +14,40 @@ import (
 
 	"fisky/src/internal/config"
 	"fisky/src/internal/models"
-	"fisky/src/internal/repo"
 	"fisky/src/pkg/errors"
 	"fisky/src/pkg/logging"
 )
 
+type certificateRepository interface {
+	GetByID(ctx context.Context, tenantID, id string) (*models.Certificate, error)
+	GetActiveByType(ctx context.Context, tenantID string, certType models.CertificateType) (*models.Certificate, error)
+	GetByType(ctx context.Context, tenantID string, certType models.CertificateType) ([]*models.Certificate, error)
+	Update(ctx context.Context, cert *models.Certificate) error
+	GetExpiringCertificates(ctx context.Context, before time.Time) ([]*models.Certificate, error)
+	Revoke(ctx context.Context, tenantID, id, revokedBy, reason string) error
+	RecordUsage(ctx context.Context, record *models.CertificateUsageRecord) error
+}
+
 // CertificateService handles certificate management operations
 type CertificateService struct {
-	certRepo *repo.CertificateRepository
-	auditSvc *AuditService
-	config   *config.CertificateConfig
-	logger   *logging.Logger
+	certRepo    certificateRepository
+	auditLogger AuditLogger
+	config      *config.CertificateConfig
+	logger      *logging.Logger
 }
 
 // NewCertificateService creates a new certificate service
 func NewCertificateService(
-	certRepo *repo.CertificateRepository,
-	auditSvc *AuditService,
+	certRepo certificateRepository,
+	auditLogger AuditLogger,
 	cfg *config.CertificateConfig,
 	logger *logging.Logger,
 ) *CertificateService {
 	return &CertificateService{
-		certRepo: certRepo,
-		auditSvc: auditSvc,
-		config:   cfg,
-		logger:   logger,
+		certRepo:    certRepo,
+		auditLogger: auditLogger,
+		config:      cfg,
+		logger:      logger,
 	}
 }
 
@@ -51,9 +60,13 @@ func (s *CertificateService) GetCertificate(ctx context.Context, tenantID, id st
 
 	// Check if revoked - must check before general status check
 	if cert.Status == models.CertificateStatusRevoked {
+		revokedAt := time.Time{}
+		if cert.RevokedAt != nil {
+			revokedAt = *cert.RevokedAt
+		}
 		return nil, &errors.ErrCertificateRevoked{
 			ID:           id,
-			RevokedAt:    *cert.RevokedAt,
+			RevokedAt:    revokedAt,
 			RevokeReason: cert.RevokeReason,
 		}
 	}
@@ -338,11 +351,21 @@ func (s *CertificateService) RevokeCertificate(ctx context.Context, tenantID, id
 	}
 
 	// Audit log
-	_ = s.auditSvc.Log(ctx, tenantID, revokedBy, "certificate_revoked", id, map[string]interface{}{
-		"reason":    reason,
-		"not_after": cert.NotAfter,
-		"type":      cert.Type,
-	})
+	if s.auditLogger != nil {
+		_ = s.auditLogger.Log(ctx, &models.AuditLog{
+			ActorID:    revokedBy,
+			TenantID:   tenantID,
+			Action:     models.AuditAction("certificate.revoked"),
+			TargetType: "certificate",
+			TargetID:   id,
+			Success:    true,
+			Details: map[string]interface{}{
+				"reason":    reason,
+				"not_after": cert.NotAfter,
+				"type":      cert.Type,
+			},
+		})
+	}
 
 	s.logger.Info("Certificate revoked",
 		"certificate_id", id,

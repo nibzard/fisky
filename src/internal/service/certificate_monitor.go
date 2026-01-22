@@ -7,9 +7,24 @@ import (
 
 	"fisky/src/internal/config"
 	"fisky/src/internal/models"
-	"fisky/src/internal/repo"
 	"fisky/src/pkg/logging"
 )
+
+type certificateMonitorRepository interface {
+	GetAllActive(ctx context.Context) ([]*models.Certificate, error)
+	GetByID(ctx context.Context, tenantID, id string) (*models.Certificate, error)
+}
+
+type certificateAlertRepository interface {
+	Create(ctx context.Context, alert *models.CertificateAlert) error
+	Update(ctx context.Context, alert *models.CertificateAlert) error
+	GetActiveByCertificate(ctx context.Context, certID string) (*models.CertificateAlert, error)
+	GetAllActive(ctx context.Context) ([]*models.CertificateAlert, error)
+	GetByID(ctx context.Context, id string) (*models.CertificateAlert, error)
+	GetActiveByTenant(ctx context.Context, tenantID string) ([]*models.CertificateAlert, error)
+	GetByTenant(ctx context.Context, tenantID string, limit int) ([]*models.CertificateAlert, error)
+	Query(ctx context.Context, opts *models.AlertReportOptions) ([]*models.CertificateAlert, error)
+}
 
 // AlertThreshold defines a days-until-expiry threshold for alerting
 type AlertThreshold struct {
@@ -28,9 +43,9 @@ var defaultAlertThresholds = []AlertThreshold{
 
 // CertificateMonitorService handles certificate expiry monitoring and alerting
 type CertificateMonitorService struct {
-	certRepo   *repo.CertificateRepository
-	alertRepo   *repo.AlertRepository
-	auditSvc    *AuditService
+	certRepo    certificateMonitorRepository
+	alertRepo   certificateAlertRepository
+	auditLogger AuditLogger
 	config      *config.CertificateConfig
 	logger      *logging.Logger
 	thresholds  []AlertThreshold
@@ -38,19 +53,19 @@ type CertificateMonitorService struct {
 
 // NewCertificateMonitorService creates a new certificate monitor service
 func NewCertificateMonitorService(
-	certRepo *repo.CertificateRepository,
-	alertRepo *repo.AlertRepository,
-	auditSvc *AuditService,
+	certRepo certificateMonitorRepository,
+	alertRepo certificateAlertRepository,
+	auditLogger AuditLogger,
 	cfg *config.CertificateConfig,
 	logger *logging.Logger,
 ) *CertificateMonitorService {
 	return &CertificateMonitorService{
-		certRepo:  certRepo,
-		alertRepo: alertRepo,
-		auditSvc:  auditSvc,
-		config:    cfg,
-		logger:    logger,
-		thresholds: defaultAlertThresholds,
+		certRepo:    certRepo,
+		alertRepo:   alertRepo,
+		auditLogger: auditLogger,
+		config:      cfg,
+		logger:      logger,
+		thresholds:  defaultAlertThresholds,
 	}
 }
 
@@ -319,12 +334,22 @@ func (s *CertificateMonitorService) AcknowledgeAlert(ctx context.Context, tenant
 	}
 
 	// Audit log
-	_ = s.auditSvc.Log(ctx, tenantID, acknowledgedBy, "certificate_alert_acknowledged", alertID, map[string]interface{}{
-		"certificate_id":   alert.CertificateID,
-		"certificate_type": alert.CertificateType,
-		"severity":         string(alert.Severity),
-		"days_until":       alert.DaysUntilExpiry,
-	})
+	if s.auditLogger != nil {
+		_ = s.auditLogger.Log(ctx, &models.AuditLog{
+			ActorID:    acknowledgedBy,
+			TenantID:   tenantID,
+			Action:     models.AuditAction("certificate.alert_acknowledged"),
+			TargetType: "certificate_alert",
+			TargetID:   alertID,
+			Success:    true,
+			Details: map[string]interface{}{
+				"certificate_id":   alert.CertificateID,
+				"certificate_type": alert.CertificateType,
+				"severity":         string(alert.Severity),
+				"days_until":       alert.DaysUntilExpiry,
+			},
+		})
+	}
 
 	s.logger.Info("Certificate alert acknowledged",
 		"alert_id", alertID,
@@ -360,12 +385,22 @@ func (s *CertificateMonitorService) ResolveAlert(ctx context.Context, tenantID, 
 	}
 
 	// Audit log
-	_ = s.auditSvc.Log(ctx, tenantID, resolvedBy, "certificate_alert_resolved", alertID, map[string]interface{}{
-		"certificate_id":   alert.CertificateID,
-		"certificate_type": alert.CertificateType,
-		"severity":         string(alert.Severity),
-		"days_until":       alert.DaysUntilExpiry,
-	})
+	if s.auditLogger != nil {
+		_ = s.auditLogger.Log(ctx, &models.AuditLog{
+			ActorID:    resolvedBy,
+			TenantID:   tenantID,
+			Action:     models.AuditAction("certificate.alert_resolved"),
+			TargetType: "certificate_alert",
+			TargetID:   alertID,
+			Success:    true,
+			Details: map[string]interface{}{
+				"certificate_id":   alert.CertificateID,
+				"certificate_type": alert.CertificateType,
+				"severity":         string(alert.Severity),
+				"days_until":       alert.DaysUntilExpiry,
+			},
+		})
+	}
 
 	s.logger.Info("Certificate alert resolved",
 		"alert_id", alertID,
@@ -496,9 +531,9 @@ type PlatformAlertSummary struct {
 type AlertReportOptions struct {
 	Severity  *models.AlertSeverity `json:"severity,omitempty"`
 	Status    *models.AlertStatus   `json:"status,omitempty"`
-	CertType  *string              `json:"cert_type,omitempty"`
-	StartDate *time.Time           `json:"start_date,omitempty"`
-	EndDate   *time.Time           `json:"end_date,omitempty"`
+	CertType  *string               `json:"cert_type,omitempty"`
+	StartDate *time.Time            `json:"start_date,omitempty"`
+	EndDate   *time.Time            `json:"end_date,omitempty"`
 }
 
 // GenerateAlertReport generates a report of alerts based on options
