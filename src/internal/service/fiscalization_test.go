@@ -1,6 +1,7 @@
 package service
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -74,10 +75,10 @@ func TestFiscalizationService_ExtractIssuerDataset_ValidInvoice(t *testing.T) {
 			},
 		},
 		Totals: models.InvoiceTotals{
-			LineTotal:     1500.0,
-			NetAmount:     1500.0,
-			TaxTotal:      375.0,
-			GrossAmount:   1875.0,
+			LineTotal:   1500.0,
+			NetAmount:   1500.0,
+			TaxTotal:    375.0,
+			GrossAmount: 1875.0,
 		},
 		TaxBreakdown: []models.TaxBreakdown{
 			{
@@ -87,7 +88,7 @@ func TestFiscalizationService_ExtractIssuerDataset_ValidInvoice(t *testing.T) {
 				TaxAmount:     375.0,
 			},
 		},
-		StatusDelivery:           models.DeliveryStatusSent,
+		StatusDelivery:            models.DeliveryStatusSent,
 		StatusFiscalizationIssuer: models.FiscalizationStatusPending,
 	}
 
@@ -140,23 +141,23 @@ func TestFiscalizationService_ExtractIssuerDataset_MissingDueDate(t *testing.T) 
 	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	invoice := &models.Invoice{
-		ID:                      "INV-001",
-		TenantID:                "tenant-1",
-		Direction:               models.InvoiceDirectionOutbound,
-		Type:                    models.InvoiceTypeStandard,
-		InvoiceNumber:           "2024-001",
-		IssueDate:               time.Now(),
-		DueDate:                 nil, // Missing
-		StatusDelivery:          models.DeliveryStatusSent,
+		ID:                        "INV-001",
+		TenantID:                  "tenant-1",
+		Direction:                 models.InvoiceDirectionOutbound,
+		Type:                      models.InvoiceTypeStandard,
+		InvoiceNumber:             "2024-001",
+		IssueDate:                 time.Now(),
+		DueDate:                   nil, // Missing
+		StatusDelivery:            models.DeliveryStatusSent,
 		StatusFiscalizationIssuer: models.FiscalizationStatusPending,
 		Supplier: models.Party{
-			OIB:  "12345678901",
-			Name: "Supplier d.o.o.",
+			OIB:     "12345678901",
+			Name:    "Supplier d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  "98765432109",
-			Name: "Customer d.o.o.",
+			OIB:     "98765432109",
+			Name:    "Customer d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{
@@ -168,8 +169,8 @@ func TestFiscalizationService_ExtractIssuerDataset_MissingDueDate(t *testing.T) 
 			},
 		},
 		Totals: models.InvoiceTotals{
-			NetAmount:  1000.0,
-			TaxTotal:   250.0,
+			NetAmount:   1000.0,
+			TaxTotal:    250.0,
 			GrossAmount: 1250.0,
 		},
 	}
@@ -188,23 +189,23 @@ func TestFiscalizationService_ExtractIssuerDataset_IncompleteKPD(t *testing.T) {
 	dueDate := time.Now().Add(30 * 24 * time.Hour)
 
 	invoice := &models.Invoice{
-		ID:                      "INV-001",
-		TenantID:                "tenant-1",
-		Direction:               models.InvoiceDirectionOutbound,
-		Type:                    models.InvoiceTypeStandard,
-		InvoiceNumber:           "2024-001",
-		IssueDate:               time.Now(),
-		DueDate:                 &dueDate,
-		StatusDelivery:          models.DeliveryStatusSent,
+		ID:                        "INV-001",
+		TenantID:                  "tenant-1",
+		Direction:                 models.InvoiceDirectionOutbound,
+		Type:                      models.InvoiceTypeStandard,
+		InvoiceNumber:             "2024-001",
+		IssueDate:                 time.Now(),
+		DueDate:                   &dueDate,
+		StatusDelivery:            models.DeliveryStatusSent,
 		StatusFiscalizationIssuer: models.FiscalizationStatusPending,
 		Supplier: models.Party{
-			OIB:  "12345678901",
-			Name: "Supplier d.o.o.",
+			OIB:     "12345678901",
+			Name:    "Supplier d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  "98765432109",
-			Name: "Customer d.o.o.",
+			OIB:     "98765432109",
+			Name:    "Customer d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{
@@ -215,15 +216,15 @@ func TestFiscalizationService_ExtractIssuerDataset_IncompleteKPD(t *testing.T) {
 				NetAmount: 1000.0,
 			},
 			{
-				ID:        2,
+				ID: 2,
 				// Missing KPD
 				VATRate:   25.0,
 				NetAmount: 500.0,
 			},
 		},
 		Totals: models.InvoiceTotals{
-			NetAmount:  1500.0,
-			TaxTotal:   375.0,
+			NetAmount:   1500.0,
+			TaxTotal:    375.0,
 			GrossAmount: 1875.0,
 		},
 	}
@@ -243,18 +244,18 @@ func TestFiscalizationService_ExtractIssuerDataset_MissingCustomerOIB(t *testing
 	dueDate := time.Now().Add(30 * 24 * time.Hour)
 
 	invoice := &models.Invoice{
-		ID:                      "INV-001",
-		TenantID:                "tenant-1",
-		Direction:               models.InvoiceDirectionOutbound,
-		Type:                    models.InvoiceTypeStandard,
-		InvoiceNumber:           "2024-001",
-		IssueDate:               time.Now(),
-		DueDate:                 &dueDate,
-		StatusDelivery:          models.DeliveryStatusSent,
+		ID:                        "INV-001",
+		TenantID:                  "tenant-1",
+		Direction:                 models.InvoiceDirectionOutbound,
+		Type:                      models.InvoiceTypeStandard,
+		InvoiceNumber:             "2024-001",
+		IssueDate:                 time.Now(),
+		DueDate:                   &dueDate,
+		StatusDelivery:            models.DeliveryStatusSent,
 		StatusFiscalizationIssuer: models.FiscalizationStatusPending,
 		Supplier: models.Party{
-			OIB:  "12345678901",
-			Name: "Supplier d.o.o.",
+			OIB:     "12345678901",
+			Name:    "Supplier d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
@@ -271,8 +272,8 @@ func TestFiscalizationService_ExtractIssuerDataset_MissingCustomerOIB(t *testing
 			},
 		},
 		Totals: models.InvoiceTotals{
-			NetAmount:  1000.0,
-			TaxTotal:   250.0,
+			NetAmount:   1000.0,
+			TaxTotal:    250.0,
 			GrossAmount: 1250.0,
 		},
 	}
@@ -297,13 +298,13 @@ func TestFiscalizationService_ExtractIssuerDataset_InboundInvoice(t *testing.T) 
 		IssueDate: time.Now(),
 		DueDate:   &dueDate,
 		Supplier: models.Party{
-			OIB:  "12345678901",
-			Name: "Supplier d.o.o.",
+			OIB:     "12345678901",
+			Name:    "Supplier d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  "98765432109",
-			Name: "Customer d.o.o.",
+			OIB:     "98765432109",
+			Name:    "Customer d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{
@@ -315,8 +316,8 @@ func TestFiscalizationService_ExtractIssuerDataset_InboundInvoice(t *testing.T) 
 			},
 		},
 		Totals: models.InvoiceTotals{
-			NetAmount:  1000.0,
-			TaxTotal:   250.0,
+			NetAmount:   1000.0,
+			TaxTotal:    250.0,
 			GrossAmount: 1250.0,
 		},
 	}
@@ -335,23 +336,23 @@ func TestFiscalizationService_ExtractIssuerDataset_AlreadyFiscalized(t *testing.
 	dueDate := time.Now().Add(30 * 24 * time.Hour)
 
 	invoice := &models.Invoice{
-		ID:                      "INV-001",
-		TenantID:                "tenant-1",
-		Direction:               models.InvoiceDirectionOutbound,
-		Type:                    models.InvoiceTypeStandard,
-		InvoiceNumber:           "2024-001",
-		IssueDate:               time.Now(),
-		DueDate:                 &dueDate,
-		StatusDelivery:          models.DeliveryStatusSent,
+		ID:                        "INV-001",
+		TenantID:                  "tenant-1",
+		Direction:                 models.InvoiceDirectionOutbound,
+		Type:                      models.InvoiceTypeStandard,
+		InvoiceNumber:             "2024-001",
+		IssueDate:                 time.Now(),
+		DueDate:                   &dueDate,
+		StatusDelivery:            models.DeliveryStatusSent,
 		StatusFiscalizationIssuer: models.FiscalizationStatusAccepted, // Already fiscalized
 		Supplier: models.Party{
-			OIB:  "12345678901",
-			Name: "Supplier d.o.o.",
+			OIB:     "12345678901",
+			Name:    "Supplier d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  "98765432109",
-			Name: "Customer d.o.o.",
+			OIB:     "98765432109",
+			Name:    "Customer d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{
@@ -363,8 +364,8 @@ func TestFiscalizationService_ExtractIssuerDataset_AlreadyFiscalized(t *testing.
 			},
 		},
 		Totals: models.InvoiceTotals{
-			NetAmount:  1000.0,
-			TaxTotal:   250.0,
+			NetAmount:   1000.0,
+			TaxTotal:    250.0,
 			GrossAmount: 1250.0,
 		},
 	}
@@ -383,23 +384,23 @@ func TestFiscalizationService_ExtractIssuerDataset_InvalidTaxBreakdown(t *testin
 	dueDate := time.Now().Add(30 * 24 * time.Hour)
 
 	invoice := &models.Invoice{
-		ID:            "INV-001",
-		TenantID:      "tenant-1",
-		Direction:     models.InvoiceDirectionOutbound,
-		Type:          models.InvoiceTypeStandard,
-		InvoiceNumber: "2024-001",
-		IssueDate:     time.Now(),
-		DueDate:       &dueDate,
-		StatusDelivery:          models.DeliveryStatusSent,
+		ID:                        "INV-001",
+		TenantID:                  "tenant-1",
+		Direction:                 models.InvoiceDirectionOutbound,
+		Type:                      models.InvoiceTypeStandard,
+		InvoiceNumber:             "2024-001",
+		IssueDate:                 time.Now(),
+		DueDate:                   &dueDate,
+		StatusDelivery:            models.DeliveryStatusSent,
 		StatusFiscalizationIssuer: models.FiscalizationStatusPending,
 		Supplier: models.Party{
-			OIB:  "12345678901",
-			Name: "Supplier d.o.o.",
+			OIB:     "12345678901",
+			Name:    "Supplier d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  "98765432109",
-			Name: "Customer d.o.o.",
+			OIB:     "98765432109",
+			Name:    "Customer d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{
@@ -411,8 +412,8 @@ func TestFiscalizationService_ExtractIssuerDataset_InvalidTaxBreakdown(t *testin
 			},
 		},
 		Totals: models.InvoiceTotals{
-			NetAmount:  1000.0,
-			TaxTotal:   999.0, // Wrong! Should be 250
+			NetAmount:   1000.0,
+			TaxTotal:    999.0, // Wrong! Should be 250
 			GrossAmount: 1999.0,
 		},
 		TaxBreakdown: []models.TaxBreakdown{
@@ -449,13 +450,13 @@ func TestFiscalizationService_ExtractIssuerDataset_ReverseCharge(t *testing.T) {
 		DueDate:       &dueDate,
 		Currency:      "EUR",
 		Supplier: models.Party{
-			OIB:  "12345678901",
-			Name: "Supplier d.o.o.",
+			OIB:     "12345678901",
+			Name:    "Supplier d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  "98765432109",
-			Name: "Customer d.o.o.",
+			OIB:     "98765432109",
+			Name:    "Customer d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{
@@ -472,8 +473,8 @@ func TestFiscalizationService_ExtractIssuerDataset_ReverseCharge(t *testing.T) {
 			},
 		},
 		Totals: models.InvoiceTotals{
-			NetAmount:  1000.0,
-			TaxTotal:   0.0,
+			NetAmount:   1000.0,
+			TaxTotal:    0.0,
 			GrossAmount: 1000.0,
 		},
 		TaxBreakdown: []models.TaxBreakdown{
@@ -484,7 +485,7 @@ func TestFiscalizationService_ExtractIssuerDataset_ReverseCharge(t *testing.T) {
 				TaxAmount:     0.0,
 			},
 		},
-		StatusDelivery:          models.DeliveryStatusSent,
+		StatusDelivery:            models.DeliveryStatusSent,
 		StatusFiscalizationIssuer: models.FiscalizationStatusPending,
 	}
 
@@ -512,13 +513,13 @@ func TestFiscalizationService_ExtractIssuerDataset_IntraEU(t *testing.T) {
 		DueDate:       &dueDate,
 		Currency:      "EUR",
 		Supplier: models.Party{
-			OIB:  "12345678901",
-			Name: "Supplier d.o.o.",
+			OIB:     "12345678901",
+			Name:    "Supplier d.o.o.",
 			Address: models.Address{Country: "HR"}, // Croatia
 		},
 		Customer: models.Party{
-			Name: "Customer GmbH",
-			Address: models.Address{Country: "DE"}, // Germany (EU)
+			Name:      "Customer GmbH",
+			Address:   models.Address{Country: "DE"}, // Germany (EU)
 			VATNumber: "DE123456789",
 		},
 		Lines: []models.InvoiceLine{
@@ -535,8 +536,8 @@ func TestFiscalizationService_ExtractIssuerDataset_IntraEU(t *testing.T) {
 			},
 		},
 		Totals: models.InvoiceTotals{
-			NetAmount:  1000.0,
-			TaxTotal:   0.0,
+			NetAmount:   1000.0,
+			TaxTotal:    0.0,
 			GrossAmount: 1000.0,
 		},
 		TaxBreakdown: []models.TaxBreakdown{
@@ -547,7 +548,7 @@ func TestFiscalizationService_ExtractIssuerDataset_IntraEU(t *testing.T) {
 				TaxAmount:     0.0,
 			},
 		},
-		StatusDelivery:          models.DeliveryStatusSent,
+		StatusDelivery:            models.DeliveryStatusSent,
 		StatusFiscalizationIssuer: models.FiscalizationStatusPending,
 	}
 
@@ -576,13 +577,13 @@ func TestFiscalizationService_ExtractIssuerDataset_SelfBilling(t *testing.T) {
 		DueDate:       &dueDate,
 		Currency:      "EUR",
 		Supplier: models.Party{
-			OIB:  "12345678901",
-			Name: "Supplier d.o.o.",
+			OIB:     "12345678901",
+			Name:    "Supplier d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  "98765432109",
-			Name: "Customer d.o.o.",
+			OIB:     "98765432109",
+			Name:    "Customer d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{
@@ -599,8 +600,8 @@ func TestFiscalizationService_ExtractIssuerDataset_SelfBilling(t *testing.T) {
 			},
 		},
 		Totals: models.InvoiceTotals{
-			NetAmount:  1000.0,
-			TaxTotal:   250.0,
+			NetAmount:   1000.0,
+			TaxTotal:    250.0,
 			GrossAmount: 1250.0,
 		},
 		TaxBreakdown: []models.TaxBreakdown{
@@ -611,7 +612,7 @@ func TestFiscalizationService_ExtractIssuerDataset_SelfBilling(t *testing.T) {
 				TaxAmount:     250.0,
 			},
 		},
-		StatusDelivery:          models.DeliveryStatusSent,
+		StatusDelivery:            models.DeliveryStatusSent,
 		StatusFiscalizationIssuer: models.FiscalizationStatusPending,
 	}
 
@@ -662,14 +663,14 @@ func TestFiscalizationService_ValidateFiscalizationResponse_Accepted(t *testing.
 	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	response := &models.FiscalizationResponse{
-		ResponseID:     "RESP-001",
-		RequestID:      "REQ-001",
-		IsAccepted:     true,
+		ResponseID:      "RESP-001",
+		RequestID:       "REQ-001",
+		IsAccepted:      true,
 		FiscalizationID: "FISK-001",
-		JIR:            "JIR-123456",
-		SerialNumber:   "SN-789",
-		ReceivedAt:     time.Now(),
-		ProcessedAt:    time.Now(),
+		JIR:             "JIR-123456",
+		SerialNumber:    "SN-789",
+		ReceivedAt:      time.Now(),
+		ProcessedAt:     time.Now(),
 	}
 
 	err := svc.ValidateFiscalizationResponse(response, "REQ-001")
@@ -681,12 +682,12 @@ func TestFiscalizationService_ValidateFiscalizationResponse_Rejected(t *testing.
 	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	response := &models.FiscalizationResponse{
-		ResponseID:     "RESP-001",
-		RequestID:      "REQ-001",
-		IsAccepted:     false,
-		RejectReason:   "Invalid OIB format",
-		ReceivedAt:     time.Now(),
-		ProcessedAt:    time.Now(),
+		ResponseID:   "RESP-001",
+		RequestID:    "REQ-001",
+		IsAccepted:   false,
+		RejectReason: "Invalid OIB format",
+		ReceivedAt:   time.Now(),
+		ProcessedAt:  time.Now(),
 	}
 
 	err := svc.ValidateFiscalizationResponse(response, "REQ-001")
@@ -698,11 +699,11 @@ func TestFiscalizationService_ValidateFiscalizationResponse_RequestIDMismatch(t 
 	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	response := &models.FiscalizationResponse{
-		ResponseID:     "RESP-001",
-		RequestID:      "REQ-999",
-		IsAccepted:     true,
-		ReceivedAt:     time.Now(),
-		ProcessedAt:    time.Now(),
+		ResponseID:  "RESP-001",
+		RequestID:   "REQ-999",
+		IsAccepted:  true,
+		ReceivedAt:  time.Now(),
+		ProcessedAt: time.Now(),
 	}
 
 	err := svc.ValidateFiscalizationResponse(response, "REQ-001")
@@ -717,12 +718,12 @@ func TestFiscalizationService_ValidateFiscalizationResponse_RejectedWithoutReaso
 	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	response := &models.FiscalizationResponse{
-		ResponseID:     "RESP-001",
-		RequestID:      "REQ-001",
-		IsAccepted:     false,
-		RejectReason:   "", // Missing reason
-		ReceivedAt:     time.Now(),
-		ProcessedAt:    time.Now(),
+		ResponseID:   "RESP-001",
+		RequestID:    "REQ-001",
+		IsAccepted:   false,
+		RejectReason: "", // Missing reason
+		ReceivedAt:   time.Now(),
+		ProcessedAt:  time.Now(),
 	}
 
 	err := svc.ValidateFiscalizationResponse(response, "REQ-001")
@@ -739,7 +740,7 @@ func TestFiscalizationService_ExtractBankAccount_IBAN(t *testing.T) {
 	invoice := &models.Invoice{
 		Payment: models.Payment{
 			BankAccount: models.BankAccount{
-				IBAN: "HR1723600001101234567",
+				IBAN:          "HR1723600001101234567",
 				AccountNumber: "1234567890",
 			},
 		},
@@ -834,6 +835,171 @@ func TestFiscalizationService_IsWorkingDay_Weekend(t *testing.T) {
 	assert.False(t, svc.isWorkingDay(sunday))
 }
 
+func TestFiscalizationService_IsWorkingDay_FixedHolidays(t *testing.T) {
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	tests := []struct {
+		name string
+		date time.Time
+	}{
+		// New Year's Day
+		{"Jan 1, 2024", time.Date(2024, 1, 1, 10, 0, 0, 0, time.UTC)},
+		{"Jan 1, 2025", time.Date(2025, 1, 1, 10, 0, 0, 0, time.UTC)},
+		// Epiphany
+		{"Jan 6, 2024", time.Date(2024, 1, 6, 10, 0, 0, 0, time.UTC)},
+		{"Jan 6, 2025", time.Date(2025, 1, 6, 10, 0, 0, 0, time.UTC)},
+		// Labour Day
+		{"May 1, 2024", time.Date(2024, 5, 1, 10, 0, 0, 0, time.UTC)},
+		{"May 1, 2025", time.Date(2025, 5, 1, 10, 0, 0, 0, time.UTC)},
+		// Statehood Day (May 30 - 2020-2024)
+		{"May 30, 2024", time.Date(2024, 5, 30, 10, 0, 0, 0, time.UTC)},
+		// Statehood Day (June 8 - 2025 onwards)
+		{"Jun 8, 2025", time.Date(2025, 6, 8, 10, 0, 0, 0, time.UTC)},
+		{"Jun 8, 2026", time.Date(2026, 6, 8, 10, 0, 0, 0, time.UTC)},
+		// Anti-Fascist Struggle Day
+		{"Jun 22, 2024", time.Date(2024, 6, 22, 10, 0, 0, 0, time.UTC)},
+		{"Jun 22, 2025", time.Date(2025, 6, 22, 10, 0, 0, 0, time.UTC)},
+		// Victory and Homeland Thanksgiving Day
+		{"Aug 5, 2024", time.Date(2024, 8, 5, 10, 0, 0, 0, time.UTC)},
+		{"Aug 5, 2025", time.Date(2025, 8, 5, 10, 0, 0, 0, time.UTC)},
+		// Assumption of Mary
+		{"Aug 15, 2024", time.Date(2024, 8, 15, 10, 0, 0, 0, time.UTC)},
+		{"Aug 15, 2025", time.Date(2025, 8, 15, 10, 0, 0, 0, time.UTC)},
+		// Independence Day
+		{"Oct 8, 2024", time.Date(2024, 10, 8, 10, 0, 0, 0, time.UTC)},
+		{"Oct 8, 2025", time.Date(2025, 10, 8, 10, 0, 0, 0, time.UTC)},
+		// All Saints' Day
+		{"Nov 1, 2024", time.Date(2024, 11, 1, 10, 0, 0, 0, time.UTC)},
+		{"Nov 1, 2025", time.Date(2025, 11, 1, 10, 0, 0, 0, time.UTC)},
+		// Christmas
+		{"Dec 25, 2024", time.Date(2024, 12, 25, 10, 0, 0, 0, time.UTC)},
+		{"Dec 25, 2025", time.Date(2025, 12, 25, 10, 0, 0, 0, time.UTC)},
+		// St. Stephen's Day
+		{"Dec 26, 2024", time.Date(2024, 12, 26, 10, 0, 0, 0, time.UTC)},
+		{"Dec 26, 2025", time.Date(2025, 12, 26, 10, 0, 0, 0, time.UTC)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.False(t, svc.isWorkingDay(tt.date), "%s should be a non-working day (holiday)", tt.name)
+		})
+	}
+}
+
+func TestFiscalizationService_IsWorkingDay_VariableHolidays(t *testing.T) {
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	tests := []struct {
+		name string
+		date time.Time
+	}{
+		// 2024: Easter Sunday was Mar 31, so Easter Monday is Apr 1
+		{"Easter Monday 2024", time.Date(2024, 4, 1, 10, 0, 0, 0, time.UTC)},
+		// 2025: Easter Sunday is Apr 20, so Easter Monday is Apr 21
+		{"Easter Monday 2025", time.Date(2025, 4, 21, 10, 0, 0, 0, time.UTC)},
+		// 2026: Easter Sunday is Apr 5, so Easter Monday is Apr 6
+		{"Easter Monday 2026", time.Date(2026, 4, 6, 10, 0, 0, 0, time.UTC)},
+		// 2027: Easter Sunday is Mar 28, so Easter Monday is Mar 29
+		{"Easter Monday 2027", time.Date(2027, 3, 29, 10, 0, 0, 0, time.UTC)},
+		// Corpus Christi 2024: 60 days after Easter Monday (Apr 1) = May 30
+		{"Corpus Christi 2024", time.Date(2024, 5, 30, 10, 0, 0, 0, time.UTC)},
+		// Corpus Christi 2025: 60 days after Easter Monday (Apr 21) = Jun 20
+		{"Corpus Christi 2025", time.Date(2025, 6, 20, 10, 0, 0, 0, time.UTC)},
+		// Corpus Christi 2026: 60 days after Easter Monday (Apr 6) = Jun 5
+		{"Corpus Christi 2026", time.Date(2026, 6, 5, 10, 0, 0, 0, time.UTC)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.False(t, svc.isWorkingDay(tt.date), "%s should be a non-working day (holiday)", tt.name)
+		})
+	}
+}
+
+func TestFiscalizationService_IsWorkingDay_StatehoodDayTransition(t *testing.T) {
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	// Before 2025: Statehood Day was May 30
+	may30_2024 := time.Date(2024, 5, 30, 10, 0, 0, 0, time.UTC)
+	assert.False(t, svc.isWorkingDay(may30_2024), "May 30, 2024 should be a holiday (Statehood Day)")
+
+	// 2025 onwards: Statehood Day moved to June 8
+	may30_2025 := time.Date(2025, 5, 30, 10, 0, 0, 0, time.UTC)
+	assert.True(t, svc.isWorkingDay(may30_2025), "May 30, 2025 should be a working day (Statehood Day moved)")
+
+	june8_2025 := time.Date(2025, 6, 8, 10, 0, 0, 0, time.UTC)
+	assert.False(t, svc.isWorkingDay(june8_2025), "June 8, 2025 should be a holiday (Statehood Day)")
+}
+
+func TestFiscalizationService_IsWorkingDay_NotHoliday(t *testing.T) {
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	// Test some regular working days (weekdays that are not holidays)
+	tests := []struct {
+		name string
+		date time.Time
+	}{
+		{"Jan 2, 2024 (Tuesday after New Year)", time.Date(2024, 1, 2, 10, 0, 0, 0, time.UTC)},
+		{"Jan 3, 2024", time.Date(2024, 1, 3, 10, 0, 0, 0, time.UTC)},
+		{"Feb 14, 2024 (Valentine's - not a holiday)", time.Date(2024, 2, 14, 10, 0, 0, 0, time.UTC)},
+		{"Mar 1, 2024", time.Date(2024, 3, 1, 10, 0, 0, 0, time.UTC)},
+		{"Apr 2, 2024 (day after Easter Monday)", time.Date(2024, 4, 2, 10, 0, 0, 0, time.UTC)},
+		{"May 2, 2024", time.Date(2024, 5, 2, 10, 0, 0, 0, time.UTC)},
+		{"Jun 3, 2024", time.Date(2024, 6, 3, 10, 0, 0, 0, time.UTC)},
+		{"Jul 1, 2024", time.Date(2024, 7, 1, 10, 0, 0, 0, time.UTC)},
+		{"Sep 1, 2024", time.Date(2024, 9, 1, 10, 0, 0, 0, time.UTC)},
+		{"Nov 11, 2024", time.Date(2024, 11, 11, 10, 0, 0, 0, time.UTC)},
+		{"Dec 24, 2024 (Christmas Eve)", time.Date(2024, 12, 24, 10, 0, 0, 0, time.UTC)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.True(t, svc.isWorkingDay(tt.date), "%s should be a working day", tt.name)
+		})
+	}
+}
+
+func TestFiscalizationService_AddWorkingDays_WithHolidays(t *testing.T) {
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	// Starting from Thursday before Easter 2024
+	// Easter Monday 2024 was April 1
+	// Thu Mar 28 -> Fri Mar 29 (1) -> Mon Apr 1 is holiday -> Tue Apr 2 (2) -> Wed Apr 3 (3) -> Thu Apr 4 (4) -> Fri Apr 5 (5)
+	start := time.Date(2024, 3, 28, 10, 0, 0, 0, time.UTC)
+	deadline := svc.addWorkingDays(start, 5)
+	expected := time.Date(2024, 4, 5, 10, 0, 0, 0, time.UTC)
+
+	assert.Equal(t, expected, deadline, "5 working days from Mar 28 should skip Easter Monday")
+}
+
+func TestFiscalizationService_CalculateEasterMonday_KnownDates(t *testing.T) {
+	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
+
+	tests := []struct {
+		year             int
+		expectedMonth    time.Month
+		expectedDay      int
+		easterSundayDesc string
+	}{
+		{2024, time.April, 1, "Mar 31"}, // Easter Sunday was Mar 31
+		{2025, time.April, 21, "Apr 20"},
+		{2026, time.April, 6, "Apr 5"},
+		{2027, time.March, 29, "Mar 28"},
+		{2028, time.April, 17, "Apr 16"},
+		{2029, time.April, 2, "Apr 1"},
+		{2030, time.April, 22, "Apr 21"},
+	}
+
+	for _, tt := range tests {
+		t.Run(fmt.Sprintf("%d", tt.year), func(t *testing.T) {
+			result := svc.calculateEasterMonday(tt.year)
+			assert.Equal(t, tt.expectedMonth, result.Month(), "Easter Monday month")
+			assert.Equal(t, tt.expectedDay, result.Day(), "Easter Monday day")
+			assert.Equal(t, tt.year, result.Year(), "Year should match")
+		})
+	}
+}
+
 // ============================================================================
 // Regression Tests: Issuer vs Recipient Fiscalization Flows
 // These tests ensure the two fiscalization flows remain properly separated
@@ -856,13 +1022,13 @@ func TestFiscalizationFlow_IssuerFiscalizationRequiresOutbound(t *testing.T) {
 		IssueDate: time.Now(),
 		DueDate:   &dueDate,
 		Supplier: models.Party{
-			OIB:  "12345678901",
-			Name: "External Supplier d.o.o.",
+			OIB:     "12345678901",
+			Name:    "External Supplier d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  "98765432109",
-			Name: "Our Company d.o.o.",
+			OIB:     "98765432109",
+			Name:    "Our Company d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{
@@ -874,8 +1040,8 @@ func TestFiscalizationFlow_IssuerFiscalizationRequiresOutbound(t *testing.T) {
 			},
 		},
 		Totals: models.InvoiceTotals{
-			NetAmount:  1000.0,
-			TaxTotal:   250.0,
+			NetAmount:   1000.0,
+			TaxTotal:    250.0,
 			GrossAmount: 1250.0,
 		},
 		StatusFiscalizationRecipient: models.FiscalizationStatusPending,
@@ -906,13 +1072,13 @@ func TestFiscalizationFlow_RecipientFiscalizationRequiresInbound(t *testing.T) {
 		IssueDate: time.Now(),
 		DueDate:   &dueDate,
 		Supplier: models.Party{
-			OIB:  "98765432109",
-			Name: "Our Company d.o.o.",
+			OIB:     "98765432109",
+			Name:    "Our Company d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  "12345678901",
-			Name: "External Customer d.o.o.",
+			OIB:     "12345678901",
+			Name:    "External Customer d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{
@@ -924,12 +1090,12 @@ func TestFiscalizationFlow_RecipientFiscalizationRequiresInbound(t *testing.T) {
 			},
 		},
 		Totals: models.InvoiceTotals{
-			NetAmount:  1000.0,
-			TaxTotal:   250.0,
+			NetAmount:   1000.0,
+			TaxTotal:    250.0,
 			GrossAmount: 1250.0,
 		},
-		StatusDelivery:                models.DeliveryStatusSent,
-		StatusFiscalizationIssuer:     models.FiscalizationStatusAccepted,
+		StatusDelivery:            models.DeliveryStatusSent,
+		StatusFiscalizationIssuer: models.FiscalizationStatusAccepted,
 	}
 
 	// Verify outbound invoice requires issuer fiscalization
@@ -960,13 +1126,13 @@ func TestFiscalizationFlow_IssuerDatasetUsesSupplierOIB(t *testing.T) {
 		DueDate:       &dueDate,
 		Currency:      "EUR",
 		Supplier: models.Party{
-			OIB:  supplierOIB, // This is the issuer
-			Name: "Our Company d.o.o.",
+			OIB:     supplierOIB, // This is the issuer
+			Name:    "Our Company d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  customerOIB, // This is the recipient
-			Name: "Customer d.o.o.",
+			OIB:     customerOIB, // This is the recipient
+			Name:    "Customer d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{
@@ -982,8 +1148,8 @@ func TestFiscalizationFlow_IssuerDatasetUsesSupplierOIB(t *testing.T) {
 			TaxTotal:    250.0,
 			GrossAmount: 1250.0,
 		},
-		StatusDelivery:              models.DeliveryStatusSent,
-		StatusFiscalizationIssuer:   models.FiscalizationStatusPending,
+		StatusDelivery:            models.DeliveryStatusSent,
+		StatusFiscalizationIssuer: models.FiscalizationStatusPending,
 	}
 
 	dataset, err := svc.ExtractIssuerDataset(outboundInvoice, "11111111111")
@@ -1007,7 +1173,7 @@ func TestFiscalizationFlow_RecipientDatasetUsesCustomerOIB(t *testing.T) {
 	svc := NewFiscalizationService(nil, nil, nil, nil, nil)
 
 	dueDate := time.Now().Add(30 * 24 * time.Hour)
-	supplierOIB := "12345678901" // External supplier
+	supplierOIB := "12345678901"  // External supplier
 	recipientOIB := "98765432109" // Our company (we are the recipient)
 
 	inboundInvoice := &models.Invoice{
@@ -1020,13 +1186,13 @@ func TestFiscalizationFlow_RecipientDatasetUsesCustomerOIB(t *testing.T) {
 		DueDate:       &dueDate,
 		Currency:      "EUR",
 		Supplier: models.Party{
-			OIB:  supplierOIB, // External supplier (original issuer)
-			Name: "External Supplier d.o.o.",
+			OIB:     supplierOIB, // External supplier (original issuer)
+			Name:    "External Supplier d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  recipientOIB, // Our company (we are the recipient)
-			Name: "Our Company d.o.o.",
+			OIB:     recipientOIB, // Our company (we are the recipient)
+			Name:    "Our Company d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{
@@ -1080,13 +1246,13 @@ func TestFiscalizationFlow_IssuerTimingAtIssue(t *testing.T) {
 		IssueDate:     now, // Just issued
 		DueDate:       &dueDate,
 		Supplier: models.Party{
-			OIB:  "98765432109",
-			Name: "Our Company d.o.o.",
+			OIB:     "98765432109",
+			Name:    "Our Company d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  "12345678901",
-			Name: "Customer d.o.o.",
+			OIB:     "12345678901",
+			Name:    "Customer d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{
@@ -1199,13 +1365,13 @@ func TestFiscalizationFlow_SelfBillingRequiresIssuerFiscalization(t *testing.T) 
 		DueDate:       &dueDate,
 		Currency:      "EUR",
 		Supplier: models.Party{
-			OIB:  "98765432109",
-			Name: "Our Company d.o.o. (buyer issuing)",
+			OIB:     "98765432109",
+			Name:    "Our Company d.o.o. (buyer issuing)",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  "12345678901",
-			Name: "Supplier d.o.o. (supplier)",
+			OIB:     "12345678901",
+			Name:    "Supplier d.o.o. (supplier)",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{
@@ -1242,24 +1408,24 @@ func TestFiscalizationService_ExtractIssuerDataset_SelfBillingDeadlineMissed(t *
 	dueDate := now.AddDate(0, 0, 30)
 
 	invoice := &models.Invoice{
-		ID:            "INV-SELF-OVERDUE",
-		TenantID:      "tenant-1",
-		Direction:     models.InvoiceDirectionOutbound,
-		Type:          models.InvoiceTypeSelfBilling,
-		InvoiceNumber: "2024-SELF-OVERDUE",
-		IssueDate:     issueDate,
-		DueDate:       &dueDate,
-		Currency:      "EUR",
-		StatusDelivery:          models.DeliveryStatusSent,
+		ID:                        "INV-SELF-OVERDUE",
+		TenantID:                  "tenant-1",
+		Direction:                 models.InvoiceDirectionOutbound,
+		Type:                      models.InvoiceTypeSelfBilling,
+		InvoiceNumber:             "2024-SELF-OVERDUE",
+		IssueDate:                 issueDate,
+		DueDate:                   &dueDate,
+		Currency:                  "EUR",
+		StatusDelivery:            models.DeliveryStatusSent,
 		StatusFiscalizationIssuer: models.FiscalizationStatusPending,
 		Supplier: models.Party{
-			OIB:  "98765432109",
-			Name: "Buyer issuing d.o.o.",
+			OIB:     "98765432109",
+			Name:    "Buyer issuing d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  "12345678901",
-			Name: "Supplier d.o.o.",
+			OIB:     "12345678901",
+			Name:    "Supplier d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{
@@ -1326,22 +1492,22 @@ func TestFiscalizationFlow_DraftInvoiceCannotBeFiscalized(t *testing.T) {
 	dueDate := time.Now().Add(30 * 24 * time.Hour)
 
 	draftInvoice := &models.Invoice{
-		ID:            "INV-007",
-		TenantID:      "tenant-1",
-		Direction:     models.InvoiceDirectionOutbound,
-		Type:          models.InvoiceTypeStandard,
-		InvoiceNumber: "2024-007",
-		IssueDate:     time.Now(),
-		DueDate:       &dueDate,
+		ID:             "INV-007",
+		TenantID:       "tenant-1",
+		Direction:      models.InvoiceDirectionOutbound,
+		Type:           models.InvoiceTypeStandard,
+		InvoiceNumber:  "2024-007",
+		IssueDate:      time.Now(),
+		DueDate:        &dueDate,
 		StatusDelivery: models.DeliveryStatusDraft, // Draft status
 		Supplier: models.Party{
-			OIB:  "98765432109",
-			Name: "Our Company d.o.o.",
+			OIB:     "98765432109",
+			Name:    "Our Company d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  "12345678901",
-			Name: "Customer d.o.o.",
+			OIB:     "12345678901",
+			Name:    "Customer d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{
@@ -1376,23 +1542,23 @@ func TestFiscalizationFlow_AlreadyFiscalizedCannotBeReFiscalized(t *testing.T) {
 	dueDate := time.Now().Add(30 * 24 * time.Hour)
 
 	fiscalizedInvoice := &models.Invoice{
-		ID:            "INV-008",
-		TenantID:      "tenant-1",
-		Direction:     models.InvoiceDirectionOutbound,
-		Type:          models.InvoiceTypeStandard,
-		InvoiceNumber: "2024-008",
-		IssueDate:     time.Now(),
-		DueDate:       &dueDate,
-		StatusDelivery:              models.DeliveryStatusSent,
-		StatusFiscalizationIssuer:   models.FiscalizationStatusAccepted, // Already done
+		ID:                        "INV-008",
+		TenantID:                  "tenant-1",
+		Direction:                 models.InvoiceDirectionOutbound,
+		Type:                      models.InvoiceTypeStandard,
+		InvoiceNumber:             "2024-008",
+		IssueDate:                 time.Now(),
+		DueDate:                   &dueDate,
+		StatusDelivery:            models.DeliveryStatusSent,
+		StatusFiscalizationIssuer: models.FiscalizationStatusAccepted, // Already done
 		Supplier: models.Party{
-			OIB:  "98765432109",
-			Name: "Our Company d.o.o.",
+			OIB:     "98765432109",
+			Name:    "Our Company d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Customer: models.Party{
-			OIB:  "12345678901",
-			Name: "Customer d.o.o.",
+			OIB:     "12345678901",
+			Name:    "Customer d.o.o.",
 			Address: models.Address{Country: "HR"},
 		},
 		Lines: []models.InvoiceLine{

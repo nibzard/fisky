@@ -102,11 +102,12 @@
       "details": "Fixed GetCertificate status handling order: now checks revoked before general status check, updates status to expired before returning error, and properly returns specific errors. Added mock repository and comprehensive test coverage for expired, revoked, pending, not-yet-valid, and active certificate scenarios.",
       "files": [
         "src/internal/service/certificate.go",
-        "src/internal/service/certificate_test.go",
         "src/internal/service/certificate_monitor.go",
-        "src/internal/service/certificate_monitor_test.go"
+        "src/internal/service/certificate_monitor_test.go",
+        "src/internal/service/certificate_test.go",
+        "to-do.json"
       ],
-      "updated_at": "2026-01-22T13:15:10Z"
+      "updated_at": "2026-01-22T13:16:37Z"
     },
     {
       "id": "T085",
@@ -122,11 +123,12 @@
       "id": "T086",
       "title": "Add Croatian holiday calendar to fiscalization deadlines",
       "priority": 2,
-      "status": "todo",
-      "details": "isWorkingDay only skips weekends. Incorporate fixed and movable Croatian holidays so fiscalization deadlines align with legal working-day rules.",
+      "status": "done",
+      "details": "Implemented Croatian holiday calendar for fiscalization deadlines. Added isCroatianHoliday function covering all 14 national holidays (8 fixed + 2 variable Easter-based + 4 year-dependent). Fixed holidays: Jan 1 (New Year), Jan 6 (Epiphany), May 1 (Labour Day), May 30/Jun 8 (Statehood Day - date varies by constitutional amendment), Jun 22 (Anti-Fascist Struggle Day), Aug 5 (Victory Day), Aug 15 (Assumption), Oct 8 (Independence Day), Nov 1 (All Saints), Dec 25-26 (Christmas). Variable holidays: Easter Monday (calculated via Anonymous Gregorian algorithm) and Corpus Christi (60 days post-Easter). Added comprehensive tests covering all holiday types, Statehood Day transition (2024→2025), Easter calculation verification, and working day calculation with holiday skip.",
       "files": [
         "src/internal/service/fiscalization.go"
-      ]
+      ],
+      "updated_at": "2026-01-22T13:30:00Z"
     },
     {
       "id": "T087",

@@ -19,11 +19,11 @@ import (
 // (within 5 working days of receipt) for each eRačun.
 type FiscalizationService struct {
 	// Dependencies injected at construction
-	certService        *CertificateService
-	auditLogger        AuditLogger
-	invoiceRepo        repo.InvoiceRepository
-	fiscalizationRepo  repo.FiscalizationRepository
-	client             FiscalizationClient
+	certService       *CertificateService
+	auditLogger       AuditLogger
+	invoiceRepo       repo.InvoiceRepository
+	fiscalizationRepo repo.FiscalizationRepository
+	client            FiscalizationClient
 }
 
 // NewFiscalizationService creates a new fiscalization service
@@ -101,11 +101,11 @@ func (s *FiscalizationService) ExtractIssuerDataset(invoice *models.Invoice, ope
 		RecipientName: invoice.Customer.Name,
 
 		// Currency
-		Currency:      invoice.Currency,
-		ExchangeRate:  1.0, // Default, will be calculated if currency != EUR
+		Currency:     invoice.Currency,
+		ExchangeRate: 1.0, // Default, will be calculated if currency != EUR
 
 		// Tax breakdown
-		TaxBreakdown:  taxBreakdown,
+		TaxBreakdown: taxBreakdown,
 
 		// Totals
 		TotalNetAmount:   invoice.Totals.NetAmount,
@@ -266,9 +266,9 @@ func (s *FiscalizationService) extractLineKPDs(invoice *models.Invoice) ([]model
 		}
 
 		kpds = append(kpds, models.FiscalizationLineKPD{
-			LineNumber: line.ID,
-			KPDCode:    line.KPDCode,
-			NetAmount:  line.NetAmount,
+			LineNumber:  line.ID,
+			KPDCode:     line.KPDCode,
+			NetAmount:   line.NetAmount,
 			Description: line.Description,
 		})
 	}
@@ -471,7 +471,6 @@ func (s *FiscalizationService) addWorkingDays(start time.Time, workingDays int) 
 }
 
 // isWorkingDay returns true if the date is a working day (not weekend or holiday)
-// TODO: Integrate with Croatian holidays calendar
 func (s *FiscalizationService) isWorkingDay(date time.Time) bool {
 	// Skip Saturday (6) and Sunday (0)
 	weekday := date.Weekday()
@@ -479,20 +478,107 @@ func (s *FiscalizationService) isWorkingDay(date time.Time) bool {
 		return false
 	}
 
-	// TODO: Add Croatian holidays check
-	// Common fixed holidays:
-	// - Jan 1: New Year's Day
-	// - Jan 6: Epiphany
-	// - Easter Monday (variable)
-	// - May 1: Labour Day
-	// - May 30 (June 8 in 2025): Statehood Day (date varies)
-	// - Jun 22: Anti-Fascist Struggle Day
-	// - Aug 5: Victory and Homeland Thanksgiving Day
-	// - Aug 15: Assumption of Mary
-	// - Oct 8: Independence Day
-	// - Nov 1: All Saints' Day
-	// - Dec 25: Christmas
-	// - Dec 26: St. Stephen's Day
+	// Check Croatian holidays
+	if s.isCroatianHoliday(date) {
+		return false
+	}
 
 	return true
+}
+
+// isCroatianHoliday returns true if the date is a Croatian national holiday
+// Per Croatian law (Zakon o praznicima, spomenicima i neradnim danima Republike Hrvatske)
+func (s *FiscalizationService) isCroatianHoliday(date time.Time) bool {
+	// Fixed holidays (same date every year)
+	month := date.Month()
+	day := date.Day()
+
+	switch month {
+	case 1:
+		// Jan 1: New Year's Day (Nova Godina)
+		// Jan 6: Epiphany (Bogojavljenje / Sveto tri kralja)
+		if day == 1 || day == 6 {
+			return true
+		}
+	case 5:
+		// May 1: Labour Day (Međunarodni praznik rada)
+		if day == 1 {
+			return true
+		}
+		// May 30: Statehood Day (Dan državnosti) - 2020-2024 only
+		// Changed to June 8 starting in 2025 per constitutional amendment
+		if date.Year() >= 2020 && date.Year() <= 2024 && day == 30 {
+			return true
+		}
+	case 6:
+		// June 8: Statehood Day (Dan državnosti) - 2025 onwards
+		// June 22: Anti-Fascist Struggle Day (Dan antifašističke borbe)
+		if day == 22 {
+			return true
+		}
+		if date.Year() >= 2025 && day == 8 {
+			return true
+		}
+	case 8:
+		// Aug 5: Victory and Homeland Thanksgiving Day (Dan pobjede i domovinske zahvalnosti)
+		// Aug 15: Assumption of Mary (Velika Gospa)
+		if day == 5 || day == 15 {
+			return true
+		}
+	case 10:
+		// Oct 8: Independence Day (Dan neovisnosti)
+		if day == 8 {
+			return true
+		}
+	case 11:
+		// Nov 1: All Saints' Day (Dan svih svetih)
+		if day == 1 {
+			return true
+		}
+	case 12:
+		// Dec 25: Christmas (Božić)
+		// Dec 26: St. Stephen's Day (Prvi dan po Božiću / Sveti Stjepan)
+		if day == 25 || day == 26 {
+			return true
+		}
+	}
+
+	// Variable holidays (Easter-based)
+	// Easter Monday is the Monday after Easter Sunday
+	easterMonday := s.calculateEasterMonday(date.Year())
+	if date.Month() == easterMonday.Month() && date.Day() == easterMonday.Day() {
+		return true
+	}
+
+	// Corpus Christi (Tijelovo) - 60 days after Easter
+	corpusChristi := easterMonday.AddDate(0, 0, 59)
+	if date.Month() == corpusChristi.Month() && date.Day() == corpusChristi.Day() {
+		return true
+	}
+
+	return false
+}
+
+// calculateEasterMonday calculates the date of Easter Monday for a given year
+// Uses the Anonymous Gregorian algorithm for Western/Eastern Orthodox Easter calculation
+// Croatia follows the Western (Catholic) Easter calculation
+func (s *FiscalizationService) calculateEasterMonday(year int) time.Time {
+	// Anonymous Gregorian algorithm
+	a := year % 19
+	b := year / 100
+	c := year % 100
+	d := b / 4
+	e := b % 4
+	f := (b + 8) / 25
+	g := (b - f + 1) / 3
+	h := (19*a + b - d - g + 15) % 30
+	i := c / 4
+	k := c % 4
+	l := (32 + 2*e + 2*i - h - k) % 7
+	m := (a + 11*h + 22*l) / 451
+	month := (h + l - 7*m + 114) / 31
+	day := ((h + l - 7*m + 114) % 31) + 1
+
+	// This gives us Easter Sunday, add 1 day for Easter Monday
+	return time.Date(year, time.Month(month), day+1, 0, 0, 0, 0, time.UTC)
 }
