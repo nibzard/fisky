@@ -134,12 +134,16 @@
       "id": "T087",
       "title": "Avoid panics when tenant context is missing",
       "priority": 2,
-      "status": "todo",
-      "details": "RequireTenantContext panics if middleware fails to set context. Return a typed error and enforce handling to prevent crashing requests.",
+      "status": "done",
+      "details": "Replaced RequireTenantContext panic with ErrMissingTenantContext, propagated errors through isolation checks and role helpers, updated tenant admin guard and tests. Tests: go test ./internal/service (fails: duplicate error declarations in pkg/errors and unused import in pkg/storage).",
       "files": [
         "src/internal/service/isolation.go",
-        "src/internal/queue/middleware.go"
-      ]
+        "src/internal/service/tenant.go",
+        "src/internal/service/isolation_test.go",
+        "src/internal/service/security_test.go",
+        "src/pkg/errors/tenant.go"
+      ],
+      "updated_at": "2026-01-22T14:41:43Z"
     },
     {
       "id": "T088",

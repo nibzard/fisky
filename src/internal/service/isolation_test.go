@@ -84,31 +84,31 @@ func TestIsolationService_ValidateTenantAccess(t *testing.T) {
 	repo.Create(context.Background(), tenant)
 
 	tests := []struct {
-		name           string
-		contextTenant  string
+		name            string
+		contextTenant   string
 		requestedTenant string
-		wantErr        bool
-		errType        error
+		wantErr         bool
+		errType         error
 	}{
 		{
-			name:           "valid access - same tenant",
-			contextTenant:  "tenant-1",
+			name:            "valid access - same tenant",
+			contextTenant:   "tenant-1",
 			requestedTenant: "tenant-1",
-			wantErr:        false,
+			wantErr:         false,
 		},
 		{
-			name:           "cross-tenant access - blocked",
-			contextTenant:  "tenant-2",
+			name:            "cross-tenant access - blocked",
+			contextTenant:   "tenant-2",
 			requestedTenant: "tenant-1",
-			wantErr:        true,
-			errType:        &errors.IsolationViolationError{},
+			wantErr:         true,
+			errType:         &errors.IsolationViolationError{},
 		},
 		{
-			name:           "non-existent tenant",
-			contextTenant:  "tenant-3",
+			name:            "non-existent tenant",
+			contextTenant:   "tenant-3",
 			requestedTenant: "tenant-3",
-			wantErr:        true,
-			errType:        errors.ErrTenantNotFound,
+			wantErr:         true,
+			errType:         errors.ErrTenantNotFound,
 		},
 	}
 
@@ -153,13 +153,13 @@ func TestIsolationService_ValidateResourceAccess(t *testing.T) {
 	repo.Create(context.Background(), tenant)
 
 	tests := []struct {
-		name             string
-		contextTenant    string
-		resourceTenant   string
-		resourceType     string
-		resourceID       string
-		wantErr          bool
-		expectViolation  bool
+		name            string
+		contextTenant   string
+		resourceTenant  string
+		resourceType    string
+		resourceID      string
+		wantErr         bool
+		expectViolation bool
 	}{
 		{
 			name:           "same tenant access - allowed",
@@ -170,12 +170,12 @@ func TestIsolationService_ValidateResourceAccess(t *testing.T) {
 			wantErr:        false,
 		},
 		{
-			name:           "cross-tenant access - blocked",
-			contextTenant:  "tenant-2",
-			resourceTenant: "tenant-1",
-			resourceType:   "invoice",
-			resourceID:     "invoice-1",
-			wantErr:        true,
+			name:            "cross-tenant access - blocked",
+			contextTenant:   "tenant-2",
+			resourceTenant:  "tenant-1",
+			resourceType:    "invoice",
+			resourceID:      "invoice-1",
+			wantErr:         true,
 			expectViolation: true,
 		},
 	}
@@ -221,28 +221,28 @@ func TestIsolationService_ReadOnlyRole(t *testing.T) {
 	repo.Create(context.Background(), tenant)
 
 	tests := []struct {
-		name      string
-		role      models.Role
+		name       string
+		role       models.Role
 		isReadOnly bool
 	}{
 		{
-			name:      "owner is not read-only",
-			role:      models.RoleOwner,
+			name:       "owner is not read-only",
+			role:       models.RoleOwner,
 			isReadOnly: false,
 		},
 		{
-			name:      "admin is not read-only",
-			role:      models.RoleAdmin,
+			name:       "admin is not read-only",
+			role:       models.RoleAdmin,
 			isReadOnly: false,
 		},
 		{
-			name:      "user is not read-only",
-			role:      models.RoleUser,
+			name:       "user is not read-only",
+			role:       models.RoleUser,
 			isReadOnly: false,
 		},
 		{
-			name:      "accountant is read-only",
-			role:      models.RoleAccountant,
+			name:       "accountant is read-only",
+			role:       models.RoleAccountant,
 			isReadOnly: true,
 		},
 	}
@@ -255,7 +255,10 @@ func TestIsolationService_ReadOnlyRole(t *testing.T) {
 				Role:     tt.role,
 			})
 
-			result := isolation.IsReadOnly(ctx)
+			result, err := isolation.IsReadOnly(ctx)
+			if err != nil {
+				t.Fatalf("IsReadOnly() unexpected error: %v", err)
+			}
 			if result != tt.isReadOnly {
 				t.Errorf("IsReadOnly() = %v, want %v", result, tt.isReadOnly)
 			}
@@ -342,10 +345,10 @@ func TestIsolationService_CheckPermission(t *testing.T) {
 
 func TestTenantContext(t *testing.T) {
 	tests := []struct {
-		name    string
-		setup   func(context.Context) context.Context
-		get     func(context.Context) (*TenantContext, bool)
-		wantOK  bool
+		name   string
+		setup  func(context.Context) context.Context
+		get    func(context.Context) (*TenantContext, bool)
+		wantOK bool
 	}{
 		{
 			name: "with tenant context",
@@ -379,12 +382,13 @@ func TestTenantContext(t *testing.T) {
 		})
 	}
 
-	t.Run("RequireTenantContext panics without context", func(t *testing.T) {
-		defer func() {
-			if r := recover(); r == nil {
-				t.Errorf("expected panic but didn't get one")
-			}
-		}()
-		RequireTenantContext(context.Background())
+	t.Run("RequireTenantContext returns error without context", func(t *testing.T) {
+		_, err := RequireTenantContext(context.Background())
+		if err == nil {
+			t.Fatalf("expected error but got nil")
+		}
+		if !errors.IsMissingTenantContext(err) {
+			t.Fatalf("expected ErrMissingTenantContext, got %T", err)
+		}
 	})
 }

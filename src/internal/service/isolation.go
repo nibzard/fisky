@@ -45,20 +45,23 @@ func GetTenantContext(ctx context.Context) (*TenantContext, bool) {
 	return tc, ok
 }
 
-// RequireTenantContext retrieves tenant context or panics
+// RequireTenantContext retrieves tenant context or returns an error
 // Use this for operations that must have tenant context
-func RequireTenantContext(ctx context.Context) *TenantContext {
+func RequireTenantContext(ctx context.Context) (*TenantContext, error) {
 	tc, ok := GetTenantContext(ctx)
-	if !ok {
-		panic("tenant context required but not found in request context")
+	if !ok || tc == nil {
+		return nil, errors.NewMissingTenantContextError("required for tenant isolation")
 	}
-	return tc
+	return tc, nil
 }
 
 // ValidateTenantAccess validates that the request tenant ID matches the context tenant ID
 // This is the primary defense against IDOR (Insecure Direct Object Reference) attacks
 func (s *IsolationService) ValidateTenantAccess(ctx context.Context, requestedTenantID string) error {
-	tc := RequireTenantContext(ctx)
+	tc, err := RequireTenantContext(ctx)
+	if err != nil {
+		return err
+	}
 
 	// Verify tenant is active
 	if err := s.tenantRepo.CheckActive(ctx, tc.TenantID); err != nil {
@@ -86,7 +89,10 @@ func (s *IsolationService) ValidateResourceAccess(
 	resourceType string,
 	resourceID string,
 ) error {
-	tc := RequireTenantContext(ctx)
+	tc, err := RequireTenantContext(ctx)
+	if err != nil {
+		return err
+	}
 
 	// Check for cross-tenant resource access attempt
 	if tc.TenantID != resourceTenantID {
@@ -107,7 +113,10 @@ func (s *IsolationService) CheckPermission(
 	ctx context.Context,
 	permission string,
 ) error {
-	tc := RequireTenantContext(ctx)
+	tc, err := RequireTenantContext(ctx)
+	if err != nil {
+		return err
+	}
 
 	// Get default permissions for role
 	defaultPerms := models.DefaultRolePermissions(tc.Role)
@@ -125,27 +134,40 @@ func (s *IsolationService) CheckPermission(
 }
 
 // IsReadOnly checks if the user has read-only access (accountant role)
-func (s *IsolationService) IsReadOnly(ctx context.Context) bool {
-	tc := RequireTenantContext(ctx)
-	return tc.Role == models.RoleAccountant
+func (s *IsolationService) IsReadOnly(ctx context.Context) (bool, error) {
+	tc, err := RequireTenantContext(ctx)
+	if err != nil {
+		return false, err
+	}
+	return tc.Role == models.RoleAccountant, nil
 }
 
 // RequireWriteAccess ensures the user can perform write operations
 func (s *IsolationService) RequireWriteAccess(ctx context.Context) error {
-	if s.IsReadOnly(ctx) {
+	isReadOnly, err := s.IsReadOnly(ctx)
+	if err != nil {
+		return err
+	}
+	if isReadOnly {
 		return errors.ErrReadOnlyRole
 	}
 	return nil
 }
 
 // IsOwner checks if the user is an owner
-func (s *IsolationService) IsOwner(ctx context.Context) bool {
-	tc := RequireTenantContext(ctx)
-	return tc.Role == models.RoleOwner
+func (s *IsolationService) IsOwner(ctx context.Context) (bool, error) {
+	tc, err := RequireTenantContext(ctx)
+	if err != nil {
+		return false, err
+	}
+	return tc.Role == models.RoleOwner, nil
 }
 
 // IsAdmin checks if the user is an admin or owner
-func (s *IsolationService) IsAdmin(ctx context.Context) bool {
-	tc := RequireTenantContext(ctx)
-	return tc.Role == models.RoleOwner || tc.Role == models.RoleAdmin
+func (s *IsolationService) IsAdmin(ctx context.Context) (bool, error) {
+	tc, err := RequireTenantContext(ctx)
+	if err != nil {
+		return false, err
+	}
+	return tc.Role == models.RoleOwner || tc.Role == models.RoleAdmin, nil
 }

@@ -23,9 +23,9 @@ type TenantFilter = interface{} // Using alias to avoid duplication; in real cod
 
 // TenantService handles tenant-related business logic with isolation enforcement
 type TenantService struct {
-	tenantRepo      TenantRepository
-	isolation       *IsolationService
-	auditLogger     AuditLogger
+	tenantRepo  TenantRepository
+	isolation   *IsolationService
+	auditLogger AuditLogger
 }
 
 // NewTenantService creates a new tenant service
@@ -66,9 +66,9 @@ func (s *TenantService) Create(ctx context.Context, tenant *models.Tenant, creat
 
 	// Log audit event
 	if err := s.auditLogger.Log(ctx, &models.AuditLog{
-		ActorID:   creatorID,
-		TenantID:  tenant.ID,
-		Action:    models.AuditActionTenantCreated,
+		ActorID:    creatorID,
+		TenantID:   tenant.ID,
+		Action:     models.AuditActionTenantCreated,
 		TargetType: "tenant",
 		TargetID:   tenant.ID,
 		Success:    true,
@@ -145,7 +145,11 @@ func (s *TenantService) Update(
 // Delete soft-deletes a tenant (admin only operation)
 func (s *TenantService) Delete(ctx context.Context, tenantID string, actorID string) error {
 	// Must be owner/admin
-	if !s.isolation.IsAdmin(ctx) {
+	isAdmin, err := s.isolation.IsAdmin(ctx)
+	if err != nil {
+		return err
+	}
+	if !isAdmin {
 		return apperrors.ErrForbidden
 	}
 

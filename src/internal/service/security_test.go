@@ -40,13 +40,13 @@ func TestSecurity_IDORInvoiceAccess(t *testing.T) {
 
 	// Simulate resources belonging to different tenants
 	testCases := []struct {
-		name            string
-		contextTenant   string
-		resourceTenant  string
-		resourceType    string
-		resourceID      string
-		shouldBlock     bool
-		expectedError   error
+		name           string
+		contextTenant  string
+		resourceTenant string
+		resourceType   string
+		resourceID     string
+		shouldBlock    bool
+		expectedError  error
 	}{
 		{
 			name:           "user from tenant A cannot access tenant B invoice",
@@ -399,12 +399,16 @@ func TestSecurity_AccountantCrossTenantAccess(t *testing.T) {
 		})
 
 		// Should be read-only
-		if !isolation.IsReadOnly(ctx) {
+		isReadOnly, err := isolation.IsReadOnly(ctx)
+		if err != nil {
+			t.Fatalf("IsReadOnly() unexpected error: %v", err)
+		}
+		if !isReadOnly {
 			t.Error("accountant should be read-only")
 		}
 
 		// Should not have write access
-		err := isolation.RequireWriteAccess(ctx)
+		err = isolation.RequireWriteAccess(ctx)
 		if err != errors.ErrReadOnlyRole {
 			t.Errorf("expected ErrReadOnlyRole, got: %v", err)
 		}
@@ -519,15 +523,15 @@ func TestSecurity_TenantContextIsolation(t *testing.T) {
 		}
 	})
 
-	t.Run("missing context causes panic on RequireTenantContext", func(t *testing.T) {
-		defer func() {
-			if r := recover(); r == nil {
-				t.Error("expected panic when context is missing")
-			}
-		}()
-
+	t.Run("missing context returns error from RequireTenantContext", func(t *testing.T) {
 		ctx := context.Background()
-		_ = isolation.ValidateTenantAccess(ctx, "tenant-1")
+		err := isolation.ValidateTenantAccess(ctx, "tenant-1")
+		if err == nil {
+			t.Fatal("expected error when context is missing")
+		}
+		if !errors.IsMissingTenantContext(err) {
+			t.Fatalf("expected ErrMissingTenantContext, got %T", err)
+		}
 	})
 }
 
@@ -603,7 +607,7 @@ func TestSecurity_BulkOperationsIsolation(t *testing.T) {
 
 		// Simulate bulk resource IDs from different tenants
 		resourceIDs := []struct {
-			tenantID  string
+			tenantID   string
 			resourceID string
 		}{
 			{"tenant-1", "inv-1"},
@@ -715,7 +719,11 @@ func TestSecurity_EscalationPrevention(t *testing.T) {
 		})
 
 		// User should not be able to perform owner-only actions
-		if isolation.IsOwner(ctx) {
+		isOwner, err := isolation.IsOwner(ctx)
+		if err != nil {
+			t.Fatalf("IsOwner() unexpected error: %v", err)
+		}
+		if isOwner {
 			t.Error("user should not be able to escalate to owner")
 		}
 	})
@@ -727,7 +735,11 @@ func TestSecurity_EscalationPrevention(t *testing.T) {
 			Role:     models.RoleAdmin,
 		})
 
-		if isolation.IsOwner(ctx) {
+		isOwner, err := isolation.IsOwner(ctx)
+		if err != nil {
+			t.Fatalf("IsOwner() unexpected error: %v", err)
+		}
+		if isOwner {
 			t.Error("admin should not be considered owner")
 		}
 	})
@@ -739,11 +751,15 @@ func TestSecurity_EscalationPrevention(t *testing.T) {
 			Role:     models.RoleAccountant,
 		})
 
-		if !isolation.IsReadOnly(ctx) {
+		isReadOnly, err := isolation.IsReadOnly(ctx)
+		if err != nil {
+			t.Fatalf("IsReadOnly() unexpected error: %v", err)
+		}
+		if !isReadOnly {
 			t.Error("accountant should remain read-only")
 		}
 
-		err := isolation.RequireWriteAccess(ctx)
+		err = isolation.RequireWriteAccess(ctx)
 		if err == nil {
 			t.Error("accountant should not gain write access")
 		}
