@@ -1095,25 +1095,25 @@
       "status": "done",
       "details": "B2G code imports non-existent internal/models/b2g, defines duplicate B2GService/NewB2GService and conflicting AuditService/ArtifactService types, and uses placeholder checksum logic with unused imports. Consolidate definitions, use models package, implement SHA-256 checksum helper, and update tests.",
       "files": [
+        "src/internal/models/audit.go",
+        "src/internal/repo/b2g.go",
         "src/internal/service/b2g.go",
         "src/internal/service/b2g_test.go",
-        "src/internal/repo/b2g.go",
-        "src/pkg/fina/client.go",
-        "src/internal/models/audit.go"
+        "src/pkg/fina/client.go"
       ],
-      "updated_at": "2026-01-21T10:46:40Z"
+      "updated_at": "2026-01-21T10:48:00Z"
     },
     {
       "id": "T078",
       "title": "Fix model compile errors in inbound/invoice",
       "priority": 1,
-      "status": "todo",
+      "status": "done",
       "details": "TransitionInboundStatus uses return.Errorf without fmt import, and BankAccount is defined twice (invoice.go and bank.go). Use fmt.Errorf and consolidate the bank account type.",
       "files": [
         "src/internal/models/inbound.go",
-        "src/internal/models/invoice.go",
-        "src/internal/models/bank.go"
-      ]
+        "src/internal/models/invoice.go"
+      ],
+      "updated_at": "2026-01-22T12:02:45Z"
     },
     {
       "id": "T079",
