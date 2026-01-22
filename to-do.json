@@ -209,24 +209,26 @@
       "status": "done",
       "details": "Removed duplicate error identifiers in pkg/errors and aligned repo/tests to use typed errors.\\n\\nTests: go test ./pkg/errors (fails: undefined NewBusinessError/New in pkg/errors/audit.go/bank.go).",
       "files": [
-        "src/pkg/errors/invoice.go",
-        "src/pkg/errors/catalog.go",
-        "src/pkg/errors/tenant.go",
         "src/internal/repo/user.go",
         "src/internal/service/payment_matching_test.go",
+        "src/pkg/errors/catalog.go",
+        "src/pkg/errors/invoice.go",
+        "src/pkg/errors/tenant.go",
         "to-do.json"
       ],
-      "updated_at": "2026-01-22T15:27:30Z"
+      "updated_at": "2026-01-22T15:28:03Z"
     },
     {
       "id": "T093",
       "title": "Remove unused models import in storage backend",
       "priority": 2,
-      "status": "todo",
-      "details": "src/pkg/storage/storage.go imports internal/models but does not use it, failing go test. Remove or use it intentionally.",
+      "status": "done",
+      "details": "Removed unused internal/models import from storage.go. The import was not used anywhere in the file.",
       "files": [
-        "src/pkg/storage/storage.go"
-      ]
+        "src/pkg/storage/storage.go",
+        "to-do.json"
+      ],
+      "updated_at": 1769095704.912266
     },
     {
       "id": "T094",

@@ -8,8 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
-
-	"fisky/src/internal/models"
 )
 
 var (
