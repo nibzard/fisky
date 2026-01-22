@@ -314,7 +314,6 @@ func (t *Tracer) TraceOperation(ctx context.Context, name string, fn func(contex
 
 // TraceOperationWithResult executes a function within a span, records it, and returns the result
 func TraceOperationWithResult[T any](ctx context.Context, tracer *Tracer, name string, fn func(context.Context) (T, error)) (T, error) {
-	var zero T
 	span, ctx := tracer.StartSpan(ctx, name)
 	defer func() {
 		span.End()

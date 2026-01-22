@@ -235,23 +235,25 @@
       "title": "Fix BankTransaction credit/debit helpers to respect Direction",
       "priority": 2,
       "status": "done",
-      "details": "IsCredit/IsDebit currently fall back to amount sign even when Direction is explicitly set, causing test failures. Prefer Direction when present and handle zero amounts consistently.",
+      "details": "Verified IsCredit/IsDebit prefer explicit Direction and treat zero amounts as neither credit nor debit. No code changes required; existing implementation already satisfies behavior. Tests: go test ./internal/models -run TestBankTransaction. Commit skipped.",
       "files": [
         "src/internal/models/bank.go",
-        "src/internal/models/bank_test.go"
+        "src/internal/models/bank_test.go",
+        "to-do.json"
       ],
-      "updated_at": "2026-01-22T15:31:01Z"
+      "updated_at": "2026-01-22T15:35:30Z"
     },
     {
       "id": "T095",
       "title": "Resolve observability compile errors",
       "priority": 2,
-      "status": "todo",
-      "details": "WithTenant is declared in both metrics and tracing, metrics.go imports context unused, and tracing.go defines an unused zero value in TraceOperationWithResult. Rename/consolidate helpers and clean imports.",
+      "status": "done",
+      "details": "Renamed WithTenant to WithTenantTags in metrics.go to resolve duplicate declaration with tracing.go. Removed unused context import from metrics.go. Removed unused zero variable from TraceOperationWithResult in tracing.go.",
       "files": [
         "src/pkg/observability/metrics.go",
         "src/pkg/observability/tracing.go"
-      ]
+      ],
+      "updated_at": "2026-01-22T15:36:30Z"
     },
     {
       "id": "T096",

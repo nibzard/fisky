@@ -1,7 +1,6 @@
 package observability
 
 import (
-	"context"
 	"sync"
 	"time"
 )
@@ -384,8 +383,8 @@ func NewMetricTags(pairs ...string) map[string]string {
 	return tags
 }
 
-// WithTenant adds tenant_id tag
-func WithTenant(tenantID string) map[string]string {
+// WithTenantTags adds tenant_id tag to metric tags
+func WithTenantTags(tenantID string) map[string]string {
 	return NewMetricTags("tenant_id", tenantID)
 }
 
