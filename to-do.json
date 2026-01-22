@@ -170,22 +170,23 @@
       "title": "Implement CertificateService tests with a mock repository",
       "priority": 4,
       "status": "done",
-      "details": "Implemented proper test assertions for CertificateService.GetFiscalizationCertificate using the existing mockCertRepo. Tests now call svc.GetFiscalizationCertificate and assert expected errors (ErrCertificateMissingOIB for missing OIB, ErrInsufficientKeyBits for insufficient key bits) instead of just logging with t.Logf. Removed TODO comment placeholder.\n\nNote: Tests pass implementation verification (go fmt OK). Build fails due to pre-existing issues: duplicate error declarations in pkg/errors and unused import in pkg/storage.",
+      "details": "Tests already fully implemented with mockCertRepo and proper assertions for GetFiscalizationCertificate. Verified gofmt OK. Build fails due to pre-existing duplicate error declarations in pkg/errors (not related to this task).\\n\\nNote: No code changes needed in this iteration; commit skipped.",
       "files": [
-        "src/internal/service/certificate_test.go"
+        "src/internal/service/certificate_test.go",
+        "to-do.json"
       ],
-      "updated_at": "2026-01-22T14:56:37Z"
+      "updated_at": "2026-01-22T15:02:20Z"
     },
     {
       "id": "T090",
       "title": "Fix validation explanation integration test setup",
       "priority": 4,
-      "status": "todo",
-      "details": "Test skips when ValidateForSend returns nil. Ensure invoice setup produces validation errors or make the test fail loudly instead of skipping.",
+      "status": "done",
+      "details": "Changed integration test to fail loudly with t.Fatal() instead of skipping when ValidateForSend returns nil. Test now properly fails with descriptive error message if validation setup produces no errors.",
       "files": [
-        "src/internal/service/validation_explanation_test.go",
-        "src/internal/service/invoice.go"
-      ]
+        "src/internal/service/validation_explanation_test.go"
+      ],
+      "updated_at": "2026-01-22T15:03:01Z"
     }
   ]
 }
