@@ -5,8 +5,10 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -693,12 +695,10 @@ func (s *Server) SetBaseURL(baseURL string) {
 	s.config.BaseURL = baseURL
 }
 
-// Helper function for JSON decoding (avoiding encoding/json dependency in minimal implementation)
-type jsonDecoder struct{ r *jsonReader }
-func jsonNewDecoder(r interface{}) *jsonDecoder { return &jsonDecoder{&jsonReader{r: r}} }
-func (d *jsonDecoder) Decode(v interface{}) error { return fmt.Errorf("JSON parsing not implemented") }
-
-type jsonReader struct{ r interface{} }
+// jsonNewDecoder creates a new JSON decoder for the given io.Reader
+func jsonNewDecoder(r io.Reader) *json.Decoder {
+	return json.NewDecoder(r)
+}
 
 // BuildParticipantIdentifier constructs a participant identifier string
 // from an OIB using the ISO6523 scheme (shared with client).
