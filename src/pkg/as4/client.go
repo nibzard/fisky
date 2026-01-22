@@ -673,11 +673,17 @@ func (c *Client) buildAS4Message(req *SendRequest, messageID string) (io.Reader,
 	soapEnvelope := c.buildSOAPEnvelope(req, messageID)
 
 	// Write SOAP part
-	headers := make(map[string]string)
-	headers["Content-Type"] = "application/soap+xml; charset=utf-8"
-	headers["Content-ID"] = fmt.Sprintf("<%s@soap-part>", messageID)
+	soapHeaders := map[string]string{
+		"Content-Type": "application/soap+xml; charset=utf-8",
+		"Content-ID":   fmt.Sprintf("<%s@soap-part>", messageID),
+	}
 
-	if err := writer.WriteField("soap", string(soapEnvelope)); err != nil {
+	soapPart, err := writer.CreatePart(soapHeaders)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create SOAP part: %w", err)
+	}
+
+	if _, err := soapPart.Write(soapEnvelope); err != nil {
 		return nil, fmt.Errorf("failed to write SOAP part: %w", err)
 	}
 

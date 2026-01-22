@@ -64,7 +64,7 @@
         "src/internal/compliance/evidence/service/evidence_test.go",
         "to-do.json"
       ],
-      "updated_at": "2026-01-22T18:30:00Z"
+      "updated_at": "2026-01-22T18:22:32Z"
     },
     {
       "id": "T064",
@@ -81,11 +81,13 @@
       "id": "T065",
       "title": "Use or remove unused SOAP headers in AS4 MIME builder",
       "priority": 2,
-      "status": "todo",
+      "status": "done",
       "details": "as4/client.go declares a headers map in buildAS4Message but never uses it, which will trigger a compile error once pkg/errors is fixed. Either apply the headers via CreatePart or drop the unused map.",
       "files": [
-        "src/pkg/as4/client.go"
-      ]
+        "src/pkg/as4/client.go",
+        "to-do.json"
+      ],
+      "updated_at": "2026-01-22T18:23:01Z"
     }
   ]
 }
