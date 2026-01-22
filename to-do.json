@@ -84,10 +84,9 @@
       "status": "done",
       "details": "as4/client.go declares a headers map in buildAS4Message but never uses it, which will trigger a compile error once pkg/errors is fixed. Either apply the headers via CreatePart or drop the unused map.",
       "files": [
-        "src/pkg/as4/client.go",
-        "to-do.json"
+        "src/pkg/as4/client.go"
       ],
-      "updated_at": "2026-01-22T18:23:01Z"
+      "updated_at": "2026-01-22T18:24:21Z"
     }
   ]
 }
