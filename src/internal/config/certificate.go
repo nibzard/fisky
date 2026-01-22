@@ -1,6 +1,9 @@
 package config
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 // CertificateConfig contains configuration for certificate management
 type CertificateConfig struct {
@@ -106,4 +109,74 @@ func (c *CertificateConfig) IsExpiryWarning(timeUntilExpiry time.Duration) bool 
 // ShouldRotate returns true if cert should be rotated
 func (c *CertificateConfig) ShouldRotate(timeUntilExpiry time.Duration) bool {
 	return c.RotationEnabled && timeUntilExpiry <= c.GetRotationThreshold()
+}
+
+// Validate validates the certificate configuration.
+func (c *CertificateConfig) Validate() error {
+	// Validate storage type - only filesystem is currently supported
+	supportedTypes := []string{"filesystem"}
+	supported := false
+	for _, t := range supportedTypes {
+		if c.StorageType == t {
+			supported = true
+			break
+		}
+	}
+	if !supported {
+		return fmt.Errorf("certificate storage type '%s' is not supported (supported types: %v)", c.StorageType, supportedTypes)
+	}
+
+	// Validate filesystem-specific settings when filesystem storage is selected
+	if c.StorageType == "filesystem" {
+		if c.CertDirectory == "" {
+			return fmt.Errorf("certificate_directory must be set when storage_type is 'filesystem'")
+		}
+		if c.KeyDirectory == "" {
+			return fmt.Errorf("private_key_directory must be set when storage_type is 'filesystem'")
+		}
+	}
+
+	// Validate key size settings
+	if c.MinKeyBits < 1024 {
+		return fmt.Errorf("min_key_bits must be at least 1024")
+	}
+
+	if len(c.AllowedKeyTypes) == 0 {
+		return fmt.Errorf("allowed_key_types must be specified")
+	}
+
+	// Validate lifetime
+	if c.MaxCertLifetime <= 0 {
+		return fmt.Errorf("max_cert_lifetime must be positive")
+	}
+
+	// Validate expiry settings
+	if c.ExpiryWarningDays <= 0 {
+		return fmt.Errorf("expiry_warning_days must be positive")
+	}
+
+	if c.ExpiryCriticalDays <= 0 {
+		return fmt.Errorf("expiry_critical_days must be positive")
+	}
+
+	if c.ExpiryCriticalDays >= c.ExpiryWarningDays {
+		return fmt.Errorf("expiry_critical_days must be less than expiry_warning_days")
+	}
+
+	// Validate check hour
+	if c.ExpiryCheckHour < 0 || c.ExpiryCheckHour > 23 {
+		return fmt.Errorf("expiry_check_hour must be between 0 and 23")
+	}
+
+	// Validate rotation settings
+	if c.RotationEnabled {
+		if c.RotationAdvanceDays <= 0 {
+			return fmt.Errorf("rotation_advance_days must be positive when rotation is enabled")
+		}
+		if c.RotationGracePeriod <= 0 {
+			return fmt.Errorf("rotation_grace_period must be positive when rotation is enabled")
+		}
+	}
+
+	return nil
 }

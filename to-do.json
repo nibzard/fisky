@@ -113,11 +113,16 @@
       "id": "T085",
       "title": "Implement non-filesystem certificate/key loading",
       "priority": 3,
-      "status": "todo",
-      "details": "LoadCertificatePEM/LoadPrivateKey return not implemented for HSM/KMS/Vault. Implement loaders or explicitly block unsupported storage types at config validation.",
+      "status": "done",
+      "details": "Added ErrCertificateStorageNotSupported error. Updated LoadCertificatePEM and LoadPrivateKey to return this error for HSM/KMS/Vault storage instead of \"not yet implemented\". Added Validate() method to CertificateConfig that explicitly blocks unsupported storage types at config validation. Added comprehensive test coverage.",
       "files": [
-        "src/internal/service/certificate.go"
-      ]
+        "src/internal/config/certificate.go",
+        "src/internal/config/certificate_test.go",
+        "src/internal/service/certificate.go",
+        "src/internal/service/certificate_test.go",
+        "src/pkg/errors/certificate.go"
+      ],
+      "updated_at": "2026-01-22T14:49:09Z"
     },
     {
       "id": "T086",
@@ -126,9 +131,10 @@
       "status": "done",
       "details": "Implemented Croatian holiday calendar for fiscalization deadlines. Added isCroatianHoliday function covering all 14 national holidays (8 fixed + 2 variable Easter-based + 4 year-dependent). Fixed holidays: Jan 1 (New Year), Jan 6 (Epiphany), May 1 (Labour Day), May 30/Jun 8 (Statehood Day - date varies by constitutional amendment), Jun 22 (Anti-Fascist Struggle Day), Aug 5 (Victory Day), Aug 15 (Assumption), Oct 8 (Independence Day), Nov 1 (All Saints), Dec 25-26 (Christmas). Variable holidays: Easter Monday (calculated via Anonymous Gregorian algorithm) and Corpus Christi (60 days post-Easter). Added comprehensive tests covering all holiday types, Statehood Day transition (2024→2025), Easter calculation verification, and working day calculation with holiday skip.",
       "files": [
-        "src/internal/service/fiscalization.go"
+        "src/internal/service/fiscalization.go",
+        "to-do.json"
       ],
-      "updated_at": "2026-01-22T14:28:28Z"
+      "updated_at": "2026-01-22T14:29:33Z"
     },
     {
       "id": "T087",
@@ -138,12 +144,13 @@
       "details": "Replaced RequireTenantContext panic with ErrMissingTenantContext, propagated errors through isolation checks and role helpers, updated tenant admin guard and tests. Tests: go test ./internal/service (fails: duplicate error declarations in pkg/errors and unused import in pkg/storage).",
       "files": [
         "src/internal/service/isolation.go",
-        "src/internal/service/tenant.go",
         "src/internal/service/isolation_test.go",
         "src/internal/service/security_test.go",
-        "src/pkg/errors/tenant.go"
+        "src/internal/service/tenant.go",
+        "src/pkg/errors/tenant.go",
+        "to-do.json"
       ],
-      "updated_at": "2026-01-22T14:41:43Z"
+      "updated_at": "2026-01-22T14:45:49Z"
     },
     {
       "id": "T088",

@@ -241,3 +241,18 @@ func (e *ErrCertificateUsageNotPermitted) Is(target error) bool {
 	_, ok := target.(*ErrCertificateUsageNotPermitted)
 	return ok
 }
+
+// ErrCertificateStorageNotSupported is returned when attempting to use an unsupported certificate storage backend
+type ErrCertificateStorageNotSupported struct {
+	StorageType string
+	Supported   []string
+}
+
+func (e *ErrCertificateStorageNotSupported) Error() string {
+	return fmt.Sprintf("certificate storage type '%s' is not supported (supported: %v)", e.StorageType, e.Supported)
+}
+
+func (e *ErrCertificateStorageNotSupported) Is(target error) bool {
+	_, ok := target.(*ErrCertificateStorageNotSupported)
+	return ok
+}

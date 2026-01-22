@@ -555,3 +555,125 @@ func TestCertificateService_GetCertificate_StatusHandling(t *testing.T) {
 		})
 	}
 }
+
+// TestCertificateService_LoadCertificatePEM_UnsupportedStorage tests that HSM/KMS/Vault storage returns appropriate error
+func TestCertificateService_LoadCertificatePEM_UnsupportedStorage(t *testing.T) {
+	now := time.Now()
+
+	tests := []struct {
+		name        string
+		storageType models.CertificateStorageType
+		expectError error
+	}{
+		{
+			name:        "hsm storage not supported",
+			storageType: models.CertificateStorageHSM,
+			expectError: &errors.ErrCertificateStorageNotSupported{},
+		},
+		{
+			name:        "kms storage not supported",
+			storageType: models.CertificateStorageKMS,
+			expectError: &errors.ErrCertificateStorageNotSupported{},
+		},
+		{
+			name:        "vault storage not supported",
+			storageType: models.CertificateStorageVault,
+			expectError: &errors.ErrCertificateStorageNotSupported{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &mockCertRepo{}
+			auditSvc := &mockAuditSvc{}
+			logger := logging.NewNoOpLogger()
+			cfg := config.DefaultCertificateConfig()
+
+			svc := NewCertificateService(repo, auditSvc, cfg, logger)
+
+			cert := &models.Certificate{
+				ID:          "cert-1",
+				TenantID:    "tenant-1",
+				Status:      models.CertificateStatusActive,
+				StorageType: tt.storageType,
+				StoragePath: "/fake/path",
+				KeyStorage:  "/fake/key",
+				NotBefore:   now.Add(-24 * time.Hour),
+				NotAfter:    now.Add(365 * 24 * time.Hour),
+			}
+
+			ctx := context.Background()
+			_, err := svc.LoadCertificatePEM(ctx, cert)
+
+			if err == nil {
+				t.Errorf("expected error for storage type %s, got nil", tt.storageType)
+				return
+			}
+
+			if _, ok := err.(*errors.ErrCertificateStorageNotSupported); !ok {
+				t.Errorf("expected ErrCertificateStorageNotSupported, got %T", err)
+			}
+		})
+	}
+}
+
+// TestCertificateService_LoadPrivateKey_UnsupportedStorage tests that HSM/KMS/Vault storage returns appropriate error
+func TestCertificateService_LoadPrivateKey_UnsupportedStorage(t *testing.T) {
+	now := time.Now()
+
+	tests := []struct {
+		name        string
+		storageType models.CertificateStorageType
+		expectError error
+	}{
+		{
+			name:        "hsm storage not supported",
+			storageType: models.CertificateStorageHSM,
+			expectError: &errors.ErrCertificateStorageNotSupported{},
+		},
+		{
+			name:        "kms storage not supported",
+			storageType: models.CertificateStorageKMS,
+			expectError: &errors.ErrCertificateStorageNotSupported{},
+		},
+		{
+			name:        "vault storage not supported",
+			storageType: models.CertificateStorageVault,
+			expectError: &errors.ErrCertificateStorageNotSupported{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &mockCertRepo{}
+			auditSvc := &mockAuditSvc{}
+			logger := logging.NewNoOpLogger()
+			cfg := config.DefaultCertificateConfig()
+
+			svc := NewCertificateService(repo, auditSvc, cfg, logger)
+
+			cert := &models.Certificate{
+				ID:          "cert-1",
+				TenantID:    "tenant-1",
+				Status:      models.CertificateStatusActive,
+				StorageType: tt.storageType,
+				StoragePath: "/fake/path",
+				KeyStorage:  "/fake/key",
+				NotBefore:   now.Add(-24 * time.Hour),
+				NotAfter:    now.Add(365 * 24 * time.Hour),
+			}
+
+			ctx := context.Background()
+			_, err := svc.LoadPrivateKey(ctx, cert)
+
+			if err == nil {
+				t.Errorf("expected error for storage type %s, got nil", tt.storageType)
+				return
+			}
+
+			if _, ok := err.(*errors.ErrCertificateStorageNotSupported); !ok {
+				t.Errorf("expected ErrCertificateStorageNotSupported, got %T", err)
+			}
+		})
+	}
+}

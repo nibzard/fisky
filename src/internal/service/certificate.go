@@ -156,15 +156,15 @@ func (s *CertificateService) GetFiscalizationCertificate(ctx context.Context, te
 
 // LoadCertificatePEM loads the PEM-encoded certificate from storage
 func (s *CertificateService) LoadCertificatePEM(ctx context.Context, cert *models.Certificate) ([]byte, error) {
+	// Validate storage type is supported before attempting load
 	switch cert.StorageType {
 	case models.CertificateStorageFilesystem:
 		return s.loadFromFilesystem(cert.StoragePath)
 	case models.CertificateStorageHSM, models.CertificateStorageKMS, models.CertificateStorageVault:
-		// TODO: Implement HSM/KMS/Vault loading
-		return nil, &errors.ErrCertificateStorageFailed{
-			Operation:   "load",
+		// HSM/KMS/Vault storage is not yet supported
+		return nil, &errors.ErrCertificateStorageNotSupported{
 			StorageType: string(cert.StorageType),
-			Reason:      "not yet implemented",
+			Supported:   []string{"filesystem"},
 		}
 	default:
 		return nil, &errors.ErrCertificateStorageFailed{
@@ -177,15 +177,15 @@ func (s *CertificateService) LoadCertificatePEM(ctx context.Context, cert *model
 
 // LoadPrivateKey loads the private key associated with a certificate
 func (s *CertificateService) LoadPrivateKey(ctx context.Context, cert *models.Certificate) (crypto.PrivateKey, error) {
+	// Validate storage type is supported before attempting load
 	switch cert.StorageType {
 	case models.CertificateStorageFilesystem:
 		return s.loadKeyFromFilesystem(cert.KeyStorage)
 	case models.CertificateStorageHSM, models.CertificateStorageKMS, models.CertificateStorageVault:
-		// TODO: Implement HSM/KMS/Vault loading
-		return nil, &errors.ErrCertificateStorageFailed{
-			Operation:   "load_key",
+		// HSM/KMS/Vault storage is not yet supported
+		return nil, &errors.ErrCertificateStorageNotSupported{
 			StorageType: string(cert.StorageType),
-			Reason:      "not yet implemented",
+			Supported:   []string{"filesystem"},
 		}
 	default:
 		return nil, &errors.ErrCertificateStorageFailed{
