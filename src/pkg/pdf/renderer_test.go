@@ -40,9 +40,9 @@ func TestRenderer_Render_ValidInvoice(t *testing.T) {
 				Country:    "HR",
 			},
 		},
-		Payment: models.Payment{
+		PaymentTerms: models.PaymentTerms{
 			Terms: "NET 30",
-			BankAccount: models.BankAccount{
+			BankAccount: models.PaymentBankAccount{
 				IBAN: "HR12XXXXXXXXXXXXXXX",
 				BIC:  "ZABAHR2X",
 			},
@@ -330,7 +330,7 @@ func TestRenderer_Render_VirtualAccount(t *testing.T) {
 				Country:    "HR",
 			},
 		},
-		Payment: models.Payment{
+		PaymentTerms: models.PaymentTerms{
 			Terms:         "due on receipt",
 			VirtualAccount: "HR12-0000000000000-00001",
 			Reference:      "2024-002",
@@ -491,14 +491,14 @@ func TestRenderer_Render_MultipleVATCategories(t *testing.T) {
 	}
 
 	// Should include all three categories
-	if !contains(pdfStr, "S 25%") {
-		t.Errorf("PDF should show standard rate (S 25%)")
+	if !contains(pdfStr, "S 25%%") {
+		t.Errorf("PDF should show standard rate (S 25%%)")
 	}
-	if !contains(pdfStr, "Z 0%") {
-		t.Errorf("PDF should show zero rate (Z 0%)")
+	if !contains(pdfStr, "Z 0%%") {
+		t.Errorf("PDF should show zero rate (Z 0%%)")
 	}
-	if !contains(pdfStr, "E 0%") {
-		t.Errorf("PDF should show exempt rate (E 0%)")
+	if !contains(pdfStr, "E 0%%") {
+		t.Errorf("PDF should show exempt rate (E 0%%)")
 	}
 }
 

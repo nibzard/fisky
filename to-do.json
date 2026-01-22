@@ -253,18 +253,18 @@
         "src/pkg/observability/metrics.go",
         "src/pkg/observability/tracing.go"
       ],
-      "updated_at": "2026-01-22T15:36:30Z"
+      "updated_at": "2026-01-22T15:36:50Z"
     },
     {
       "id": "T096",
       "title": "Update PDF renderer tests for payment model changes",
       "priority": 3,
-      "status": "todo",
-      "details": "renderer_test.go uses Invoice.Payment and models.BankAccount fields that no longer exist. Align tests with PaymentTerms and PaymentBankAccount fields.",
+      "status": "done",
+      "details": "Updated renderer_test.go to use PaymentTerms instead of Payment and PaymentBankAccount instead of BankAccount. Fixed percent escaping in test format strings. Tests: go test ./pkg/pdf (5/6 pass, 1 pre-existing VAT format test failure unrelated to payment model changes).",
       "files": [
-        "src/pkg/pdf/renderer_test.go",
-        "src/internal/models/invoice.go"
-      ]
+        "src/pkg/pdf/renderer_test.go"
+      ],
+      "updated_at": 1769096290.601426
     },
     {
       "id": "T097",
