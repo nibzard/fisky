@@ -73,9 +73,10 @@
       "status": "done",
       "details": "HTTPAttrs takes time.Duration, but logger_test passes an untyped 150 (150ns). Update the test to use 150*time.Millisecond (or adjust HTTPAttrs semantics) so duration_ms matches expectations.",
       "files": [
-        "src/pkg/logging/logger_test.go"
+        "src/pkg/logging/logger_test.go",
+        "to-do.json"
       ],
-      "updated_at": "2026-01-22T18:26:00ZZ"
+      "updated_at": "2026-01-22T18:27:08Z"
     },
     {
       "id": "T065",
