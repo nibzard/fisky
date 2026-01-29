@@ -47,7 +47,7 @@ type CertificateMonitorService struct {
 	alertRepo   certificateAlertRepository
 	auditLogger AuditLogger
 	config      *config.CertificateConfig
-	logger      *logging.Logger
+	logger      *logging.BaseLogger
 	thresholds  []AlertThreshold
 }
 
@@ -57,7 +57,7 @@ func NewCertificateMonitorService(
 	alertRepo certificateAlertRepository,
 	auditLogger AuditLogger,
 	cfg *config.CertificateConfig,
-	logger *logging.Logger,
+	logger *logging.BaseLogger,
 ) *CertificateMonitorService {
 	return &CertificateMonitorService{
 		certRepo:    certRepo,
@@ -71,8 +71,9 @@ func NewCertificateMonitorService(
 
 // RunExpiryCheck performs a scheduled certificate expiry check and generates alerts
 func (s *CertificateMonitorService) RunExpiryCheck(ctx context.Context) (*ExpiryCheckResult, error) {
-	s.logger.Info("Starting certificate expiry check",
-		"check_time", time.Now().Format(time.RFC3339))
+	s.logger.Info(ctx, "Starting certificate expiry check", map[string]interface{}{
+		"check_time": time.Now().Format(time.RFC3339),
+	})
 
 	result := &ExpiryCheckResult{
 		CheckedAt:     time.Now(),
@@ -91,10 +92,11 @@ func (s *CertificateMonitorService) RunExpiryCheck(ctx context.Context) (*Expiry
 	for _, cert := range allCerts {
 		certAlerts, err := s.checkCertificate(ctx, cert)
 		if err != nil {
-			s.logger.Error("Failed to check certificate",
-				"certificate_id", cert.ID,
-				"tenant_id", cert.TenantID,
-				"error", err)
+			s.logger.Error(ctx, "Failed to check certificate", map[string]interface{}{
+				"certificate_id": cert.ID,
+				"tenant_id":      cert.TenantID,
+				"error":          err.Error(),
+			})
 			result.Errors = append(result.Errors, err.Error())
 			continue
 		}
@@ -104,9 +106,10 @@ func (s *CertificateMonitorService) RunExpiryCheck(ctx context.Context) (*Expiry
 			if err != nil || existingAlert == nil {
 				// Create new alert
 				if err := s.alertRepo.Create(ctx, alert); err != nil {
-					s.logger.Error("Failed to create alert",
-						"certificate_id", cert.ID,
-						"error", err)
+					s.logger.Error(ctx, "Failed to create alert", map[string]interface{}{
+						"certificate_id": cert.ID,
+						"error":          err.Error(),
+					})
 					result.Errors = append(result.Errors, err.Error())
 				} else {
 					result.AlertsCreated = append(result.AlertsCreated, alert.ID)
@@ -118,9 +121,10 @@ func (s *CertificateMonitorService) RunExpiryCheck(ctx context.Context) (*Expiry
 					alert.ID = existingAlert.ID
 					alert.CreatedAt = existingAlert.CreatedAt
 					if err := s.alertRepo.Update(ctx, alert); err != nil {
-						s.logger.Error("Failed to update alert",
-							"alert_id", existingAlert.ID,
-							"error", err)
+						s.logger.Error(ctx, "Failed to update alert", map[string]interface{}{
+							"alert_id": existingAlert.ID,
+							"error":    err.Error(),
+						})
 						result.Errors = append(result.Errors, err.Error())
 					} else {
 						result.AlertsUpdated = append(result.AlertsUpdated, alert.ID)
@@ -132,15 +136,18 @@ func (s *CertificateMonitorService) RunExpiryCheck(ctx context.Context) (*Expiry
 
 	// Resolve alerts for certificates that are no longer expiring
 	if err := s.resolveStaleAlerts(ctx, allCerts, result); err != nil {
-		s.logger.Error("Failed to resolve stale alerts", "error", err)
+		s.logger.Error(ctx, "Failed to resolve stale alerts", map[string]interface{}{
+			"error": err.Error(),
+		})
 	}
 
-	s.logger.Info("Certificate expiry check completed",
-		"total_checked", result.TotalChecked,
-		"alerts_created", len(result.AlertsCreated),
-		"alerts_updated", len(result.AlertsUpdated),
-		"alerts_resolved", len(result.AlertsResolved),
-		"errors", len(result.Errors))
+	s.logger.Info(ctx, "Certificate expiry check completed", map[string]interface{}{
+		"total_checked":   result.TotalChecked,
+		"alerts_created":  len(result.AlertsCreated),
+		"alerts_updated":  len(result.AlertsUpdated),
+		"alerts_resolved": len(result.AlertsResolved),
+		"errors":          len(result.Errors),
+	})
 
 	return result, nil
 }
@@ -273,9 +280,10 @@ func (s *CertificateMonitorService) resolveStaleAlerts(ctx context.Context, acti
 			alert.ResolvedBy = &resolvedBy
 
 			if err := s.alertRepo.Update(ctx, alert); err != nil {
-				s.logger.Error("Failed to resolve stale alert",
-					"alert_id", alert.ID,
-					"error", err)
+				s.logger.Error(ctx, "Failed to resolve stale alert", map[string]interface{}{
+					"alert_id": alert.ID,
+					"error":    err.Error(),
+				})
 			} else {
 				result.AlertsResolved = append(result.AlertsResolved, alert.ID)
 			}
@@ -300,11 +308,11 @@ func (s *CertificateMonitorService) logAlertCreation(ctx context.Context, alert 
 
 	switch alert.Severity {
 	case models.AlertSeverityCritical:
-		s.logger.Error("Certificate expiry alert created", attrs)
+		s.logger.Error(ctx, "Certificate expiry alert created", attrs)
 	case models.AlertSeverityWarning:
-		s.logger.Warn("Certificate expiry alert created", attrs)
+		s.logger.Warn(ctx, "Certificate expiry alert created", attrs)
 	default:
-		s.logger.Info("Certificate expiry alert created", attrs)
+		s.logger.Info(ctx, "Certificate expiry alert created", attrs)
 	}
 }
 
@@ -351,10 +359,11 @@ func (s *CertificateMonitorService) AcknowledgeAlert(ctx context.Context, tenant
 		})
 	}
 
-	s.logger.Info("Certificate alert acknowledged",
-		"alert_id", alertID,
-		"tenant_id", tenantID,
-		"acknowledged_by", acknowledgedBy)
+	s.logger.Info(ctx, "Certificate alert acknowledged", map[string]interface{}{
+		"alert_id":        alertID,
+		"tenant_id":       tenantID,
+		"acknowledged_by": acknowledgedBy,
+	})
 
 	return nil
 }
@@ -402,10 +411,11 @@ func (s *CertificateMonitorService) ResolveAlert(ctx context.Context, tenantID, 
 		})
 	}
 
-	s.logger.Info("Certificate alert resolved",
-		"alert_id", alertID,
-		"tenant_id", tenantID,
-		"resolved_by", resolvedBy)
+	s.logger.Info(ctx, "Certificate alert resolved", map[string]interface{}{
+		"alert_id":   alertID,
+		"tenant_id":  tenantID,
+		"resolved_by": resolvedBy,
+	})
 
 	return nil
 }

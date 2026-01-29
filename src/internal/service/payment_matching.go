@@ -105,7 +105,6 @@ func (s *PaymentMatchingService) MatchTransactions(
 	tenantID, actorID string,
 	opts MatchingOptions,
 ) ([]*MatchResult, *MatchingSummary, error) {
-	now := s.nowUTC()
 
 	// Build filter for transactions
 	filter := repo.BankTransactionFilter{
@@ -335,7 +334,7 @@ func (s *PaymentMatchingService) scoreMatch(
 
 	// Strategy 6: Date reasonableness check
 	if invoice.DueDate != nil {
-		daysAfterDue := transaction.BookingDate.Sub(invoice.DueDate.Time()).Hours() / 24
+		daysAfterDue := transaction.BookingDate.Sub(*invoice.DueDate).Hours() / 24
 		if daysAfterDue >= 0 && daysAfterDue <= 90 {
 			// Payment within 90 days of due date is reasonable
 			score += 10
@@ -429,8 +428,9 @@ func (s *PaymentMatchingService) getOutstandingInvoices(
 	// In a real implementation, this would query for invoices with specific statuses
 	// For now, we'll use the invoice repository list with appropriate filters
 
+	outboundDir := models.InvoiceDirectionOutbound
 	invoices, err := s.invoiceRepo.List(ctx, tenantID, repo.InvoiceFilter{
-		Direction: string(models.InvoiceDirectionOutbound),
+		Direction: &outboundDir,
 		Limit:     1000,
 	})
 	if err != nil {
@@ -478,7 +478,7 @@ func (s *PaymentMatchingService) ConfirmMatch(
 
 	// Check if transaction is already matched
 	if match.Transaction.Matched {
-		return nil, &errors.ErrTransactionAlreadyMatched
+		return nil, errors.ErrTransactionAlreadyMatched
 	}
 
 	// Create payment record
@@ -492,7 +492,7 @@ func (s *PaymentMatchingService) ConfirmMatch(
 		Reference:   match.Transaction.EntryReference,
 		BankAccount: match.Transaction.BankAccountID,
 		PayerName:   match.Transaction.DebtorName,
-		PayerOIB:    match.PaymentReference, // May contain OIB
+		PayerOIB:    "", // OIB would need to be extracted from transaction description
 		RecordedBy:  actorID,
 		CreatedAt:   now,
 		UpdatedAt:   now,
@@ -595,7 +595,7 @@ func (s *PaymentMatchingService) GetMatchesForInvoice(
 				TransactionID: txn.ID,
 				BankAccount:   txn.BankAccountID,
 				PayerName:     txn.DebtorName,
-				MatchedAt:     txn.MatchedAt,
+				MatchedAt:     getTimeValue(txn.MatchedAt),
 				MatchedBy:     "system", // System match
 			}
 			matches = append(matches, match)
@@ -665,6 +665,14 @@ func amountsEqual(a, b float64) bool {
 		diff = -diff
 	}
 	return diff < epsilon
+}
+
+// getTimeValue safely dereferences a time pointer, returning zero time if nil.
+func getTimeValue(t *time.Time) time.Time {
+	if t == nil {
+		return time.Time{}
+	}
+	return *t
 }
 
 func (s *PaymentMatchingService) nowUTC() time.Time {

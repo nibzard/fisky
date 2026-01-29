@@ -12,6 +12,22 @@ import (
 	"fisky/src/pkg/errors"
 )
 
+// Croatian holiday constants
+const (
+	NewYearDay     = 1  // January 1
+	EpiphanyDay    = 6  // January 6
+	LabourDay      = 1  // May 1
+	StatehoodDay2024 = 30 // May 30 (2020-2024)
+	StatehoodDay2025 = 8  // June 8 (2025 onwards)
+	AntiFascistDay = 22 // June 22
+	VictoryDay     = 5  // August 5
+	AssumptionDay  = 15 // August 15
+	IndependenceDay = 8 // October 8
+	AllSaintsDay   = 1  // November 1
+	ChristmasDay   = 25 // December 25
+	StStephensDay  = 26 // December 26
+)
+
 // FiscalizationService handles fiscalization dataset extraction and validation
 // for Croatian eRačun compliance per Zakon o fiskalizaciji (NN 89/25).
 //
@@ -497,48 +513,48 @@ func (s *FiscalizationService) isCroatianHoliday(date time.Time) bool {
 	case 1:
 		// Jan 1: New Year's Day (Nova Godina)
 		// Jan 6: Epiphany (Bogojavljenje / Sveto tri kralja)
-		if day == 1 || day == 6 {
+		if day == NewYearDay || day == EpiphanyDay {
 			return true
 		}
 	case 5:
 		// May 1: Labour Day (Međunarodni praznik rada)
-		if day == 1 {
+		if day == LabourDay {
 			return true
 		}
 		// May 30: Statehood Day (Dan državnosti) - 2020-2024 only
 		// Changed to June 8 starting in 2025 per constitutional amendment
-		if date.Year() >= 2020 && date.Year() <= 2024 && day == 30 {
+		if date.Year() >= 2020 && date.Year() <= 2024 && day == StatehoodDay2024 {
 			return true
 		}
 	case 6:
 		// June 8: Statehood Day (Dan državnosti) - 2025 onwards
 		// June 22: Anti-Fascist Struggle Day (Dan antifašističke borbe)
-		if day == 22 {
+		if day == AntiFascistDay {
 			return true
 		}
-		if date.Year() >= 2025 && day == 8 {
+		if date.Year() >= 2025 && day == StatehoodDay2025 {
 			return true
 		}
 	case 8:
 		// Aug 5: Victory and Homeland Thanksgiving Day (Dan pobjede i domovinske zahvalnosti)
 		// Aug 15: Assumption of Mary (Velika Gospa)
-		if day == 5 || day == 15 {
+		if day == VictoryDay || day == AssumptionDay {
 			return true
 		}
 	case 10:
 		// Oct 8: Independence Day (Dan neovisnosti)
-		if day == 8 {
+		if day == IndependenceDay {
 			return true
 		}
 	case 11:
 		// Nov 1: All Saints' Day (Dan svih svetih)
-		if day == 1 {
+		if day == AllSaintsDay {
 			return true
 		}
 	case 12:
 		// Dec 25: Christmas (Božić)
 		// Dec 26: St. Stephen's Day (Prvi dan po Božiću / Sveti Stjepan)
-		if day == 25 || day == 26 {
+		if day == ChristmasDay || day == StStephensDay {
 			return true
 		}
 	}

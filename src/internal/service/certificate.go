@@ -33,7 +33,7 @@ type CertificateService struct {
 	certRepo    certificateRepository
 	auditLogger AuditLogger
 	config      *config.CertificateConfig
-	logger      *logging.Logger
+	logger      *logging.BaseLogger
 }
 
 // NewCertificateService creates a new certificate service
@@ -41,7 +41,7 @@ func NewCertificateService(
 	certRepo certificateRepository,
 	auditLogger AuditLogger,
 	cfg *config.CertificateConfig,
-	logger *logging.Logger,
+	logger *logging.BaseLogger,
 ) *CertificateService {
 	return &CertificateService{
 		certRepo:    certRepo,
@@ -98,11 +98,12 @@ func (s *CertificateService) GetCertificate(ctx context.Context, tenantID, id st
 
 	// Warn if near expiry
 	if s.config.IsExpiryWarning(cert.TimeUntilExpiry()) {
-		s.logger.Warn("Certificate near expiry",
-			"certificate_id", id,
-			"tenant_id", tenantID,
-			"not_after", cert.NotAfter,
-			"days_until", int(cert.TimeUntilExpiry().Hours()/24))
+		s.logger.Warn(ctx, "Certificate near expiry", map[string]interface{}{
+			"certificate_id": id,
+			"tenant_id":      tenantID,
+			"not_after":      cert.NotAfter,
+			"days_until":     int(cert.TimeUntilExpiry().Hours() / 24),
+		})
 	}
 
 	return cert, nil
@@ -264,7 +265,7 @@ func (s *CertificateService) ValidateCertificate(cert *x509.Certificate, certTyp
 		for _, name := range cert.Subject.Names {
 			// Check for OID that typically contains OIB
 			// This is a placeholder - actual OID depends on Croatian specification
-			if len(name.Value) > 0 {
+			if name.Value != nil {
 				oibFound = true
 				break
 			}
@@ -323,7 +324,6 @@ func (s *CertificateService) CheckExpiry(ctx context.Context) ([]*models.Certifi
 	}
 
 	// Warning expiry window (beyond critical)
-	warningBefore := now.Add(s.config.GetWarningThreshold())
 	var warningCerts []*models.Certificate
 	for _, cert := range criticalCerts {
 		if cert.NotAfter.After(criticalBefore) {
@@ -367,11 +367,12 @@ func (s *CertificateService) RevokeCertificate(ctx context.Context, tenantID, id
 		})
 	}
 
-	s.logger.Info("Certificate revoked",
-		"certificate_id", id,
-		"tenant_id", tenantID,
-		"revoked_by", revokedBy,
-		"reason", reason)
+	s.logger.Info(ctx, "Certificate revoked", map[string]interface{}{
+		"certificate_id": id,
+		"tenant_id":      tenantID,
+		"revoked_by":     revokedBy,
+		"reason":         reason,
+	})
 
 	return nil
 }
@@ -511,8 +512,6 @@ func (s *CertificateService) GetTenantCertificateHealth(ctx context.Context, ten
 	health := &CertificateHealth{
 		TenantID: tenantID,
 	}
-
-	now := time.Now()
 
 	for _, cert := range certs {
 		switch cert.Status {

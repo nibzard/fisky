@@ -9,6 +9,14 @@ import (
 	"time"
 )
 
+// KPD suggestion confidence thresholds and limits
+const (
+	MinConfidenceThreshold    = 0.3 // Minimum confidence to include a suggestion
+	HighConfidenceThreshold   = 0.7 // Confidence level considered "high"
+	MaxKPDSuggestions         = 5   // Maximum number of suggestions to return
+	MaxAlternativesPerSuggestion = 3 // Maximum alternative suggestions per primary suggestion
+)
+
 // KPDSuggestionInput contains the data needed to suggest KPD codes.
 type KPDSuggestionInput struct {
 	TenantID         string  `json:"tenant_id"`
@@ -320,7 +328,7 @@ func (p *RuleBasedKPDSuggestionProvider) SuggestKPD(ctx context.Context, input K
 			}
 
 			confidence := p.calculateConfidence(description, rule, input.ServiceCategory)
-			if confidence > 0.3 {
+			if confidence > MinConfidenceThreshold {
 				matchedCodes[rule.KPDCode] = true
 
 				suggestion := KPDSuggestion{
@@ -333,7 +341,7 @@ func (p *RuleBasedKPDSuggestionProvider) SuggestKPD(ctx context.Context, input K
 					Confirmed:           false,
 				}
 
-				if confidence < 0.7 {
+				if confidence < HighConfidenceThreshold {
 					suggestion.Warnings = []string{"low_confidence_suggestion"}
 				}
 
@@ -346,13 +354,13 @@ func (p *RuleBasedKPDSuggestionProvider) SuggestKPD(ctx context.Context, input K
 	p.sortSuggestionsByConfidence(suggestions)
 
 	// Add alternatives if we have high confidence matches
-	if len(suggestions) > 0 && suggestions[0].Confidence > 0.7 {
-		suggestions[0] = p.addAlternatives(suggestions[0], suggestions, 3)
+	if len(suggestions) > 0 && suggestions[0].Confidence > HighConfidenceThreshold {
+		suggestions[0] = p.addAlternatives(suggestions[0], suggestions, MaxAlternativesPerSuggestion)
 	}
 
 	// Limit results
-	if len(suggestions) > 5 {
-		suggestions = suggestions[:5]
+	if len(suggestions) > MaxKPDSuggestions {
+		suggestions = suggestions[:MaxKPDSuggestions]
 	}
 
 	// Return at least one fallback suggestion if no matches

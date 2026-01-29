@@ -1,8 +1,17 @@
 package errors
 
 import (
+	"errors"
 	"fmt"
 	"sync"
+)
+
+// Base errors for common error types
+var (
+	// ErrInvalidInput indicates invalid input was provided
+	ErrInvalidInput = errors.New("invalid input")
+	// ErrNotFound indicates a resource was not found
+	ErrNotFound = errors.New("resource not found")
 )
 
 // ErrorCode represents a category of error

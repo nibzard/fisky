@@ -20,11 +20,11 @@ type ArtifactService struct {
 	artifactRepo  repo.ArtifactRepository
 	storageBackend storage.Backend
 	hasher        models.ContentHasher
-	tenantService TenantService
+	tenantService TenantValidator
 }
 
-// TenantService provides tenant validation for artifact operations.
-type TenantService interface {
+// TenantValidator provides tenant validation for artifact operations.
+type TenantValidator interface {
 	Exists(ctx context.Context, tenantID string) (bool, error)
 }
 
@@ -33,7 +33,7 @@ func NewArtifactService(
 	artifactRepo repo.ArtifactRepository,
 	storageBackend storage.Backend,
 	hasher models.ContentHasher,
-	tenantService TenantService,
+	tenantService TenantValidator,
 ) *ArtifactService {
 	return &ArtifactService{
 		artifactRepo:  artifactRepo,

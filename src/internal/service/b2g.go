@@ -5,7 +5,6 @@ package service
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/base64"
 	"fmt"
 	"time"
 
@@ -14,6 +13,7 @@ import (
 	"fisky/src/internal/repo"
 	apperrors "fisky/src/pkg/errors"
 	"fisky/src/pkg/fina"
+	"fisky/src/pkg/observability"
 	"fisky/src/pkg/ubl"
 )
 
@@ -40,7 +40,7 @@ func NewB2GService(
 	auditLogger AuditLogger,
 	artifactService *ArtifactService,
 ) (*B2GService, error) {
-	client, err := fina.NewClient(cfg)
+	client, err := fina.NewClient(cfg, observability.NewMetricsRegistry())
 	if err != nil {
 		return nil, fmt.Errorf("failed to create FINA client: %w", err)
 	}
@@ -73,8 +73,16 @@ func (s *B2GService) SendInvoice(ctx context.Context, tenantID, userID string, r
 	// Generate UBL XML if not provided
 	ublXML := req.UBLXML
 	if ublXML == nil && req.CanonicalInvoice != nil {
-		generator := ubl.NewGenerator(ubl.NewProfile(ubl.ProfileCroatiaB2G))
-		ublXML, err = generator.GenerateInvoice(req.CanonicalInvoice)
+		profile, err := ubl.GetProfile(ubl.ProfileCroatiaB2G)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get UBL profile: %w", err)
+		}
+		generator := ubl.NewGenerator(profile)
+		canonical, ok := req.CanonicalInvoice.(*models.Invoice)
+		if !ok {
+			return nil, fmt.Errorf("canonical invoice must be *models.Invoice")
+		}
+		ublXML, err = generator.GenerateInvoice(canonical)
 		if err != nil {
 			return nil, fmt.Errorf("failed to generate UBL XML: %w", err)
 		}
@@ -115,7 +123,10 @@ func (s *B2GService) SendInvoice(ctx context.Context, tenantID, userID string, r
 
 	// Build FINA request
 	finaReq := &models.B2GSendInvoiceRequest{
-		MessageID:             b2gInvoice.MessageID,
+		B2GMessage: models.B2GMessage{
+			MessageID:  b2gInvoice.MessageID,
+			SupplierID: registration.SupplierID,
+		},
 		SupplierInvoiceID:     req.SupplierInvoiceID,
 		BuyerID:               req.BuyerID,
 		AdditionalBuyerID:     req.AdditionalBuyerID,
@@ -635,7 +646,7 @@ func (s *B2GService) UploadDocument(ctx context.Context, tenantID, userID string
 
 	// Store the document in artifact storage
 	checksum := computeSHA256(req.Content)
-	artifactID, err := s.storeArtifact(ctx, tenantID, checksum.String(), "b2g_document", req.Content)
+	artifactID, err := s.storeArtifact(ctx, tenantID, fmt.Sprintf("%x", checksum), "b2g_document", req.Content)
 	if err != nil {
 		return nil, fmt.Errorf("failed to store document: %w", err)
 	}
@@ -649,7 +660,7 @@ func (s *B2GService) UploadDocument(ctx context.Context, tenantID, userID string
 		FileName:      req.FileName,
 		FileSize:      int64(len(req.Content)),
 		StoragePath:   artifactID,
-		Checksum:      checksum.String(),
+		Checksum:      fmt.Sprintf("%x", checksum),
 		UploadedAt:    now,
 		UploadedBy:    userID,
 		SignatureInfo: signatureInfo,

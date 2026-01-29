@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/xml"
 	"fmt"
-	"io"
 	"strings"
 	"time"
 
@@ -99,9 +98,7 @@ func (s *StatementIngestionService) IngestCAMT053(
 			result.Duplicate = true
 			result.OriginalStatementID = existing.ID
 			result.Success = true
-			return result, &errors.ErrStatementDuplicate{
-				StatementID: existing.ID,
-			}
+			return result, errors.ErrStatementDuplicate.With("statement_id", existing.ID)
 		}
 	}
 
@@ -135,7 +132,7 @@ func (s *StatementIngestionService) IngestCAMT053(
 	stmt.StatementLocation = location
 	stmt.StatementHash = hashStr
 	stmt.StatementHashAlgo = "SHA-256"
-	stmt.Status = models.StatementStatusCompleted
+	stmt.Status = StatementStatusCompleted
 	stmt.TransactionCount = len(transactions)
 	stmt.ProcessedAt = &now
 	stmt.IngestedBy = actorID
@@ -223,9 +220,7 @@ func (s *StatementIngestionService) IngestCSV(
 			result.Duplicate = true
 			result.OriginalStatementID = existing.ID
 			result.Success = true
-			return result, &errors.ErrStatementDuplicate{
-				StatementID: existing.ID,
-			}
+			return result, errors.ErrStatementDuplicate.With("statement_id", existing.ID)
 		}
 	}
 
@@ -259,7 +254,7 @@ func (s *StatementIngestionService) IngestCSV(
 	stmt.StatementLocation = location
 	stmt.StatementHash = hashStr
 	stmt.StatementHashAlgo = "SHA-256"
-	stmt.Status = models.StatementStatusCompleted
+	stmt.Status = StatementStatusCompleted
 	stmt.TransactionCount = len(transactions)
 	stmt.ProcessedAt = &now
 	stmt.IngestedBy = actorID
@@ -524,7 +519,7 @@ func (s *StatementIngestionService) parseCAMT053(data []byte) (*models.BankState
 	}
 
 	if len(transactions) == 0 {
-		return nil, nil, &errors.ErrStatementEmpty
+		return nil, nil, errors.ErrStatementEmpty
 	}
 
 	stmt.StartDate = startDate
@@ -577,7 +572,7 @@ func (s *StatementIngestionService) parseCAMLEntry(entry CAMLNtry, accountIBAN, 
 	if entry.TxDtls != nil {
 		for _, txDtls := range entry.TxDtls.TxDtls {
 			// Extract references
-			if tx.Refs == nil && txDtls.Refs != nil {
+			if txDtls.Refs != nil {
 				refs := txDtls.Refs
 				tx.EntryReference = refs.AcctSvcrRef
 				tx.PaymentReference = refs.PmtRef
@@ -678,7 +673,7 @@ func (s *StatementIngestionService) parseCSV(data []byte, filename string) (*mod
 	}
 
 	if len(transactions) == 0 {
-		return nil, nil, &errors.ErrStatementEmpty
+		return nil, nil, errors.ErrStatementEmpty
 	}
 
 	stmt := &models.BankStatement{

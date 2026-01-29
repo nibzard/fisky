@@ -436,11 +436,6 @@ func taxBreakdownKey(category models.VATCategory, rate float64) string {
 	return fmt.Sprintf("%s_%.2f", category, rate)
 }
 
-// generateInvoiceID generates a unique invoice ID
-func generateInvoiceID() string {
-	return fmt.Sprintf("inv_%d", time.Now().UnixNano())
-}
-
 // ============================================================================
 // Mobile-First Invoice Creation Flow
 // These methods are optimized for quick invoice creation on mobile devices
@@ -583,13 +578,13 @@ func (s *InvoiceService) AddLineFromCatalog(ctx context.Context, invoice *models
 	line.NetAmount = roundCurrency(quantity * line.UnitPrice)
 
 	// Add to invoice
-	invoice.Lines = append(invoice.Lines, *line)
+	invoice.Lines = append(invoice.Lines, line)
 
 	// Recalculate totals
 	invoice.Totals = s.CalculateTotals(invoice)
 	invoice.UpdatedAt = time.Now()
 
-	return line, nil
+	return &invoice.Lines[len(invoice.Lines)-1], nil
 }
 
 // AddCustomLine adds a custom line item (not from catalog)

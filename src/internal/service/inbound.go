@@ -149,7 +149,7 @@ func (s *InboundService) ReceiveAS4Message(ctx context.Context, as4Body []byte) 
 	}
 
 	// Store extracted payload
-	payloadLocation, payloadHash, err := s.inboundStorage.StorePayload(ctx, parsed.MessageID, parsed.Payload)
+	payloadLocation, _, err := s.inboundStorage.StorePayload(ctx, parsed.MessageID, parsed.Payload)
 	if err != nil {
 		result.Success = false
 		result.Error = fmt.Sprintf("failed to store payload: %v", err)
@@ -306,7 +306,7 @@ func (s *InboundService) parseAS4Message(body []byte) (*parsedAS4Message, error)
 	}
 
 	if parsed.MessageID == "" {
-		return nil, as4.ErrAS4InvalidPayload{Reason: "missing message ID"}
+		return nil, &as4.ErrAS4InvalidPayload{Reason: "missing message ID"}
 	}
 
 	return parsed, nil
@@ -318,91 +318,111 @@ func (s *InboundService) parseSOAPEnvelope(soapData []byte, parsed *parsedAS4Mes
 	soapStr := string(soapData)
 
 	// Extract MessageId
-	if idx := strings.Index(soapStr, "<eb:MessageId>"); idx > 0 {
-		endIdx := strings.Index(soapStr[idx:], "</eb:MessageId>")
-		if endIdx > 0 {
-			parsed.MessageID = strings.TrimSpace(soapStr[idx+15 : idx+endIdx])
-		}
+	if msg := extractXMLTag(soapStr, "<eb:MessageId>", "</eb:MessageId>"); msg != "" {
+		parsed.MessageID = msg
 	}
 
 	// Extract trackingIdentifier from MessageProperties
-	if idx := strings.Index(soapStr, `name="trackingIdentifier"`); idx > 0 {
-		startIdx := strings.Index(soapStr[idx:], ">")
-		if startIdx > 0 {
-			endIdx := strings.Index(soapStr[idx+startIdx+1:], "<")
-			if endIdx > 0 {
-				parsed.TrackingIdentifier = strings.TrimSpace(soapStr[idx+startIdx+1 : idx+startIdx+1+endIdx])
-			}
-		}
+	if id := extractXMLAttribute(soapStr, `name="trackingIdentifier"`); id != "" {
+		parsed.TrackingIdentifier = id
 	}
 
 	// Extract originalSender
-	if idx := strings.Index(soapStr, `name="originalSender"`); idx > 0 {
-		startIdx := strings.Index(soapStr[idx:], ">")
-		if startIdx > 0 {
-			endIdx := strings.Index(soapStr[idx+startIdx+1:], "<")
-			if endIdx > 0 {
-				parsed.OriginalSender = strings.TrimSpace(soapStr[idx+startIdx+1 : idx+startIdx+1+endIdx])
-			}
-		}
+	if sender := extractXMLAttribute(soapStr, `name="originalSender"`); sender != "" {
+		parsed.OriginalSender = sender
 	}
 
 	// Extract finalRecipient
-	if idx := strings.Index(soapStr, `name="finalRecipient"`); idx > 0 {
-		startIdx := strings.Index(soapStr[idx:], ">")
-		if startIdx > 0 {
-			endIdx := strings.Index(soapStr[idx+startIdx+1:], "<")
-			if endIdx > 0 {
-				parsed.FinalRecipient = strings.TrimSpace(soapStr[idx+startIdx+1 : idx+startIdx+1+endIdx])
-			}
-		}
+	if recipient := extractXMLAttribute(soapStr, `name="finalRecipient"`); recipient != "" {
+		parsed.FinalRecipient = recipient
 	}
 
 	// Extract ConversationId
-	if idx := strings.Index(soapStr, "<eb:ConversationId>"); idx > 0 {
-		endIdx := strings.Index(soapStr[idx:], "</eb:ConversationId>")
-		if endIdx > 0 {
-			parsed.ConversationID = strings.TrimSpace(soapStr[idx+20 : idx+endIdx])
-		}
+	if convID := extractXMLTag(soapStr, "<eb:ConversationId>", "</eb:ConversationId>"); convID != "" {
+		parsed.ConversationID = convID
 	}
 
 	// Extract party IDs
-	if idx := strings.Index(soapStr, "<eb:From>"); idx > 0 {
-		fromBlock := soapStr[idx:]
-		if partyIdx := strings.Index(fromBlock, "<eb:PartyId>"); partyIdx > 0 {
-			endIdx := strings.Index(fromBlock[partyIdx:], "</eb:PartyId>")
-			if endIdx > 0 {
-				parsed.FromPartyID = strings.TrimSpace(fromBlock[partyIdx+12 : partyIdx+endIdx])
-			}
-		}
+	fromIdx := strings.Index(soapStr, "<eb:From>")
+	if fromIdx >= 0 {
+		fromBlock := soapStr[fromIdx:]
+		parsed.FromPartyID = extractXMLTag(fromBlock, "<eb:PartyId>", "</eb:PartyId>")
 	}
 
-	if idx := strings.Index(soapStr, "<eb:To>"); idx > 0 {
-		toBlock := soapStr[idx:]
-		if partyIdx := strings.Index(toBlock, "<eb:PartyId>"); partyIdx > 0 {
-			endIdx := strings.Index(toBlock[partyIdx:], "</eb:PartyId>")
-			if endIdx > 0 {
-				parsed.ToPartyID = strings.TrimSpace(toBlock[partyIdx+12 : partyIdx+endIdx])
-			}
-		}
+	toIdx := strings.Index(soapStr, "<eb:To>")
+	if toIdx >= 0 {
+		toBlock := soapStr[toIdx:]
+		parsed.ToPartyID = extractXMLTag(toBlock, "<eb:PartyId>", "</eb:PartyId>")
 	}
 
 	// Extract Service and Action
-	if idx := strings.Index(soapStr, "<eb:Service>"); idx > 0 {
-		endIdx := strings.Index(soapStr[idx:], "</eb:Service>")
-		if endIdx > 0 {
-			parsed.Service = strings.TrimSpace(soapStr[idx+12 : idx+endIdx])
-		}
+	if svc := extractXMLTag(soapStr, "<eb:Service>", "</eb:Service>"); svc != "" {
+		parsed.Service = svc
 	}
-
-	if idx := strings.Index(soapStr, "<eb:Action>"); idx > 0 {
-		endIdx := strings.Index(soapStr[idx:], "</eb:Action>")
-		if endIdx > 0 {
-			parsed.Action = strings.TrimSpace(soapStr[idx+11 : idx+endIdx])
-		}
+	if act := extractXMLTag(soapStr, "<eb:Action>", "</eb:Action>"); act != "" {
+		parsed.Action = act
 	}
 
 	return nil
+}
+
+// extractXMLTag safely extracts content between an opening and closing XML tag.
+// Returns empty string if tags are not found or bounds are invalid.
+func extractXMLTag(content, openTag, closeTag string) string {
+	openIdx := strings.Index(content, openTag)
+	if openIdx < 0 {
+		return ""
+	}
+	startIdx := openIdx + len(openTag)
+	if startIdx >= len(content) {
+		return ""
+	}
+
+	closeIdx := strings.Index(content[startIdx:], closeTag)
+	if closeIdx < 0 {
+		return ""
+	}
+	endIdx := startIdx + closeIdx
+	if endIdx > len(content) {
+		return ""
+	}
+
+	return strings.TrimSpace(content[startIdx:endIdx])
+}
+
+// extractXMLAttribute extracts the value of an XML attribute after the specified pattern.
+// Looks for pattern followed by ">" and extracts content until the next "<".
+// Returns empty string if pattern is not found or bounds are invalid.
+func extractXMLAttribute(content, pattern string) string {
+	patternIdx := strings.Index(content, pattern)
+	if patternIdx < 0 {
+		return ""
+	}
+
+	searchStart := patternIdx + len(pattern)
+	if searchStart >= len(content) {
+		return ""
+	}
+
+	startIdx := strings.Index(content[searchStart:], ">")
+	if startIdx < 0 {
+		return ""
+	}
+	valueStart := searchStart + startIdx + 1
+	if valueStart >= len(content) {
+		return ""
+	}
+
+	endIdx := strings.Index(content[valueStart:], "<")
+	if endIdx < 0 {
+		return ""
+	}
+	valueEnd := valueStart + endIdx
+	if valueEnd > len(content) {
+		return ""
+	}
+
+	return strings.TrimSpace(content[valueStart:valueEnd])
 }
 
 // detectMessageType detects the UBL message type from XML content
@@ -663,7 +683,7 @@ type responseEvidence struct {
 // 5. Sends the ApplicationResponse via AS4 back to the sender
 // 6. Updates the invoice status to Rejected
 // 7. Queues the rejection for monthly reporting
-func (s *InboundService) RejectInvoice(ctx context.Context, invoiceID string, reason models.RejectionReason, notes string, actorID string) (*RejectResult, error) {
+func (s *InboundService) RejectInvoice(ctx context.Context, tenantID, invoiceID string, reason models.RejectionReason, notes string, actorID string) (*RejectResult, error) {
 	result := &RejectResult{
 		InvoiceID: invoiceID,
 		Timestamp: time.Now(),
@@ -676,7 +696,7 @@ func (s *InboundService) RejectInvoice(ctx context.Context, invoiceID string, re
 	}
 
 	// Get the invoice
-	invoice, err := s.invoiceRepo.GetByID(ctx, invoiceID)
+	invoice, err := s.invoiceRepo.GetByID(ctx, tenantID, invoiceID)
 	if err != nil {
 		result.Error = fmt.Sprintf("invoice not found: %v", err)
 		return result, fmt.Errorf("invoice not found: %w", err)
@@ -988,9 +1008,9 @@ func (s *InboundService) partyFromCanonical(party models.Party) ubl.Party {
 //
 // Per RBAC requirements, only users (not accountants) with can_accept_invoices permission
 // can accept inbound invoices. Accountants are read-only by default.
-func (s *InboundService) AcceptInvoice(ctx context.Context, invoiceID string, actorID string) error {
+func (s *InboundService) AcceptInvoice(ctx context.Context, tenantID, invoiceID string, actorID string) error {
 	// Get the invoice
-	invoice, err := s.invoiceRepo.GetByID(ctx, invoiceID)
+	invoice, err := s.invoiceRepo.GetByID(ctx, tenantID, invoiceID)
 	if err != nil {
 		return &errors.ErrInvoiceNotFound{
 			InvoiceID: invoiceID,

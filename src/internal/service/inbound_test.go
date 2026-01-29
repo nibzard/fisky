@@ -764,7 +764,7 @@ func TestInboundService_AcceptInvoice_Success(t *testing.T) {
 
 	// Execute
 	ctx := context.Background()
-	err := service.AcceptInvoice(ctx, invoice.ID, userID)
+	err := service.AcceptInvoice(ctx, tenantID, invoice.ID, userID)
 
 	// Assert
 	if err != nil {
@@ -848,7 +848,7 @@ func TestInboundService_AcceptInvoice_AccountantDenied(t *testing.T) {
 
 	// Execute
 	ctx := context.Background()
-	err := service.AcceptInvoice(ctx, invoice.ID, accountantID)
+	err := service.AcceptInvoice(ctx, tenantID, invoice.ID, accountantID)
 
 	// Assert - should fail with permission denied
 	if err == nil {
@@ -928,7 +928,7 @@ func TestInboundService_AcceptInvoice_OutboundInvoiceFails(t *testing.T) {
 
 	// Execute
 	ctx := context.Background()
-	err := service.AcceptInvoice(ctx, invoice.ID, userID)
+	err := service.AcceptInvoice(ctx, tenantID, invoice.ID, userID)
 
 	// Assert
 	if err == nil {
@@ -1006,7 +1006,7 @@ func TestInboundService_AcceptInvoice_InvalidStatus(t *testing.T) {
 
 			// Execute
 			ctx := context.Background()
-			err := service.AcceptInvoice(ctx, invoice.ID, userID)
+			err := service.AcceptInvoice(ctx, tenantID, invoice.ID, userID)
 
 			// Assert
 			if err == nil {
@@ -1084,7 +1084,7 @@ func TestInboundService_AcceptInvoice_NoPermission(t *testing.T) {
 
 	// Execute
 	ctx := context.Background()
-	err := service.AcceptInvoice(ctx, invoice.ID, userID)
+	err := service.AcceptInvoice(ctx, tenantID, invoice.ID, userID)
 
 	// Assert - should fail with permission denied
 	if err == nil {
@@ -1159,7 +1159,7 @@ func TestInboundService_AcceptInvoice_AuditDetails(t *testing.T) {
 
 	// Execute
 	ctx := context.Background()
-	err := service.AcceptInvoice(ctx, invoice.ID, userID)
+	err := service.AcceptInvoice(ctx, tenantID, invoice.ID, userID)
 
 	// Assert
 	if err != nil {

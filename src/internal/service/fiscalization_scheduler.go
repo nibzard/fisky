@@ -216,7 +216,7 @@ func (s *RecipientFiscalizationScheduler) GetSLAStatus(
 	ctx context.Context,
 	tenantID, invoiceID string,
 ) (*models.RecipientFiscalizationSLA, error) {
-	invoice, err := s.invoiceRepo.GetByID(ctx, invoiceID)
+	invoice, err := s.invoiceRepo.GetByID(ctx, tenantID, invoiceID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get invoice: %w", err)
 	}

@@ -13,6 +13,7 @@ import (
 	"mime/multipart"
 	"net"
 	"net/http"
+	"net/textproto"
 	"strings"
 	"time"
 
@@ -673,10 +674,9 @@ func (c *Client) buildAS4Message(req *SendRequest, messageID string) (io.Reader,
 	soapEnvelope := c.buildSOAPEnvelope(req, messageID)
 
 	// Write SOAP part
-	soapHeaders := map[string]string{
-		"Content-Type": "application/soap+xml; charset=utf-8",
-		"Content-ID":   fmt.Sprintf("<%s@soap-part>", messageID),
-	}
+	soapHeaders := textproto.MIMEHeader{}
+	soapHeaders.Set("Content-Type", "application/soap+xml; charset=utf-8")
+	soapHeaders.Set("Content-ID", fmt.Sprintf("<%s@soap-part>", messageID))
 
 	soapPart, err := writer.CreatePart(soapHeaders)
 	if err != nil {
@@ -688,11 +688,10 @@ func (c *Client) buildAS4Message(req *SendRequest, messageID string) (io.Reader,
 	}
 
 	// Write payload part
-	payloadHeaders := map[string]string{
-		"Content-Type":              "application/xml",
-		"Content-ID":                fmt.Sprintf("<%s@payload>", req.PayloadID),
-		"Content-Transfer-Encoding": "binary",
-	}
+	payloadHeaders := textproto.MIMEHeader{}
+	payloadHeaders.Set("Content-Type", "application/xml")
+	payloadHeaders.Set("Content-ID", fmt.Sprintf("<%s@payload>", req.PayloadID))
+	payloadHeaders.Set("Content-Transfer-Encoding", "binary")
 
 	part, err := writer.CreatePart(payloadHeaders)
 	if err != nil {

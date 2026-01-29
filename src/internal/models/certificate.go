@@ -75,7 +75,7 @@ type Certificate struct {
 	IsSelfSigned     bool   `json:"is_self_signed" db:"is_self_signed"`
 
 	// Certificate fingerprint
-	serialNumber string `json:"serial_number,omitempty" db:"serial_number"`
+	SerialNumber string `json:"serial_number,omitempty" db:"serial_number"`
 	SHA256Fingerprint string `json:"sha256_fingerprint,omitempty" db:"sha256_fingerprint"`
 	PEMHash      string    `json:"pem_hash,omitempty" db:"pem_hash"` // Hash of the PEM-encoded cert for integrity
 

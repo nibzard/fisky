@@ -203,7 +203,7 @@ func (s *auditService) List(ctx context.Context, filter repo.AuditFilter) ([]*mo
 // ListByTarget retrieves all audit logs for a specific target
 func (s *auditService) ListByTarget(ctx context.Context, targetType, targetID string, filter repo.AuditFilter) ([]*models.AuditLog, error) {
 	// Get tenant context for authorization
-	tc, ok := GetTenantContext(ctx)
+	_, ok := GetTenantContext(ctx)
 	if !ok {
 		return nil, apperrors.ErrUnauthorized
 	}
@@ -215,7 +215,7 @@ func (s *auditService) ListByTarget(ctx context.Context, targetType, targetID st
 // ListByActor retrieves all audit logs by a specific actor
 func (s *auditService) ListByActor(ctx context.Context, actorID string, filter repo.AuditFilter) ([]*models.AuditLog, error) {
 	// Get tenant context for authorization
-	tc, ok := GetTenantContext(ctx)
+	_, ok := GetTenantContext(ctx)
 	if !ok {
 		return nil, apperrors.ErrUnauthorized
 	}

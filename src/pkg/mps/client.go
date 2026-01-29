@@ -11,6 +11,23 @@ import (
 	"time"
 )
 
+// Default configuration constants
+const (
+	DefaultHTTPTimeout             = 10 * time.Second
+	DefaultMaxRetries              = 3
+	DefaultRetryDelay              = 500 * time.Millisecond
+	DefaultMaxRetryDelay           = 10 * time.Second
+	DefaultCircuitBreakerThreshold = 5
+	DefaultCircuitBreakerTimeout   = 30 * time.Second
+
+	DemoHTTPTimeout             = 5 * time.Second
+	DemoMaxRetries              = 2
+	DemoRetryDelay              = 250 * time.Millisecond
+	DemoMaxRetryDelay           = 5 * time.Second
+	DemoCircuitBreakerThreshold = 3
+	DemoCircuitBreakerTimeout   = 15 * time.Second
+)
+
 // Config holds configuration for the MPS client
 type Config struct {
 	// HTTPTimeout is the timeout for HTTP requests to MPS endpoints
@@ -35,24 +52,24 @@ type Config struct {
 // DefaultConfig returns the default configuration for the MPS client
 func DefaultConfig() *Config {
 	return &Config{
-		HTTPTimeout:              10 * time.Second,
-		MaxRetries:               3,
-		RetryDelay:               500 * time.Millisecond,
-		MaxRetryDelay:            10 * time.Second,
-		CircuitBreakerThreshold:  5,
-		CircuitBreakerTimeout:    30 * time.Second,
+		HTTPTimeout:             DefaultHTTPTimeout,
+		MaxRetries:              DefaultMaxRetries,
+		RetryDelay:              DefaultRetryDelay,
+		MaxRetryDelay:           DefaultMaxRetryDelay,
+		CircuitBreakerThreshold: DefaultCircuitBreakerThreshold,
+		CircuitBreakerTimeout:   DefaultCircuitBreakerTimeout,
 	}
 }
 
 // DemoConfig returns the configuration for demo/testing environment
 func DemoConfig() *Config {
 	return &Config{
-		HTTPTimeout:              5 * time.Second,
-		MaxRetries:               2,
-		RetryDelay:               250 * time.Millisecond,
-		MaxRetryDelay:            5 * time.Second,
-		CircuitBreakerThreshold:  3,
-		CircuitBreakerTimeout:    15 * time.Second,
+		HTTPTimeout:             DemoHTTPTimeout,
+		MaxRetries:              DemoMaxRetries,
+		RetryDelay:              DemoRetryDelay,
+		MaxRetryDelay:           DemoMaxRetryDelay,
+		CircuitBreakerThreshold: DemoCircuitBreakerThreshold,
+		CircuitBreakerTimeout:   DemoCircuitBreakerTimeout,
 	}
 }
 

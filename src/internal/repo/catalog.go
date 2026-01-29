@@ -145,7 +145,7 @@ func (r *productRepository) GetByCode(ctx context.Context, tenantID, code string
 // Update updates an existing product
 func (r *productRepository) Update(ctx context.Context, product *models.Product) error {
 	// Verify product exists and is not deleted
-	existing, err := r.GetByID(product.TenantID, product.ID)
+	existing, err := r.GetByID(ctx, product.TenantID, product.ID)
 	if err != nil {
 		return err
 	}

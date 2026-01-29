@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"path"
 	"path/filepath"
 	"strings"
@@ -23,7 +22,7 @@ import (
 type ExportService struct {
 	exportRepo      repo.ExportRepository
 	invoiceRepo     repo.InvoiceRepository
-	inboundRepo     repo.InboundInvoiceRepository
+	inboundRepo     repo.InboundMessageRepository
 	artifactRepo    repo.ArtifactRepository
 	auditRepo       repo.AuditRepository
 	reportEvidenceRepo repo.ReportEvidenceRepository
@@ -36,7 +35,7 @@ type ExportService struct {
 func NewExportService(
 	exportRepo repo.ExportRepository,
 	invoiceRepo repo.InvoiceRepository,
-	inboundRepo repo.InboundInvoiceRepository,
+	inboundRepo repo.InboundMessageRepository,
 	artifactRepo repo.ArtifactRepository,
 	auditRepo repo.AuditRepository,
 	reportEvidenceRepo repo.ReportEvidenceRepository,
@@ -267,7 +266,7 @@ func (s *ExportService) generatePack(
 	fileHash := hex.EncodeToString(manifestHash)
 	fileSize := int64(len(zipData))
 
-	location, err := s.storage.Store(ctx, zipPath, zipData)
+	_, err = s.storage.Store(ctx, zipPath, zipData)
 	if err != nil {
 		return fmt.Errorf("failed to store export file: %w", err)
 	}
@@ -290,7 +289,7 @@ func (s *ExportService) generatePack(
 		ctx,
 		export.ID,
 		fileName,
-		location,
+		zipPath,
 		fileHash,
 		fileSize,
 		string(manifestJSON),
@@ -313,7 +312,7 @@ func (s *ExportService) generatePack(
 				"start_date":     export.StartDate.Format(time.RFC3339),
 				"end_date":       export.EndDate.Format(time.RFC3339),
 				"file_size":      fileSize,
-				"file_location":  location,
+				"file_location":  zipPath,
 				"file_hash":      fileHash,
 				"total_invoices": manifest.Summary.TotalInvoices,
 			},
@@ -389,7 +388,7 @@ func (s *ExportService) createZIPArchive(
 		return nil, nil, fmt.Errorf("failed to close ZIP writer: %w", err)
 	}
 
-	return writer.buf, manifestHash[:], nil
+	return *writer.buf, manifestHash[:], nil
 }
 
 // bytesWriter is a helper for writing to a byte slice.
@@ -416,7 +415,12 @@ func (s *ExportService) collectOutboundInvoices(
 	files := make([]models.ExportFileEntry, 0)
 
 	// Get invoices for the period
-	invoices, err := s.invoiceRepo.ListByDateRange(ctx, export.TenantID, export.StartDate, export.EndDate)
+	dateFrom := export.StartDate.Format("2006-01-02")
+	dateTo := export.EndDate.Format("2006-01-02")
+	invoices, err := s.invoiceRepo.List(ctx, export.TenantID, repo.InvoiceFilter{
+		DateFrom: &dateFrom,
+		DateTo:   &dateTo,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -484,7 +488,14 @@ func (s *ExportService) collectInboundInvoices(
 	files := make([]models.ExportFileEntry, 0)
 
 	// Get inbound invoices for the period
-	inbound, err := s.inboundRepo.ListByDateRange(ctx, export.TenantID, export.StartDate, export.EndDate)
+	dateFrom := export.StartDate.Format("2006-01-02")
+	dateTo := export.EndDate.Format("2006-01-02")
+	tenantID := export.TenantID
+	inbound, err := s.inboundRepo.List(ctx, repo.InboundMessageFilter{
+		TenantID: &tenantID,
+		DateFrom:  &dateFrom,
+		DateTo:    &dateTo,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -511,7 +522,7 @@ func (s *ExportService) collectInboundInvoices(
 				Size:         artifact.Size,
 				Hash:         artifact.Hash,
 				InvoiceID:    ib.ID,
-				DocumentDate: ib.ReceivedAt,
+				DocumentDate: &ib.ReceivedAt,
 				Description:  fmt.Sprintf("Inbound %s", category),
 			}
 
@@ -548,7 +559,12 @@ func (s *ExportService) collectAS4Receipts(
 	files := make([]models.ExportFileEntry, 0)
 
 	// Collect AS4 artifacts from all invoices
-	invoices, err := s.invoiceRepo.ListByDateRange(ctx, export.TenantID, export.StartDate, export.EndDate)
+	dateFrom := export.StartDate.Format("2006-01-02")
+	dateTo := export.EndDate.Format("2006-01-02")
+	invoices, err := s.invoiceRepo.List(ctx, export.TenantID, repo.InvoiceFilter{
+		DateFrom: &dateFrom,
+		DateTo:   &dateTo,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -593,13 +609,20 @@ func (s *ExportService) collectRejections(
 	files := make([]models.ExportFileEntry, 0)
 
 	// Get inbound invoices that were rejected
-	inbound, err := s.inboundRepo.ListByDateRange(ctx, export.TenantID, export.StartDate, export.EndDate)
+	dateFrom := export.StartDate.Format("2006-01-02")
+	dateTo := export.EndDate.Format("2006-01-02")
+	tenantID := export.TenantID
+	inbound, err := s.inboundRepo.List(ctx, repo.InboundMessageFilter{
+		TenantID: &tenantID,
+		DateFrom:  &dateFrom,
+		DateTo:    &dateTo,
+	})
 	if err != nil {
 		return nil, err
 	}
 
 	for _, ib := range inbound {
-		if ib.Status != models.InboundStatusRejected {
+		if ib.Status != models.InboundStatusFailed {
 			continue
 		}
 
@@ -611,7 +634,7 @@ func (s *ExportService) collectRejections(
 
 		for _, artifact := range artifacts {
 			if artifact.Type == models.ArtifactTypeApplicationResponse {
-				filePath := path.Join("rejections", fmt.Sprintf("%s-rejection.xml", ib.InboundNumber))
+				filePath := path.Join("rejections", fmt.Sprintf("%s-rejection.xml", ib.ID))
 
 				entry := models.ExportFileEntry{
 					Path:         artifact.Location,
@@ -620,8 +643,8 @@ func (s *ExportService) collectRejections(
 					Size:         artifact.Size,
 					Hash:         artifact.Hash,
 					InvoiceID:    ib.ID,
-					DocumentDate: ib.ReceivedAt,
-					Description:  fmt.Sprintf("Rejection for %s: %s", ib.InboundNumber, ib.RejectionReason),
+					DocumentDate: &ib.ReceivedAt,
+					Description:  fmt.Sprintf("Rejection for %s: %s", ib.ID, ib.ErrorMessage),
 				}
 
 				files = append(files, entry)
@@ -647,7 +670,11 @@ func (s *ExportService) collectReports(
 	files := make([]models.ExportFileEntry, 0)
 
 	// Get report evidence for the period
-	evidence, err := s.reportEvidenceRepo.ListByTenantAndPeriod(ctx, export.TenantID, export.Period)
+	tenantID := export.TenantID
+	evidence, err := s.reportEvidenceRepo.List(ctx, repo.ReportEvidenceFilter{
+		TenantID: &tenantID,
+		Period:   export.Period,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -718,7 +745,12 @@ func (s *ExportService) collectAuditLog(
 	files := make([]models.ExportFileEntry, 0)
 
 	// Get audit logs for the period
-	auditLogs, err := s.auditRepo.ListByTenantDateRange(ctx, export.TenantID, export.StartDate, export.EndDate)
+	startDate := export.StartDate
+	endDate := export.EndDate
+	auditLogs, err := s.auditRepo.ListByTenant(ctx, export.TenantID, repo.AuditFilter{
+		StartDate: &startDate,
+		EndDate:   &endDate,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -837,14 +869,14 @@ func (s *ExportService) buildArtifactFilePath(export *models.Export, artifact *m
 }
 
 // buildInboundArtifactFilePath builds the archive path for an inbound invoice artifact.
-func (s *ExportService) buildInboundArtifactFilePath(export *models.Export, artifact *models.Artifact, inbound *models.InboundInvoice) string {
+func (s *ExportService) buildInboundArtifactFilePath(export *models.Export, artifact *models.Artifact, inbound *models.InboundMessage) string {
 	period := ""
 	if export.Period != "" {
 		period = export.Period + "-"
 	}
 
 	ext := s.fileExtensionForType(artifact.Type)
-	filename := fmt.Sprintf("%s-%s%s", inbound.InboundNumber, artifact.ID[:8], ext)
+	filename := fmt.Sprintf("%s-%s%s", inbound.ID, artifact.ID[:8], ext)
 
 	return path.Join("inbound", period+filename)
 }

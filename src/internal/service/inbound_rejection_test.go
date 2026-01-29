@@ -14,7 +14,7 @@ type mockInvoiceRepositoryReject struct {
 	invoices map[string]*models.Invoice
 }
 
-func (m *mockInvoiceRepositoryReject) GetByID(ctx context.Context, id string) (*models.Invoice, error) {
+func (m *mockInvoiceRepositoryReject) GetByID(ctx context.Context, tenantID, id string) (*models.Invoice, error) {
 	inv, ok := m.invoices[id]
 	if !ok {
 		return nil, &ErrInvoiceNotFound{InvoiceID: id}
@@ -207,7 +207,7 @@ func TestRejectInvoice_Success(t *testing.T) {
 	}
 
 	// Test rejection
-	result, err := service.RejectInvoice(ctx, invoice.ID, models.RejectionReasonUnrecognizedInvoice, "Never ordered this", "user_123")
+	result, err := service.RejectInvoice(ctx, "tenant_123", invoice.ID, models.RejectionReasonUnrecognizedInvoice, "Never ordered this", "user_123")
 
 	if err != nil {
 		t.Fatalf("RejectInvoice failed: %v", err)
@@ -226,7 +226,7 @@ func TestRejectInvoice_Success(t *testing.T) {
 	}
 
 	// Verify invoice status was updated
-	updatedInvoice, _ := invoiceRepo.GetByID(ctx, invoice.ID)
+	updatedInvoice, _ := invoiceRepo.GetByID(ctx, "tenant_123", invoice.ID)
 	if updatedInvoice.StatusDelivery != models.DeliveryStatusRejected {
 		t.Errorf("Expected status rejected, got %s", updatedInvoice.StatusDelivery)
 	}
@@ -282,7 +282,7 @@ func TestRejectInvoice_InvalidReason(t *testing.T) {
 	service := &InboundService{}
 
 	// Test with invalid reason
-	result, err := service.RejectInvoice(ctx, "inv_001", "INVALID_REASON", "test", "user_123")
+	result, err := service.RejectInvoice(ctx, "tenant_123", "inv_001", "INVALID_REASON", "test", "user_123")
 
 	if err == nil {
 		t.Error("Expected error for invalid reason, got nil")
@@ -300,7 +300,7 @@ func TestRejectInvoice_RequiresNotes(t *testing.T) {
 	service := &InboundService{}
 
 	// Test with reason that requires notes but no notes provided
-	result, err := service.RejectInvoice(ctx, "inv_001", models.RejectionReasonOther, "", "user_123")
+	result, err := service.RejectInvoice(ctx, "tenant_123", "inv_001", models.RejectionReasonOther, "", "user_123")
 
 	if err == nil {
 		t.Error("Expected error for missing notes, got nil")
@@ -352,7 +352,7 @@ func TestRejectInvoice_NotInbound(t *testing.T) {
 		ourOIBs:       []string{"98765432109"},
 	}
 
-	result, err := service.RejectInvoice(ctx, invoice.ID, models.RejectionReasonUnrecognizedInvoice, "test", "user_123")
+	result, err := service.RejectInvoice(ctx, "tenant_123", invoice.ID, models.RejectionReasonUnrecognizedInvoice, "test", "user_123")
 
 	if err == nil {
 		t.Error("Expected error for outbound invoice, got nil")
@@ -415,7 +415,7 @@ func TestRejectInvoice_InvalidStatus(t *testing.T) {
 		ourOIBs:       []string{"98765432109"},
 	}
 
-	result, err := service.RejectInvoice(ctx, invoice.ID, models.RejectionReasonUnrecognizedInvoice, "test", "user_123")
+	result, err := service.RejectInvoice(ctx, "tenant_123", invoice.ID, models.RejectionReasonUnrecognizedInvoice, "test", "user_123")
 
 	if err == nil {
 		t.Error("Expected error for already accepted invoice, got nil")
@@ -497,7 +497,7 @@ func TestRejectInvoice_DuplicateRejection(t *testing.T) {
 	// We need to update our mock to handle this case
 	// For this test, we'll use a special mock
 
-	result, err := service.RejectInvoice(ctx, invoice.ID, models.RejectionReasonDuplicate, "Duplicate invoice", "user_456")
+	result, err := service.RejectInvoice(ctx, "tenant_123", invoice.ID, models.RejectionReasonDuplicate, "Duplicate invoice", "user_456")
 
 	if err == nil {
 		t.Error("Expected error for duplicate rejection, got nil")
@@ -557,14 +557,14 @@ func TestAcceptInvoice_Success(t *testing.T) {
 	}
 
 	// Test acceptance
-	err := service.AcceptInvoice(ctx, invoice.ID, "user_123")
+	err := service.AcceptInvoice(ctx, "tenant_123", invoice.ID, "user_123")
 
 	if err != nil {
 		t.Fatalf("AcceptInvoice failed: %v", err)
 	}
 
 	// Verify invoice status was updated
-	updatedInvoice, _ := invoiceRepo.GetByID(ctx, invoice.ID)
+	updatedInvoice, _ := invoiceRepo.GetByID(ctx, "tenant_123", invoice.ID)
 	if updatedInvoice.StatusDelivery != models.DeliveryStatusAccepted {
 		t.Errorf("Expected status accepted, got %s", updatedInvoice.StatusDelivery)
 	}
@@ -602,7 +602,7 @@ func TestAcceptInvoice_OutboundFails(t *testing.T) {
 		invoiceRepo: invoiceRepo,
 	}
 
-	err := service.AcceptInvoice(ctx, invoice.ID, "user_123")
+	err := service.AcceptInvoice(ctx, "tenant_123", invoice.ID, "user_123")
 
 	if err == nil {
 		t.Error("Expected error for outbound invoice, got nil")

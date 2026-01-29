@@ -150,8 +150,6 @@ func (s *ExplanationService) explainError(err error) *FieldExplanation {
 		return s.explainOIBValidationError(e)
 	case *errors.CustomerValidationError:
 		return s.explainCustomerValidationError(e)
-	case *ublerrors.ValidationError:
-		return s.explainUBLValidationError(e)
 	default:
 		// Handle standard error types
 		return s.explainStandardError(err)

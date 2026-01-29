@@ -97,7 +97,7 @@ type Invoice struct {
 	FallbackReason       string     `json:"fallback_reason,omitempty" db:"fallback_reason"`               // Why fallback was triggered
 	FallbackMethod       string     `json:"fallback_method,omitempty" db:"fallback_method"`               // e.g., "paper", "pdf_email"
 	FallbackIssuedAt     *time.Time `json:"fallback_issued_at,omitempty" db:"fallback_issued_at"`         // When fallback was issued
-	eIzvjestavanjeID     string     `json:"eizvjestavanje_id,omitempty" db:"eizvjestavanje_id"`           // eIzvještavanje submission ID
+	EIzvjestavanjeID     string     `json:"eizvjestavanje_id,omitempty" db:"eizvjestavanje_id"`           // eIzvještavanje submission ID
 	ConvertedToERacunAt  *time.Time `json:"converted_to_eracun_at,omitempty" db:"converted_to_eracun_at"` // When converted from fallback to eRačun
 	ConversionNote       string     `json:"conversion_note,omitempty" db:"conversion_note"`               // Notes about the conversion
 

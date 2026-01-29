@@ -58,8 +58,8 @@ type ComplianceConfig struct {
 type EvidenceCategory string
 
 const (
-	// EvidenceCategoryPolicy is formal policy documents.
-	EvidenceCategoryPolicy EvidenceCategory = "policy_document"
+	// EvidenceCategoryPolicyDocument is formal policy documents.
+	EvidenceCategoryPolicyDocument EvidenceCategory = "policy_document"
 	// EvidenceCategoryApproval is management approval records.
 	EvidenceCategoryApproval EvidenceCategory = "approval_record"
 	// EvidenceCategoryTraining is training completion records.
@@ -174,7 +174,7 @@ func DemoComplianceConfig() *ComplianceConfig {
 
 func defaultEvidenceCategories() map[EvidenceCategory]EvidenceCategoryPolicy {
 	return map[EvidenceCategory]EvidenceCategoryPolicy{
-		EvidenceCategoryPolicy: {
+		EvidenceCategoryPolicyDocument: {
 			RetentionPeriod:     10 * 365 * 24 * time.Hour, // 10 years
 			ReviewFrequency:     "annually",
 			Confidential:        false,

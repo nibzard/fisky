@@ -5,16 +5,17 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jmoiron/sqlx"
 	"fisky/src/internal/models"
 )
 
 // AlertRepository handles certificate alert persistence
 type AlertRepository struct {
-	db *Database
+	db *sqlx.DB
 }
 
 // NewAlertRepository creates a new alert repository
-func NewAlertRepository(db *Database) *AlertRepository {
+func NewAlertRepository(db *sqlx.DB) *AlertRepository {
 	return &AlertRepository{db: db}
 }
 
@@ -29,7 +30,7 @@ func (r *AlertRepository) Create(ctx context.Context, alert *models.CertificateA
 			common_name, issuer
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 	`
-	_, err := r.db.Exec(ctx, query,
+	_, err := r.db.ExecContext(ctx, query,
 		alert.ID, alert.TenantID, alert.CertificateID, alert.CertificateType,
 		alert.Severity, alert.Status, alert.NotAfter, alert.DaysUntilExpiry,
 		alert.Message, alert.ActionRequired, alert.CreatedAt, alert.UpdatedAt,
@@ -55,7 +56,7 @@ func (r *AlertRepository) Update(ctx context.Context, alert *models.CertificateA
 			resolved_by = $11
 		WHERE id = $1
 	`
-	_, err := r.db.Exec(ctx, query,
+	_, err := r.db.ExecContext(ctx, query,
 		alert.ID, alert.Severity, alert.Status, alert.DaysUntilExpiry,
 		alert.Message, alert.ActionRequired, alert.UpdatedAt,
 		alert.ResolvedAt, alert.AckedAt, alert.AckedBy, alert.ResolvedBy,
@@ -74,7 +75,7 @@ func (r *AlertRepository) GetByID(ctx context.Context, id string) (*models.Certi
 		FROM certificate_alerts
 		WHERE id = $1
 	`
-	row := r.db.QueryRow(ctx, query, id)
+	row := r.db.QueryRowContext(ctx, query, id)
 
 	alert := &models.CertificateAlert{}
 	err := row.Scan(
@@ -136,7 +137,7 @@ func (r *AlertRepository) GetActiveByCertificate(ctx context.Context, certID str
 		ORDER BY created_at DESC
 		LIMIT 1
 	`
-	row := r.db.QueryRow(ctx, query, certID)
+	row := r.db.QueryRowContext(ctx, query, certID)
 
 	alert := &models.CertificateAlert{}
 	err := row.Scan(
@@ -221,20 +222,20 @@ func (r *AlertRepository) Query(ctx context.Context, opts *models.AlertReportOpt
 // Delete deletes an alert
 func (r *AlertRepository) Delete(ctx context.Context, id string) error {
 	query := `DELETE FROM certificate_alerts WHERE id = $1`
-	_, err := r.db.Exec(ctx, query, id)
+	_, err := r.db.ExecContext(ctx, query, id)
 	return err
 }
 
 // DeleteOld deletes alerts older than the given date
 func (r *AlertRepository) DeleteOld(ctx context.Context, olderThan time.Time) error {
 	query := `DELETE FROM certificate_alerts WHERE resolved_at IS NOT NULL AND resolved_at < $1`
-	_, err := r.db.Exec(ctx, query, olderThan)
+	_, err := r.db.ExecContext(ctx, query, olderThan)
 	return err
 }
 
 // queryAlerts is a helper that executes a query and returns a slice of alerts
 func (r *AlertRepository) queryAlerts(ctx context.Context, query string, args ...interface{}) ([]*models.CertificateAlert, error) {
-	rows, err := r.db.Query(ctx, query, args...)
+	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

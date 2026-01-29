@@ -6,11 +6,11 @@ import (
 	"crypto/sha256"
 	"encoding/base32"
 	"encoding/base64"
-	stderrors "errors"
 	"fmt"
 	"fisky/src/internal/models"
 	apperrors "fisky/src/pkg/errors"
 	"time"
+	"unicode"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -536,7 +536,41 @@ func (v *BCryptPasswordValidator) Validate(password string) error {
 	if len(password) > MaxPasswordLength {
 		return &apperrors.ErrWeakPassword{Reason: fmt.Sprintf("must be at most %d characters", MaxPasswordLength)}
 	}
-	// Add more validation: complexity, character classes, etc.
+
+	// Validate password complexity
+	var (
+		hasUpper   bool
+		hasLower   bool
+		hasDigit   bool
+		hasSpecial bool
+	)
+
+	for _, ch := range password {
+		switch {
+		case unicode.IsUpper(ch):
+			hasUpper = true
+		case unicode.IsLower(ch):
+			hasLower = true
+		case unicode.IsDigit(ch):
+			hasDigit = true
+		case unicode.IsPunct(ch) || unicode.IsSymbol(ch):
+			hasSpecial = true
+		}
+	}
+
+	if !hasUpper {
+		return &apperrors.ErrWeakPassword{Reason: "must contain at least one uppercase letter"}
+	}
+	if !hasLower {
+		return &apperrors.ErrWeakPassword{Reason: "must contain at least one lowercase letter"}
+	}
+	if !hasDigit {
+		return &apperrors.ErrWeakPassword{Reason: "must contain at least one digit"}
+	}
+	if !hasSpecial {
+		return &apperrors.ErrWeakPassword{Reason: "must contain at least one special character"}
+	}
+
 	return nil
 }
 

@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"sync"
 	"time"
-
-	apperrors "fisky/src/pkg/errors"
 )
 
 // AIServiceConfig holds configuration for AI data protection.

@@ -23,6 +23,7 @@ func NewIsolationService(tenantRepo TenantRepository) *IsolationService {
 type TenantContext struct {
 	TenantID string
 	UserID   string
+	UserName string
 	Role     models.Role
 }
 

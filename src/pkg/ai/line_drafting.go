@@ -9,6 +9,11 @@ import (
 	"time"
 )
 
+// Line drafting confidence thresholds
+const (
+	MaxLineDraftConfidence = 0.95 // Maximum confidence cap for line drafting
+)
+
 // LineDraftingInput contains the user prompt and optional defaults.
 type LineDraftingInput struct {
 	TenantID  string  `json:"tenant_id"`
@@ -260,8 +265,8 @@ func (p *RuleBasedLineDraftingProvider) DraftLines(ctx context.Context, input Li
 	if vatFound || input.VATRate > 0 {
 		confidence += 0.1
 	}
-	if confidence > 0.95 {
-		confidence = 0.95
+	if confidence > MaxLineDraftConfidence {
+		confidence = MaxLineDraftConfidence
 	}
 
 	suggestion := LineDraftSuggestion{

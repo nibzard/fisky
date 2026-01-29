@@ -367,7 +367,7 @@ func (s *FallbackService) GetFallbackStatus(invoice *models.Invoice) *FallbackSt
 		FallbackReason:      invoice.FallbackReason,
 		FallbackMethod:      invoice.FallbackMethod,
 		FallbackIssuedAt:    invoice.FallbackIssuedAt,
-		eIzvjestavanjeID:    invoice.eIzvjestavanjeID,
+		eIzvjestavanjeID:    invoice.EIzvjestavanjeID,
 		CanConvertToERacun:  invoice.CanConvertToERacun(),
 		ConvertedToERacunAt: invoice.ConvertedToERacunAt,
 		ConversionNote:      invoice.ConversionNote,
