@@ -290,6 +290,9 @@ func (m *Manager) UpdateSettings(settings AdminSettings, updatedBy string) error
 		if !settings.FeatureFlags[FeatureFiscalization] {
 			return fmt.Errorf("fiscalization feature must be enabled in production")
 		}
+		if settings.DebugMode {
+			return fmt.Errorf("debug mode should not be enabled in production")
+		}
 	}
 
 	// Apply updates

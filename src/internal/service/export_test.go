@@ -96,23 +96,23 @@ func (m *mockExportRepository) DeleteExpired(ctx context.Context, before time.Ti
 	return count, nil
 }
 
-// mockArtifactRepository is a mock implementation of ArtifactRepository.
-type mockArtifactRepository struct {
+// exportMockArtifactRepository is a mock implementation of ArtifactRepository.
+type exportMockArtifactRepository struct {
 	artifacts map[string][]*models.Artifact
 }
 
-func newMockArtifactRepository() *mockArtifactRepository {
-	return &mockArtifactRepository{
+func newExportMockArtifactRepository() *exportMockArtifactRepository {
+	return &exportMockArtifactRepository{
 		artifacts: make(map[string][]*models.Artifact),
 	}
 }
 
-func (m *mockArtifactRepository) ListByEntity(ctx context.Context, tenantID, entityType, entityID string) ([]*models.Artifact, error) {
+func (m *exportMockArtifactRepository) ListByEntity(ctx context.Context, tenantID, entityType, entityID string) ([]*models.Artifact, error) {
 	key := tenantID + ":" + entityType + ":" + entityID
 	return m.artifacts[key], nil
 }
 
-func (m *mockArtifactRepository) GetByID(ctx context.Context, artifactID string) (*models.Artifact, error) {
+func (m *exportMockArtifactRepository) GetByID(ctx context.Context, artifactID string) (*models.Artifact, error) {
 	return &models.Artifact{
 		ID:       artifactID,
 		Location: artifactID,
@@ -160,37 +160,37 @@ func (m *mockReportEvidenceRepository) ListByTenantAndPeriod(ctx context.Context
 	return m.evidence[tenantID+":"+period], nil
 }
 
-// mockAuditRepository is a mock implementation of AuditRepository.
-type mockAuditRepository struct {
+// exportMockAuditRepository is a mock implementation of AuditRepository.
+type exportMockAuditRepository struct {
 	logs map[string][]*models.AuditLog
 }
 
-func newMockAuditRepository() *mockAuditRepository {
-	return &mockAuditRepository{
+func newExportMockAuditRepository() *exportMockAuditRepository {
+	return &exportMockAuditRepository{
 		logs: make(map[string][]*models.AuditLog),
 	}
 }
 
-func (m *mockAuditRepository) ListByTenant(ctx context.Context, tenantID string, limit, offset int) ([]*models.AuditLog, error) {
+func (m *exportMockAuditRepository) ListByTenant(ctx context.Context, tenantID string, limit, offset int) ([]*models.AuditLog, error) {
 	return m.logs[tenantID], nil
 }
 
-func (m *mockAuditRepository) ListByTenantDateRange(ctx context.Context, tenantID string, start, end time.Time) ([]*models.AuditLog, error) {
+func (m *exportMockAuditRepository) ListByTenantDateRange(ctx context.Context, tenantID string, start, end time.Time) ([]*models.AuditLog, error) {
 	return m.logs[tenantID], nil
 }
 
-// mockInvoiceRepository is a mock implementation of InvoiceRepository.
-type mockInvoiceRepository struct {
+// exportMockInvoiceRepository is a mock implementation of InvoiceRepository.
+type exportMockInvoiceRepository struct {
 	invoices map[string][]*models.Invoice
 }
 
-func newMockInvoiceRepository() *mockInvoiceRepository {
-	return &mockInvoiceRepository{
+func newExportMockInvoiceRepository() *exportMockInvoiceRepository {
+	return &exportMockInvoiceRepository{
 		invoices: make(map[string][]*models.Invoice),
 	}
 }
 
-func (m *mockInvoiceRepository) ListByDateRange(ctx context.Context, tenantID string, start, end time.Time) ([]*models.Invoice, error) {
+func (m *exportMockInvoiceRepository) ListByDateRange(ctx context.Context, tenantID string, start, end time.Time) ([]*models.Invoice, error) {
 	return m.invoices[tenantID], nil
 }
 

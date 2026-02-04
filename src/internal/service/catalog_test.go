@@ -183,11 +183,11 @@ func (m *mockIsolationService) IsAdmin(ctx context.Context) bool {
 }
 
 // mockAuditLogger is a mock implementation for testing
-type mockAuditLogger struct {
+type catalogMockAuditLogger struct {
 	entries []*models.AuditLog
 }
 
-func (m *mockAuditLogger) Log(ctx context.Context, entry *models.AuditLog) error {
+func (m *catalogMockAuditLogger) Log(ctx context.Context, entry *models.AuditLog) error {
 	m.entries = append(m.entries, entry)
 	return nil
 }
@@ -196,7 +196,7 @@ func TestProductService_Create(t *testing.T) {
 	ctx := context.Background()
 	productRepo := newMockProductRepository()
 	isolation := &mockIsolationService{}
-	auditLogger := &mockAuditLogger{}
+	auditLogger := &catalogMockAuditLogger{}
 
 	service := NewProductService(productRepo, isolation, auditLogger)
 
@@ -361,7 +361,7 @@ func TestProductService_GetByID(t *testing.T) {
 	ctx := context.Background()
 	productRepo := newMockProductRepository()
 	isolation := &mockIsolationService{}
-	auditLogger := &mockAuditLogger{}
+	auditLogger := &catalogMockAuditLogger{}
 
 	service := NewProductService(productRepo, isolation, auditLogger)
 
@@ -402,7 +402,7 @@ func TestProductService_Delete(t *testing.T) {
 	ctx := context.Background()
 	productRepo := newMockProductRepository()
 	isolation := &mockIsolationService{}
-	auditLogger := &mockAuditLogger{}
+	auditLogger := &catalogMockAuditLogger{}
 
 	service := NewProductService(productRepo, isolation, auditLogger)
 
@@ -446,7 +446,7 @@ func TestProductService_ToInvoiceLine(t *testing.T) {
 	ctx := context.Background()
 	productRepo := newMockProductRepository()
 	isolation := &mockIsolationService{}
-	auditLogger := &mockAuditLogger{}
+	auditLogger := &catalogMockAuditLogger{}
 
 	service := NewProductService(productRepo, isolation, auditLogger)
 
@@ -502,7 +502,7 @@ func TestProductService_SearchProducts(t *testing.T) {
 	ctx := context.Background()
 	productRepo := newMockProductRepository()
 	isolation := &mockIsolationService{}
-	auditLogger := &mockAuditLogger{}
+	auditLogger := &catalogMockAuditLogger{}
 
 	service := NewProductService(productRepo, isolation, auditLogger)
 

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"fisky/src/internal/models"
+	"fisky/src/internal/repo"
 	"fisky/src/pkg/errors"
 )
 
@@ -32,24 +33,36 @@ func (m *mockInvoiceRepositoryReject) Update(ctx context.Context, inv *models.In
 	return nil
 }
 
-func (m *mockInvoiceRepositoryReject) List(ctx context.Context, filter InvoiceFilter) ([]*models.Invoice, error) {
+func (m *mockInvoiceRepositoryReject) List(ctx context.Context, tenantID string, filter repo.InvoiceFilter) ([]*models.Invoice, error) {
 	return nil, nil
 }
 
-func (m *mockInvoiceRepositoryReject) Count(ctx context.Context, filter InvoiceFilter) (int64, error) {
+func (m *mockInvoiceRepositoryReject) Count(ctx context.Context, tenantID string, filter repo.InvoiceFilter) (int64, error) {
 	return 0, nil
 }
 
-type mockRejectionRepository struct {
+func (m *mockInvoiceRepositoryReject) GetByInvoiceNumber(ctx context.Context, tenantID string, number string) (*models.Invoice, error) {
+	return nil, nil
+}
+
+func (m *mockInvoiceRepositoryReject) Delete(ctx context.Context, tenantID, invoiceID string) error {
+	return nil
+}
+
+func (m *mockInvoiceRepositoryReject) ExistsByNumber(ctx context.Context, tenantID string, number string, excludeID string) (bool, error) {
+	return false, nil
+}
+
+type rejectionMockRejectionRepository struct {
 	rejections map[string]*models.Rejection
 }
 
-func (m *mockRejectionRepository) Create(ctx context.Context, rejection *models.Rejection) error {
+func (m *rejectionMockRejectionRepository) Create(ctx context.Context, rejection *models.Rejection) error {
 	m.rejections[rejection.ID] = rejection
 	return nil
 }
 
-func (m *mockRejectionRepository) GetByID(ctx context.Context, id string) (*models.Rejection, error) {
+func (m *rejectionMockRejectionRepository) GetByID(ctx context.Context, id string) (*models.Rejection, error) {
 	rej, ok := m.rejections[id]
 	if !ok {
 		return nil, &ErrNotFound{Type: "rejection", ID: id}
@@ -57,7 +70,7 @@ func (m *mockRejectionRepository) GetByID(ctx context.Context, id string) (*mode
 	return rej, nil
 }
 
-func (m *mockRejectionRepository) GetByInvoiceID(ctx context.Context, invoiceID string) (*models.Rejection, error) {
+func (m *rejectionMockRejectionRepository) GetByInvoiceID(ctx context.Context, invoiceID string) (*models.Rejection, error) {
 	for _, rej := range m.rejections {
 		if rej.InvoiceID == invoiceID {
 			return rej, nil
@@ -66,29 +79,29 @@ func (m *mockRejectionRepository) GetByInvoiceID(ctx context.Context, invoiceID 
 	return nil, &ErrNotFound{Type: "rejection", ID: invoiceID}
 }
 
-func (m *mockRejectionRepository) Update(ctx context.Context, rejection *models.Rejection) error {
+func (m *rejectionMockRejectionRepository) Update(ctx context.Context, rejection *models.Rejection) error {
 	m.rejections[rejection.ID] = rejection
 	return nil
 }
 
-func (m *mockRejectionRepository) List(ctx context.Context, filter RejectionFilter) ([]*models.Rejection, error) {
+func (m *rejectionMockRejectionRepository) List(ctx context.Context, filter RejectionFilter) ([]*models.Rejection, error) {
 	return nil, nil
 }
 
-func (m *mockRejectionRepository) GetPendingForReporting(ctx context.Context, tenantID string, period string) ([]*models.Rejection, error) {
+func (m *rejectionMockRejectionRepository) GetPendingForReporting(ctx context.Context, tenantID string, period string) ([]*models.Rejection, error) {
 	return nil, nil
 }
 
-type mockInboundMessageRepository struct {
+type rejectionMockInboundMessageRepository struct {
 	messages map[string]*models.InboundMessage
 }
 
-func (m *mockInboundMessageRepository) Create(ctx context.Context, msg *models.InboundMessage) error {
+func (m *rejectionMockInboundMessageRepository) Create(ctx context.Context, msg *models.InboundMessage) error {
 	m.messages[msg.ID] = msg
 	return nil
 }
 
-func (m *mockInboundMessageRepository) GetByID(ctx context.Context, id string) (*models.InboundMessage, error) {
+func (m *rejectionMockInboundMessageRepository) GetByID(ctx context.Context, id string) (*models.InboundMessage, error) {
 	msg, ok := m.messages[id]
 	if !ok {
 		return nil, &ErrNotFound{Type: "inbound_message", ID: id}
@@ -96,7 +109,7 @@ func (m *mockInboundMessageRepository) GetByID(ctx context.Context, id string) (
 	return msg, nil
 }
 
-func (m *mockInboundMessageRepository) GetByMessageID(ctx context.Context, messageID string) (*models.InboundMessage, error) {
+func (m *rejectionMockInboundMessageRepository) GetByMessageID(ctx context.Context, messageID string) (*models.InboundMessage, error) {
 	for _, msg := range m.messages {
 		if msg.MessageID == messageID {
 			return msg, nil
@@ -105,7 +118,7 @@ func (m *mockInboundMessageRepository) GetByMessageID(ctx context.Context, messa
 	return nil, &ErrNotFound{Type: "inbound_message", ID: messageID}
 }
 
-func (m *mockInboundMessageRepository) GetByTrackingID(ctx context.Context, trackingID string) (*models.InboundMessage, error) {
+func (m *rejectionMockInboundMessageRepository) GetByTrackingID(ctx context.Context, trackingID string) (*models.InboundMessage, error) {
 	for _, msg := range m.messages {
 		if msg.TrackingIdentifier == trackingID {
 			return msg, nil
@@ -114,20 +127,20 @@ func (m *mockInboundMessageRepository) GetByTrackingID(ctx context.Context, trac
 	return nil, &ErrNotFound{Type: "inbound_message", ID: trackingID}
 }
 
-func (m *mockInboundMessageRepository) Update(ctx context.Context, msg *models.InboundMessage) error {
+func (m *rejectionMockInboundMessageRepository) Update(ctx context.Context, msg *models.InboundMessage) error {
 	m.messages[msg.ID] = msg
 	return nil
 }
 
-func (m *mockInboundMessageRepository) List(ctx context.Context, filter InboundMessageFilter) ([]*models.InboundMessage, error) {
+func (m *rejectionMockInboundMessageRepository) List(ctx context.Context, filter repo.InboundMessageFilter) ([]*models.InboundMessage, error) {
 	return nil, nil
 }
 
-func (m *mockInboundMessageRepository) Count(ctx context.Context, filter InboundMessageFilter) (int64, error) {
+func (m *rejectionMockInboundMessageRepository) Count(ctx context.Context, filter repo.InboundMessageFilter) (int64, error) {
 	return 0, nil
 }
 
-func (m *mockInboundMessageRepository) GetByTenantOIB(ctx context.Context, tenantOIB string, filter InboundMessageFilter) ([]*models.InboundMessage, error) {
+func (m *rejectionMockInboundMessageRepository) GetByTenantOIB(ctx context.Context, tenantOIB string, filter repo.InboundMessageFilter) ([]*models.InboundMessage, error) {
 	return nil, nil
 }
 
@@ -185,10 +198,10 @@ func TestRejectInvoice_Success(t *testing.T) {
 			invoice.ID: invoice,
 		},
 	}
-	rejectionRepo := &mockRejectionRepository{
+	rejectionRepo := &rejectionMockRejectionRepository{
 		rejections: make(map[string]*models.Rejection),
 	}
-	inboundRepo := &mockInboundMessageRepository{
+	inboundRepo := &rejectionMockInboundMessageRepository{
 		messages: map[string]*models.InboundMessage{
 			inboundMsg.ID: inboundMsg,
 		},
@@ -342,7 +355,7 @@ func TestRejectInvoice_NotInbound(t *testing.T) {
 			invoice.ID: invoice,
 		},
 	}
-	rejectionRepo := &mockRejectionRepository{
+	rejectionRepo := &rejectionMockRejectionRepository{
 		rejections: make(map[string]*models.Rejection),
 	}
 
@@ -405,7 +418,7 @@ func TestRejectInvoice_InvalidStatus(t *testing.T) {
 			invoice.ID: invoice,
 		},
 	}
-	rejectionRepo := &mockRejectionRepository{
+	rejectionRepo := &rejectionMockRejectionRepository{
 		rejections: make(map[string]*models.Rejection),
 	}
 
@@ -479,7 +492,7 @@ func TestRejectInvoice_DuplicateRejection(t *testing.T) {
 			invoice.ID: invoice,
 		},
 	}
-	rejectionRepo := &mockRejectionRepository{
+	rejectionRepo := &rejectionMockRejectionRepository{
 		rejections: map[string]*models.Rejection{
 			existingRejection.ID: existingRejection,
 		},
@@ -759,8 +772,3 @@ func TestRejectionReasonRequiresText(t *testing.T) {
 }
 
 // mockAuditLogger is a simple mock for testing
-type mockAuditLogger struct{}
-
-func (m *mockAuditLogger) Log(ctx context.Context, entry *models.AuditLog) error {
-	return nil
-}

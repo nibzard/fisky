@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"fisky/src/internal/models"
+	"fisky/src/internal/repo"
 )
 
 // MockFiscalizationRepository is a mock implementation for testing
@@ -81,23 +82,27 @@ func (m *MockInvoiceRepositoryDashboard) Update(ctx context.Context, invoice *mo
 	return nil
 }
 
-func (m *MockInvoiceRepositoryDashboard) GetByID(ctx context.Context, id string) (*models.Invoice, error) {
+func (m *MockInvoiceRepositoryDashboard) GetByID(ctx context.Context, tenantID, invoiceID string) (*models.Invoice, error) {
 	return nil, nil
 }
 
-func (m *MockInvoiceRepositoryDashboard) GetByTenant(ctx context.Context, tenantID string, opts models.GetInvoicesOptions) ([]*models.Invoice, error) {
+func (m *MockInvoiceRepositoryDashboard) GetByInvoiceNumber(ctx context.Context, tenantID string, number string) (*models.Invoice, error) {
 	return nil, nil
 }
 
-func (m *MockInvoiceRepositoryDashboard) GetByNumber(ctx context.Context, tenantID string, number string) (*models.Invoice, error) {
+func (m *MockInvoiceRepositoryDashboard) List(ctx context.Context, tenantID string, filter repo.InvoiceFilter) ([]*models.Invoice, error) {
 	return nil, nil
 }
 
-func (m *MockInvoiceRepositoryDashboard) Delete(ctx context.Context, id string) error {
+func (m *MockInvoiceRepositoryDashboard) Count(ctx context.Context, tenantID string, filter repo.InvoiceFilter) (int64, error) {
+	return 0, nil
+}
+
+func (m *MockInvoiceRepositoryDashboard) Delete(ctx context.Context, tenantID, invoiceID string) error {
 	return nil
 }
 
-func (m *MockInvoiceRepositoryDashboard) ExistsNumber(ctx context.Context, tenantID string, number string, excludeID string) (bool, error) {
+func (m *MockInvoiceRepositoryDashboard) ExistsByNumber(ctx context.Context, tenantID string, number string, excludeID string) (bool, error) {
 	return false, nil
 }
 

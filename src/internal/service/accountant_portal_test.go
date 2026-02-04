@@ -114,37 +114,6 @@ func (m *mockAccountantExportService) DownloadExport(_ context.Context, _ string
 	return m.downloadExport, m.downloadBytes, nil
 }
 
-type mockAuditLogger struct {
-	entries []*models.AuditLog
-}
-
-func (m *mockAuditLogger) Log(_ context.Context, entry *models.AuditLog) error {
-	m.entries = append(m.entries, entry)
-	return nil
-}
-
-func (m *mockAuditLogger) LogAction(ctx context.Context, action models.AuditAction, targetType, targetID string, success bool, details map[string]interface{}) error {
-	return m.Log(ctx, &models.AuditLog{
-		Action:     action,
-		TargetType: targetType,
-		TargetID:   targetID,
-		Success:    success,
-		Details:    details,
-	})
-}
-
-func (m *mockAuditLogger) LogWithState(ctx context.Context, action models.AuditAction, targetType, targetID string, success bool, details, beforeState, afterState map[string]interface{}) error {
-	return m.Log(ctx, &models.AuditLog{
-		Action:      action,
-		TargetType:  targetType,
-		TargetID:    targetID,
-		Success:     success,
-		Details:     details,
-		BeforeState: beforeState,
-		AfterState:  afterState,
-	})
-}
-
 func TestAccountantPortalService_ListTenantsFiltersAccountants(t *testing.T) {
 	ctx := context.Background()
 	userID := "accountant-1"

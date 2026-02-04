@@ -43,22 +43,22 @@ func (m *mockUBLGenerator) GenerateInvoice(invoice *models.Invoice) ([]byte, err
 }
 
 // mockInvoiceRepository is a mock invoice repository for testing
-type mockInvoiceRepository struct {
+type outboundMockInvoiceRepository struct {
 	invoices map[string]*models.Invoice
 }
 
-func newMockInvoiceRepository() *mockInvoiceRepository {
-	return &mockInvoiceRepository{
+func newOutboundMockInvoiceRepository() *outboundMockInvoiceRepository {
+	return &outboundMockInvoiceRepository{
 		invoices: make(map[string]*models.Invoice),
 	}
 }
 
-func (m *mockInvoiceRepository) Create(ctx context.Context, invoice *models.Invoice) error {
+func (m *outboundMockInvoiceRepository) Create(ctx context.Context, invoice *models.Invoice) error {
 	m.invoices[invoice.ID] = invoice
 	return nil
 }
 
-func (m *mockInvoiceRepository) GetByID(ctx context.Context, tenantID, invoiceID string) (*models.Invoice, error) {
+func (m *outboundMockInvoiceRepository) GetByID(ctx context.Context, tenantID, invoiceID string) (*models.Invoice, error) {
 	inv, ok := m.invoices[invoiceID]
 	if !ok {
 		return nil, &ErrInvoiceNotFound{InvoiceID: invoiceID}
@@ -66,23 +66,23 @@ func (m *mockInvoiceRepository) GetByID(ctx context.Context, tenantID, invoiceID
 	return inv, nil
 }
 
-func (m *mockInvoiceRepository) Update(ctx context.Context, invoice *models.Invoice) error {
+func (m *outboundMockInvoiceRepository) Update(ctx context.Context, invoice *models.Invoice) error {
 	m.invoices[invoice.ID] = invoice
 	return nil
 }
 
 // mockAuditLogger is a mock audit logger for testing
-type mockAuditLogger struct {
+type outboundMockAuditLogger struct {
 	logs []*models.AuditLog
 }
 
-func newMockAuditLogger() *mockAuditLogger {
-	return &mockAuditLogger{
+func newOutboundMockAuditLogger() *outboundMockAuditLogger {
+	return &outboundMockAuditLogger{
 		logs: make([]*models.AuditLog, 0),
 	}
 }
 
-func (m *mockAuditLogger) Log(ctx context.Context, log *models.AuditLog) error {
+func (m *outboundMockAuditLogger) Log(ctx context.Context, log *models.AuditLog) error {
 	m.logs = append(m.logs, log)
 	return nil
 }
@@ -100,8 +100,8 @@ func TestNewOutboundService(t *testing.T) {
 	as4Client := &mockAS4Client{}
 	ublGen := &mockUBLGenerator{}
 	deliverySvc := NewDeliveryServiceLite()
-	repo := newMockInvoiceRepository()
-	auditLog := newMockAuditLogger()
+	repo := newOutboundMockInvoiceRepository()
+	auditLog := newOutboundMockAuditLogger()
 
 	svc := NewOutboundService(as4Client, ublGen, deliverySvc, repo, auditLog, "12345678901")
 
@@ -117,8 +117,8 @@ func TestOutboundServicePrepareToSend(t *testing.T) {
 	as4Client := &mockAS4Client{}
 	ublGen := &mockUBLGenerator{}
 	deliverySvc := NewDeliveryServiceLite()
-	repo := newMockInvoiceRepository()
-	auditLog := newMockAuditLogger()
+	repo := newOutboundMockInvoiceRepository()
+	auditLog := newOutboundMockAuditLogger()
 
 	svc := NewOutboundService(as4Client, ublGen, deliverySvc, repo, auditLog, "12345678901")
 
@@ -150,8 +150,8 @@ func TestOutboundServiceSendInvoiceSuccess(t *testing.T) {
 	as4Client := &mockAS4Client{}
 	ublGen := &mockUBLGenerator{}
 	deliverySvc := NewDeliveryServiceLite()
-	repo := newMockInvoiceRepository()
-	auditLog := newMockAuditLogger()
+	repo := newOutboundMockInvoiceRepository()
+	auditLog := newOutboundMockAuditLogger()
 
 	svc := NewOutboundService(as4Client, ublGen, deliverySvc, repo, auditLog, "12345678901")
 
@@ -201,8 +201,8 @@ func TestOutboundServiceSendInvoiceValidationError(t *testing.T) {
 	as4Client := &mockAS4Client{}
 	ublGen := &mockUBLGenerator{}
 	deliverySvc := NewDeliveryServiceLite()
-	repo := newMockInvoiceRepository()
-	auditLog := newMockAuditLogger()
+	repo := newOutboundMockInvoiceRepository()
+	auditLog := newOutboundMockAuditLogger()
 
 	svc := NewOutboundService(as4Client, ublGen, deliverySvc, repo, auditLog, "12345678901")
 
@@ -246,8 +246,8 @@ func TestOutboundServiceSendInvoiceAS4Failure(t *testing.T) {
 	}
 	ublGen := &mockUBLGenerator{}
 	deliverySvc := NewDeliveryServiceLite()
-	repo := newMockInvoiceRepository()
-	auditLog := newMockAuditLogger()
+	repo := newOutboundMockInvoiceRepository()
+	auditLog := newOutboundMockAuditLogger()
 
 	svc := NewOutboundService(as4Client, ublGen, deliverySvc, repo, auditLog, "12345678901")
 
@@ -289,8 +289,8 @@ func TestOutboundServiceSendBulk(t *testing.T) {
 	as4Client := &mockAS4Client{}
 	ublGen := &mockUBLGenerator{}
 	deliverySvc := NewDeliveryServiceLite()
-	repo := newMockInvoiceRepository()
-	auditLog := newMockAuditLogger()
+	repo := newOutboundMockInvoiceRepository()
+	auditLog := newOutboundMockAuditLogger()
 
 	svc := NewOutboundService(as4Client, ublGen, deliverySvc, repo, auditLog, "12345678901")
 
@@ -330,8 +330,8 @@ func TestOutboundServiceGetTrackingInfo(t *testing.T) {
 	as4Client := &mockAS4Client{}
 	ublGen := &mockUBLGenerator{}
 	deliverySvc := NewDeliveryServiceLite()
-	repo := newMockInvoiceRepository()
-	auditLog := newMockAuditLogger()
+	repo := newOutboundMockInvoiceRepository()
+	auditLog := newOutboundMockAuditLogger()
 
 	svc := NewOutboundService(as4Client, ublGen, deliverySvc, repo, auditLog, "12345678901")
 

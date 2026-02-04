@@ -104,7 +104,6 @@ type Contact struct {
 
 // PaymentMeans represents payment instructions
 type PaymentMeans struct {
-	Code string `xml:"PaymentMeansCode,omitempty"`
 	PaymentMeansCode string `xml:"PaymentMeansCode,omitempty"`
 	PaymentID string `xml:"PaymentID,omitempty"`
 	PayeeFinancialAccount *PayeeFinancialAccount `xml:"PayeeFinancialAccount,omitempty"`

@@ -348,7 +348,7 @@ func TestClientValidateSendRequest(t *testing.T) {
 
 func TestClientIdempotency(t *testing.T) {
 	store := newMockIdempotencyStore()
-	client, err := NewClient(&Config{
+	_, err := NewClient(&Config{
 		DomibusURL:       "https://domibus.example.com",
 		GatewayID:        "urn:fisky:as4:gateway",
 		GatewayOIB:       "12345678901",

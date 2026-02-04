@@ -96,7 +96,7 @@ func NewFilesystemBackend(cfg *FilesystemConfig) (*FilesystemBackend, error) {
 // Store stores content at the given location.
 // Returns ErrAlreadyExists if a file already exists at the location.
 func (b *FilesystemBackend) Store(ctx context.Context, location string, content []byte) (int64, error) {
-	return b.StoreReader(ctx, location, bytesReader(content))
+	return b.StoreReader(ctx, location, &bytesReader{data: content})
 }
 
 // StoreReader stores content from a reader at the given location.
@@ -234,13 +234,17 @@ func (b *FilesystemBackend) fullPath(location string) string {
 	return filepath.Join(b.basePath, location)
 }
 
-// bytesReader converts a byte slice to an io.Reader.
-type bytesReader []byte
+// bytesReader converts a byte slice to an io.Reader with position tracking.
+type bytesReader struct {
+	data []byte
+	pos  int
+}
 
-func (b bytesReader) Read(p []byte) (int, error) {
-	if len(b) == 0 {
+func (b *bytesReader) Read(p []byte) (int, error) {
+	if b.pos >= len(b.data) {
 		return 0, io.EOF
 	}
-	n := copy(p, b)
+	n := copy(p, b.data[b.pos:])
+	b.pos += n
 	return n, nil
 }

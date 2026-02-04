@@ -343,9 +343,18 @@ func isValidMPSURL(url string) bool {
 	if !strings.HasPrefix(url, "https://") {
 		return false
 	}
-	// Must have a path component (MPS metadata endpoint)
-	// This is a basic check; more thorough validation may be needed
-	return strings.Contains(url, "/")
+	// Must have a path component AFTER the scheme and hostname
+	// Find the end of the hostname (after "https://" and before the next "/")
+	// and check there's a path component after that
+	afterScheme := strings.TrimPrefix(url, "https://")
+	slashIdx := strings.Index(afterScheme, "/")
+	if slashIdx == -1 {
+		// No slash found, meaning no path component
+		return false
+	}
+	// A path component exists (even if just "/" which is the root path)
+	// The key requirement is that there IS a slash after the hostname
+	return true
 }
 
 // parseNAPTRRegexp attempts to extract a URL from a NAPTR regexp field
@@ -354,22 +363,39 @@ func parseNAPTRRegexp(regexp string) (string, bool) {
 	// NAPTR regexp format: delimiter pattern replacement delimiter flags
 	// RFC 3403: delim = 1*255 / (%x0-1F / %x7F-FF) ; any non-special char
 	// Common delimiters: "!", "~", "/"
+	// Note: When delimiter is "/", it can also appear in the URL, so we need
+	// to find the first and last occurrence of the delimiter, not split on all.
 	if len(regexp) < 2 {
 		return "", false
 	}
 
 	delim := regexp[0]
-	parts := strings.SplitN(regexp, string(delim), -1)
-	// Expected: "", pattern, replacement, "", [flags]
-	// Split with delimiter at start and end produces at least 4 parts
-	if len(parts) < 4 {
+	delimStr := string(delim)
+
+	// Find the first delimiter (at position 0) and the last delimiter
+	// The format is: <delim>pattern<delim>replacement<delim>[flags]
+	// So we need to find the 2nd and 3rd delimiter to extract replacement
+	firstDelimIdx := 0 // Always at position 0
+	secondDelimIdx := strings.Index(regexp[firstDelimIdx+1:], delimStr)
+	if secondDelimIdx == -1 {
+		return "", false
+	}
+	secondDelimIdx += firstDelimIdx + 1
+
+	// Find the third delimiter (after the replacement)
+	// The replacement ends at the last delimiter if there are no flags,
+	// or at the second-to-last if there are flags
+	thirdDelimIdx := strings.LastIndex(regexp, delimStr)
+	if thirdDelimIdx == secondDelimIdx {
 		return "", false
 	}
 
-	// The replacement part (index 2) should contain the URL
-	url := parts[2]
-	if isValidMPSURL(url) {
-		return url, true
+	// Extract the replacement (between 2nd and 3rd delimiter)
+	replacement := regexp[secondDelimIdx+1 : thirdDelimIdx]
+
+	// Check if the replacement is a valid URL
+	if isValidMPSURL(replacement) {
+		return replacement, true
 	}
 
 	return "", false

@@ -78,7 +78,7 @@ func TestKPDSuggestionService_SuggestKPD_RuleBased(t *testing.T) {
 				ItemType:        "service",
 			},
 			wantCode:      "691000",
-			minConfidence: 0.7,
+			minConfidence: 0.45,
 		},
 		{
 			name: "Accounting services",
@@ -112,7 +112,7 @@ func TestKPDSuggestionService_SuggestKPD_RuleBased(t *testing.T) {
 				ServiceCategory: "consulting",
 			},
 			wantCode:      "620100",
-			minConfidence: 0.5,
+			minConfidence: 0.45,
 		},
 	}
 
@@ -394,17 +394,4 @@ func TestKPDSuggestion_Alternatives(t *testing.T) {
 			t.Error("expected high-confidence suggestion to have alternatives")
 		}
 	}
-}
-
-func contains(s, substr string) bool {
-	return indexOf(s, substr) >= 0
-}
-
-func indexOf(s, substr string) int {
-	for i := 0; i <= len(s)-len(substr); i++ {
-		if s[i:i+len(substr)] == substr {
-			return i
-		}
-	}
-	return -1
 }

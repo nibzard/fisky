@@ -7,6 +7,7 @@ import (
 
 	"fisky/src/internal/models"
 	"fisky/src/internal/queue"
+	"fisky/src/internal/repo"
 	"fisky/src/pkg/logging"
 )
 
@@ -21,9 +22,9 @@ func (m *mockInvoiceRepository) Update(ctx context.Context, invoice *models.Invo
 	return nil
 }
 
-func (m *mockInvoiceRepository) GetByID(ctx context.Context, id string) (*models.Invoice, error) {
+func (m *mockInvoiceRepository) GetByID(ctx context.Context, tenantID, invoiceID string) (*models.Invoice, error) {
 	return &models.Invoice{
-		ID:                          id,
+		ID:                          invoiceID,
 		TenantID:                    "tenant_123",
 		Direction:                   models.InvoiceDirectionInbound,
 		InvoiceNumber:               "INV-2024-001",
@@ -32,12 +33,24 @@ func (m *mockInvoiceRepository) GetByID(ctx context.Context, id string) (*models
 	}, nil
 }
 
-func (m *mockInvoiceRepository) List(ctx context.Context, filter models.InvoiceFilter) ([]*models.Invoice, error) {
+func (m *mockInvoiceRepository) GetByInvoiceNumber(ctx context.Context, tenantID string, number string) (*models.Invoice, error) {
 	return nil, nil
 }
 
-func (m *mockInvoiceRepository) Delete(ctx context.Context, id string) error {
+func (m *mockInvoiceRepository) List(ctx context.Context, tenantID string, filter repo.InvoiceFilter) ([]*models.Invoice, error) {
+	return nil, nil
+}
+
+func (m *mockInvoiceRepository) Count(ctx context.Context, tenantID string, filter repo.InvoiceFilter) (int64, error) {
+	return 0, nil
+}
+
+func (m *mockInvoiceRepository) Delete(ctx context.Context, tenantID, invoiceID string) error {
 	return nil
+}
+
+func (m *mockInvoiceRepository) ExistsByNumber(ctx context.Context, tenantID string, number string, excludeID string) (bool, error) {
+	return false, nil
 }
 
 // mockQueue is a mock implementation of the job queue for testing
@@ -63,13 +76,13 @@ func (m *mockQueue) Shutdown(ctx context.Context) error {
 }
 
 // mockAuditLogger is a mock implementation of AuditLogger for testing
-type mockAuditLogger struct{}
+type fiscalization_schedulerMockAuditLogger struct{}
 
-func (m *mockAuditLogger) Log(ctx context.Context, entry *models.AuditLog) error {
+func (m *fiscalization_schedulerMockAuditLogger) Log(ctx context.Context, entry *models.AuditLog) error {
 	return nil
 }
 
-func (m *mockAuditLogger) Query(ctx context.Context, filter models.AuditFilter) ([]*models.AuditLog, error) {
+func (m *fiscalization_schedulerMockAuditLogger) Query(ctx context.Context, filter repo.AuditFilter) ([]*models.AuditLog, error) {
 	return nil, nil
 }
 
@@ -83,7 +96,7 @@ func TestRecipientFiscalizationScheduler_Schedule(t *testing.T) {
 	fiscalizationService := &FiscalizationService{}
 	invoiceRepo := &mockInvoiceRepository{}
 	mockQ := &mockQueue{}
-	auditLogger := &mockAuditLogger{}
+	auditLogger := &fiscalization_schedulerMockAuditLogger{}
 
 	scheduler := NewRecipientFiscalizationScheduler(
 		fiscalizationService,
@@ -153,7 +166,7 @@ func TestRecipientFiscalizationScheduler_ScheduleAlreadyFiscalized(t *testing.T)
 	fiscalizationService := &FiscalizationService{}
 	invoiceRepo := &mockInvoiceRepository{}
 	mockQ := &mockQueue{}
-	auditLogger := &mockAuditLogger{}
+	auditLogger := &fiscalization_schedulerMockAuditLogger{}
 
 	scheduler := NewRecipientFiscalizationScheduler(
 		fiscalizationService,
@@ -206,7 +219,7 @@ func TestRecipientFiscalizationScheduler_OutboundInvoiceRejected(t *testing.T) {
 	fiscalizationService := &FiscalizationService{}
 	invoiceRepo := &mockInvoiceRepository{}
 	mockQ := &mockQueue{}
-	auditLogger := &mockAuditLogger{}
+	auditLogger := &fiscalization_schedulerMockAuditLogger{}
 
 	scheduler := NewRecipientFiscalizationScheduler(
 		fiscalizationService,
@@ -250,7 +263,7 @@ func TestRecipientFiscalizationScheduler_StartStop(t *testing.T) {
 	fiscalizationService := &FiscalizationService{}
 	invoiceRepo := &mockInvoiceRepository{}
 	mockQ := &mockQueue{}
-	auditLogger := &mockAuditLogger{}
+	auditLogger := &fiscalization_schedulerMockAuditLogger{}
 
 	scheduler := NewRecipientFiscalizationScheduler(
 		fiscalizationService,
@@ -296,7 +309,7 @@ func TestRecipientFiscalizationScheduler_GetSLAStatus(t *testing.T) {
 	fiscalizationService := &FiscalizationService{}
 	invoiceRepo := &mockInvoiceRepository{}
 	mockQ := &mockQueue{}
-	auditLogger := &mockAuditLogger{}
+	auditLogger := &fiscalization_schedulerMockAuditLogger{}
 
 	scheduler := NewRecipientFiscalizationScheduler(
 		fiscalizationService,

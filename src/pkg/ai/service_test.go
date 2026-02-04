@@ -3,7 +3,6 @@ package ai
 import (
 	"context"
 	"testing"
-	"time"
 )
 
 func TestNewAIDataService(t *testing.T) {
@@ -259,7 +258,7 @@ func TestAIDataService_GetResidencyStats(t *testing.T) {
 			providerName = "us-test" // Will fail in strict mode, but will be logged
 		}
 
-		_ = service.PrepareRequest(
+		_, _ = service.PrepareRequest(
 			context.Background(),
 			RequestTypeLineDrafting,
 			providerName,

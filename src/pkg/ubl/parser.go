@@ -327,8 +327,6 @@ func (p *Parser) mapPaymentMeans(ublPM PaymentMeans, inv *models.Invoice, result
 	// Payment means code
 	if ublPM.PaymentMeansCode != "" {
 		inv.PaymentTerms.Means = ublPM.PaymentMeansCode
-	} else if ublPM.Code != "" {
-		inv.PaymentTerms.Means = ublPM.Code
 	}
 
 	// Payment reference

@@ -10,26 +10,26 @@ import (
 )
 
 // mockInboundMessageRepository is a mock implementation of InboundMessageRepository
-type mockInboundMessageRepository struct {
+type inboundMockInboundMessageRepository struct {
 	messages map[string]*models.InboundMessage
 }
 
-func newMockInboundMessageRepository() *mockInboundMessageRepository {
-	return &mockInboundMessageRepository{
+func newInboundMockInboundMessageRepository() *inboundMockInboundMessageRepository {
+	return &inboundMockInboundMessageRepository{
 		messages: make(map[string]*models.InboundMessage),
 	}
 }
 
-func (m *mockInboundMessageRepository) Create(ctx context.Context, msg *models.InboundMessage) error {
+func (m *inboundMockInboundMessageRepository) Create(ctx context.Context, msg *models.InboundMessage) error {
 	m.messages[msg.ID] = msg
 	return nil
 }
 
-func (m *mockInboundMessageRepository) GetByID(ctx context.Context, id string) (*models.InboundMessage, error) {
+func (m *inboundMockInboundMessageRepository) GetByID(ctx context.Context, id string) (*models.InboundMessage, error) {
 	return m.messages[id], nil
 }
 
-func (m *mockInboundMessageRepository) GetByMessageID(ctx context.Context, messageID string) (*models.InboundMessage, error) {
+func (m *inboundMockInboundMessageRepository) GetByMessageID(ctx context.Context, messageID string) (*models.InboundMessage, error) {
 	for _, msg := range m.messages {
 		if msg.MessageID == messageID {
 			return msg, nil
@@ -38,7 +38,7 @@ func (m *mockInboundMessageRepository) GetByMessageID(ctx context.Context, messa
 	return nil, nil
 }
 
-func (m *mockInboundMessageRepository) GetByTrackingID(ctx context.Context, trackingID string) (*models.InboundMessage, error) {
+func (m *inboundMockInboundMessageRepository) GetByTrackingID(ctx context.Context, trackingID string) (*models.InboundMessage, error) {
 	for _, msg := range m.messages {
 		if msg.TrackingIdentifier == trackingID {
 			return msg, nil
@@ -47,12 +47,12 @@ func (m *mockInboundMessageRepository) GetByTrackingID(ctx context.Context, trac
 	return nil, nil
 }
 
-func (m *mockInboundMessageRepository) Update(ctx context.Context, msg *models.InboundMessage) error {
+func (m *inboundMockInboundMessageRepository) Update(ctx context.Context, msg *models.InboundMessage) error {
 	m.messages[msg.ID] = msg
 	return nil
 }
 
-func (m *mockInboundMessageRepository) List(ctx context.Context, filter repo.InboundMessageFilter) ([]*models.InboundMessage, error) {
+func (m *inboundMockInboundMessageRepository) List(ctx context.Context, filter repo.InboundMessageFilter) ([]*models.InboundMessage, error) {
 	result := make([]*models.InboundMessage, 0, len(m.messages))
 	for _, msg := range m.messages {
 		result = append(result, msg)
@@ -60,11 +60,11 @@ func (m *mockInboundMessageRepository) List(ctx context.Context, filter repo.Inb
 	return result, nil
 }
 
-func (m *mockInboundMessageRepository) Count(ctx context.Context, filter repo.InboundMessageFilter) (int64, error) {
+func (m *inboundMockInboundMessageRepository) Count(ctx context.Context, filter repo.InboundMessageFilter) (int64, error) {
 	return int64(len(m.messages)), nil
 }
 
-func (m *mockInboundMessageRepository) GetByTenantOIB(ctx context.Context, tenantOIB string, filter repo.InboundMessageFilter) ([]*models.InboundMessage, error) {
+func (m *inboundMockInboundMessageRepository) GetByTenantOIB(ctx context.Context, tenantOIB string, filter repo.InboundMessageFilter) ([]*models.InboundMessage, error) {
 	result := make([]*models.InboundMessage, 0)
 	for _, msg := range m.messages {
 		if msg.RecipientOIB == tenantOIB {
@@ -123,26 +123,26 @@ func (m *mockInboundStorage) Delete(ctx context.Context, messageID string) error
 }
 
 // mockInvoiceRepository is a mock implementation of InvoiceRepository
-type mockInvoiceRepository struct {
+type inboundMockInvoiceRepository struct {
 	invoices map[string]*models.Invoice
 }
 
-func newMockInvoiceRepository() *mockInvoiceRepository {
-	return &mockInvoiceRepository{
+func newInboundMockInvoiceRepository() *inboundMockInvoiceRepository {
+	return &inboundMockInvoiceRepository{
 		invoices: make(map[string]*models.Invoice),
 	}
 }
 
-func (m *mockInvoiceRepository) Create(ctx context.Context, invoice *models.Invoice) error {
+func (m *inboundMockInvoiceRepository) Create(ctx context.Context, invoice *models.Invoice) error {
 	m.invoices[invoice.ID] = invoice
 	return nil
 }
 
-func (m *mockInvoiceRepository) GetByID(ctx context.Context, tenantID, invoiceID string) (*models.Invoice, error) {
+func (m *inboundMockInvoiceRepository) GetByID(ctx context.Context, tenantID, invoiceID string) (*models.Invoice, error) {
 	return m.invoices[invoiceID], nil
 }
 
-func (m *mockInvoiceRepository) GetByInvoiceNumber(ctx context.Context, tenantID, invoiceNumber string) (*models.Invoice, error) {
+func (m *inboundMockInvoiceRepository) GetByInvoiceNumber(ctx context.Context, tenantID, invoiceNumber string) (*models.Invoice, error) {
 	for _, inv := range m.invoices {
 		if inv.InvoiceNumber == invoiceNumber {
 			return inv, nil
@@ -151,17 +151,17 @@ func (m *mockInvoiceRepository) GetByInvoiceNumber(ctx context.Context, tenantID
 	return nil, nil
 }
 
-func (m *mockInvoiceRepository) Update(ctx context.Context, invoice *models.Invoice) error {
+func (m *inboundMockInvoiceRepository) Update(ctx context.Context, invoice *models.Invoice) error {
 	m.invoices[invoice.ID] = invoice
 	return nil
 }
 
-func (m *mockInvoiceRepository) Delete(ctx context.Context, tenantID, invoiceID string) error {
+func (m *inboundMockInvoiceRepository) Delete(ctx context.Context, tenantID, invoiceID string) error {
 	delete(m.invoices, invoiceID)
 	return nil
 }
 
-func (m *mockInvoiceRepository) List(ctx context.Context, tenantID string, filter repo.InvoiceFilter) ([]*models.Invoice, error) {
+func (m *inboundMockInvoiceRepository) List(ctx context.Context, tenantID string, filter repo.InvoiceFilter) ([]*models.Invoice, error) {
 	result := make([]*models.Invoice, 0, len(m.invoices))
 	for _, inv := range m.invoices {
 		result = append(result, inv)
@@ -169,11 +169,11 @@ func (m *mockInvoiceRepository) List(ctx context.Context, tenantID string, filte
 	return result, nil
 }
 
-func (m *mockInvoiceRepository) Count(ctx context.Context, tenantID string, filter repo.InvoiceFilter) (int64, error) {
+func (m *inboundMockInvoiceRepository) Count(ctx context.Context, tenantID string, filter repo.InvoiceFilter) (int64, error) {
 	return int64(len(m.invoices)), nil
 }
 
-func (m *mockInvoiceRepository) ExistsByNumber(ctx context.Context, tenantID, invoiceNumber string, excludeID string) (bool, error) {
+func (m *inboundMockInvoiceRepository) ExistsByNumber(ctx context.Context, tenantID, invoiceNumber string, excludeID string) (bool, error) {
 	for _, inv := range m.invoices {
 		if inv.InvoiceNumber == invoiceNumber && inv.ID != excludeID {
 			return true, nil
@@ -182,33 +182,33 @@ func (m *mockInvoiceRepository) ExistsByNumber(ctx context.Context, tenantID, in
 	return false, nil
 }
 
-// mockAuditLogger is a mock implementation of AuditLogger
-type mockAuditLogger struct {
+// inboundMockAuditLogger is a mock implementation of AuditLogger
+type inboundMockAuditLogger struct {
 	logs []*models.AuditLog
 }
 
-func newMockAuditLogger() *mockAuditLogger {
-	return &mockAuditLogger{
+func newInboundMockAuditLogger() *inboundMockAuditLogger {
+	return &inboundMockAuditLogger{
 		logs: make([]*models.AuditLog, 0),
 	}
 }
 
-func (m *mockAuditLogger) Log(ctx context.Context, entry *models.AuditLog) error {
+func (m *inboundMockAuditLogger) Log(ctx context.Context, entry *models.AuditLog) error {
 	m.logs = append(m.logs, entry)
 	return nil
 }
 
-func (m *mockAuditLogger) Query(ctx context.Context, tenantID string, filter repo.AuditFilter) ([]*models.AuditLog, error) {
+func (m *inboundMockAuditLogger) Query(ctx context.Context, tenantID string, filter repo.AuditFilter) ([]*models.AuditLog, error) {
 	return m.logs, nil
 }
 
 // TestInboundService_ReceiveValidMessage tests receiving a valid AS4 message
 func TestInboundService_ReceiveValidMessage(t *testing.T) {
 	// Setup
-	inboundRepo := newMockInboundMessageRepository()
+	inboundRepo := newInboundMockInboundMessageRepository()
 	inboundStorage := newMockInboundStorage()
-	invoiceRepo := newMockInvoiceRepository()
-	auditLogger := newMockAuditLogger()
+	invoiceRepo := newInboundMockInvoiceRepository()
+	auditLogger := newInboundMockAuditLogger()
 
 	service := NewInboundService(
 		inboundRepo,
@@ -269,10 +269,10 @@ func TestInboundService_ReceiveValidMessage(t *testing.T) {
 // TestInboundService_DuplicateMessage tests idempotency with duplicate message ID
 func TestInboundService_DuplicateMessage(t *testing.T) {
 	// Setup
-	inboundRepo := newMockInboundMessageRepository()
+	inboundRepo := newInboundMockInboundMessageRepository()
 	inboundStorage := newMockInboundStorage()
-	invoiceRepo := newMockInvoiceRepository()
-	auditLogger := newMockAuditLogger()
+	invoiceRepo := newInboundMockInvoiceRepository()
+	auditLogger := newInboundMockAuditLogger()
 
 	service := NewInboundService(
 		inboundRepo,
@@ -315,10 +315,10 @@ func TestInboundService_DuplicateMessage(t *testing.T) {
 // TestInboundService_WrongRecipient tests rejecting messages not for us
 func TestInboundService_WrongRecipient(t *testing.T) {
 	// Setup
-	inboundRepo := newMockInboundMessageRepository()
+	inboundRepo := newInboundMockInboundMessageRepository()
 	inboundStorage := newMockInboundStorage()
-	invoiceRepo := newMockInvoiceRepository()
-	auditLogger := newMockAuditLogger()
+	invoiceRepo := newInboundMockInvoiceRepository()
+	auditLogger := newInboundMockAuditLogger()
 
 	service := NewInboundService(
 		inboundRepo,
@@ -447,11 +447,11 @@ Content-Type: application/soap+xml; charset=utf-8
         </eb:MessageInfo>
         <eb:PartyInfo>
           <eb:From>
-            <eb:PartyId type="iso6523-actorid-upis">` + extractOIB(sender) + `</eb:PartyId>
+            <eb:PartyId type="iso6523-actorid-upis">` + inboundExtractOIB(sender) + `</eb:PartyId>
             <eb:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/sender</eb:Role>
           </eb:From>
           <eb:To>
-            <eb:PartyId type="iso6523-actorid-upis">` + extractOIB(recipient) + `</eb:PartyId>
+            <eb:PartyId type="iso6523-actorid-upis">` + inboundExtractOIB(recipient) + `</eb:PartyId>
             <eb:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/recipient</eb:Role>
           </eb:To>
         </eb:PartyInfo>
@@ -580,7 +580,7 @@ Content-ID: <payload>
 `)
 }
 
-func extractOIB(identifier string) string {
+func inboundExtractOIB(identifier string) string {
 	parts := splitString(identifier, "::")
 	if len(parts) >= 2 {
 		oibParts := splitString(parts[1], ":")
@@ -676,26 +676,26 @@ func (m *mockTenantUserRepository) AddTenantUser(tenantID, userID string, role m
 }
 
 // mockRejectionRepository is a mock implementation of RejectionRepository
-type mockRejectionRepository struct {
+type inboundMockRejectionRepository struct {
 	rejections map[string]*models.Rejection
 }
 
-func newMockRejectionRepository() *mockRejectionRepository {
-	return &mockRejectionRepository{
+func newInboundMockRejectionRepository() *inboundMockRejectionRepository {
+	return &inboundMockRejectionRepository{
 		rejections: make(map[string]*models.Rejection),
 	}
 }
 
-func (m *mockRejectionRepository) Create(ctx context.Context, rejection *models.Rejection) error {
+func (m *inboundMockRejectionRepository) Create(ctx context.Context, rejection *models.Rejection) error {
 	m.rejections[rejection.ID] = rejection
 	return nil
 }
 
-func (m *mockRejectionRepository) GetByID(ctx context.Context, id string) (*models.Rejection, error) {
+func (m *inboundMockRejectionRepository) GetByID(ctx context.Context, id string) (*models.Rejection, error) {
 	return m.rejections[id], nil
 }
 
-func (m *mockRejectionRepository) GetByInvoiceID(ctx context.Context, invoiceID string) (*models.Rejection, error) {
+func (m *inboundMockRejectionRepository) GetByInvoiceID(ctx context.Context, invoiceID string) (*models.Rejection, error) {
 	for _, r := range m.rejections {
 		if r.InvoiceID == invoiceID {
 			return r, nil
@@ -704,7 +704,7 @@ func (m *mockRejectionRepository) GetByInvoiceID(ctx context.Context, invoiceID 
 	return nil, nil
 }
 
-func (m *mockRejectionRepository) Update(ctx context.Context, rejection *models.Rejection) error {
+func (m *inboundMockRejectionRepository) Update(ctx context.Context, rejection *models.Rejection) error {
 	m.rejections[rejection.ID] = rejection
 	return nil
 }
@@ -712,11 +712,11 @@ func (m *mockRejectionRepository) Update(ctx context.Context, rejection *models.
 // TestInboundService_AcceptInvoice_Success tests successful acceptance with permission
 func TestInboundService_AcceptInvoice_Success(t *testing.T) {
 	// Setup
-	inboundRepo := newMockInboundMessageRepository()
+	inboundRepo := newInboundMockInboundMessageRepository()
 	inboundStorage := newMockInboundStorage()
-	invoiceRepo := newMockInvoiceRepository()
-	rejectionRepo := newMockRejectionRepository()
-	auditLogger := newMockAuditLogger()
+	invoiceRepo := newInboundMockInvoiceRepository()
+	rejectionRepo := newInboundMockRejectionRepository()
+	auditLogger := newInboundMockAuditLogger()
 	tenantUserRepo := newMockTenantUserRepository()
 	rbacService := NewRBACService(tenantUserRepo)
 
@@ -799,11 +799,11 @@ func TestInboundService_AcceptInvoice_Success(t *testing.T) {
 // TestInboundService_AcceptInvoice_AccountantDenied tests that accountants cannot accept
 func TestInboundService_AcceptInvoice_AccountantDenied(t *testing.T) {
 	// Setup
-	inboundRepo := newMockInboundMessageRepository()
+	inboundRepo := newInboundMockInboundMessageRepository()
 	inboundStorage := newMockInboundStorage()
-	invoiceRepo := newMockInvoiceRepository()
-	rejectionRepo := newMockRejectionRepository()
-	auditLogger := newMockAuditLogger()
+	invoiceRepo := newInboundMockInvoiceRepository()
+	rejectionRepo := newInboundMockRejectionRepository()
+	auditLogger := newInboundMockAuditLogger()
 	tenantUserRepo := newMockTenantUserRepository()
 	rbacService := NewRBACService(tenantUserRepo)
 
@@ -880,11 +880,11 @@ func TestInboundService_AcceptInvoice_AccountantDenied(t *testing.T) {
 // TestInboundService_AcceptInvoice_OutboundInvoiceFails tests accepting outbound invoices fails
 func TestInboundService_AcceptInvoice_OutboundInvoiceFails(t *testing.T) {
 	// Setup
-	inboundRepo := newMockInboundMessageRepository()
+	inboundRepo := newInboundMockInboundMessageRepository()
 	inboundStorage := newMockInboundStorage()
-	invoiceRepo := newMockInvoiceRepository()
-	rejectionRepo := newMockRejectionRepository()
-	auditLogger := newMockAuditLogger()
+	invoiceRepo := newInboundMockInvoiceRepository()
+	rejectionRepo := newInboundMockRejectionRepository()
+	auditLogger := newInboundMockAuditLogger()
 	tenantUserRepo := newMockTenantUserRepository()
 	rbacService := NewRBACService(tenantUserRepo)
 
@@ -958,11 +958,11 @@ func TestInboundService_AcceptInvoice_InvalidStatus(t *testing.T) {
 	for _, invalidStatus := range invalidStatuses {
 		t.Run(string(invalidStatus), func(t *testing.T) {
 			// Setup
-			inboundRepo := newMockInboundMessageRepository()
+			inboundRepo := newInboundMockInboundMessageRepository()
 			inboundStorage := newMockInboundStorage()
-			invoiceRepo := newMockInvoiceRepository()
-			rejectionRepo := newMockRejectionRepository()
-			auditLogger := newMockAuditLogger()
+			invoiceRepo := newInboundMockInvoiceRepository()
+			rejectionRepo := newInboundMockRejectionRepository()
+			auditLogger := newInboundMockAuditLogger()
 			tenantUserRepo := newMockTenantUserRepository()
 			rbacService := NewRBACService(tenantUserRepo)
 
@@ -1024,11 +1024,11 @@ func TestInboundService_AcceptInvoice_InvalidStatus(t *testing.T) {
 // TestInboundService_AcceptInvoice_NoPermission tests user without accept permission
 func TestInboundService_AcceptInvoice_NoPermission(t *testing.T) {
 	// Setup
-	inboundRepo := newMockInboundMessageRepository()
+	inboundRepo := newInboundMockInboundMessageRepository()
 	inboundStorage := newMockInboundStorage()
-	invoiceRepo := newMockInvoiceRepository()
-	rejectionRepo := newMockRejectionRepository()
-	auditLogger := newMockAuditLogger()
+	invoiceRepo := newInboundMockInvoiceRepository()
+	rejectionRepo := newInboundMockRejectionRepository()
+	auditLogger := newInboundMockAuditLogger()
 	tenantUserRepo := newMockTenantUserRepository()
 	rbacService := NewRBACService(tenantUserRepo)
 
@@ -1105,11 +1105,11 @@ func TestInboundService_AcceptInvoice_NoPermission(t *testing.T) {
 // TestInboundService_AcceptInvoice_AuditDetails tests audit log details are captured
 func TestInboundService_AcceptInvoice_AuditDetails(t *testing.T) {
 	// Setup
-	inboundRepo := newMockInboundMessageRepository()
+	inboundRepo := newInboundMockInboundMessageRepository()
 	inboundStorage := newMockInboundStorage()
-	invoiceRepo := newMockInvoiceRepository()
-	rejectionRepo := newMockRejectionRepository()
-	auditLogger := newMockAuditLogger()
+	invoiceRepo := newInboundMockInvoiceRepository()
+	rejectionRepo := newInboundMockRejectionRepository()
+	auditLogger := newInboundMockAuditLogger()
 	tenantUserRepo := newMockTenantUserRepository()
 	rbacService := NewRBACService(tenantUserRepo)
 

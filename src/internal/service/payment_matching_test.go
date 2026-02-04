@@ -11,22 +11,22 @@ import (
 )
 
 // mockInvoiceRepository is a mock implementation of InvoiceRepository
-type mockInvoiceRepository struct {
+type paymentMockInvoiceRepository struct {
 	invoices map[string]*models.Invoice
 }
 
-func newMockInvoiceRepository() *mockInvoiceRepository {
-	return &mockInvoiceRepository{
+func newPaymentMockInvoiceRepository() *paymentMockInvoiceRepository {
+	return &paymentMockInvoiceRepository{
 		invoices: make(map[string]*models.Invoice),
 	}
 }
 
-func (m *mockInvoiceRepository) Create(ctx context.Context, invoice *models.Invoice) error {
+func (m *paymentMockInvoiceRepository) Create(ctx context.Context, invoice *models.Invoice) error {
 	m.invoices[invoice.ID] = invoice
 	return nil
 }
 
-func (m *mockInvoiceRepository) GetByID(ctx context.Context, tenantID, invoiceID string) (*models.Invoice, error) {
+func (m *paymentMockInvoiceRepository) GetByID(ctx context.Context, tenantID, invoiceID string) (*models.Invoice, error) {
 	inv, ok := m.invoices[invoiceID]
 	if !ok {
 		return nil, &errors.ErrInvoiceNotFound{InvoiceID: invoiceID}
@@ -34,7 +34,7 @@ func (m *mockInvoiceRepository) GetByID(ctx context.Context, tenantID, invoiceID
 	return inv, nil
 }
 
-func (m *mockInvoiceRepository) List(ctx context.Context, tenantID string, filter repo.InvoiceFilter) ([]*models.Invoice, error) {
+func (m *paymentMockInvoiceRepository) List(ctx context.Context, tenantID string, filter repo.InvoiceFilter) ([]*models.Invoice, error) {
 	result := make([]*models.Invoice, 0, len(m.invoices))
 	for _, inv := range m.invoices {
 		if inv.TenantID == tenantID {
@@ -44,17 +44,17 @@ func (m *mockInvoiceRepository) List(ctx context.Context, tenantID string, filte
 	return result, nil
 }
 
-func (m *mockInvoiceRepository) Update(ctx context.Context, invoice *models.Invoice) error {
+func (m *paymentMockInvoiceRepository) Update(ctx context.Context, invoice *models.Invoice) error {
 	m.invoices[invoice.ID] = invoice
 	return nil
 }
 
-func (m *mockInvoiceRepository) Delete(ctx context.Context, tenantID, invoiceID string) error {
+func (m *paymentMockInvoiceRepository) Delete(ctx context.Context, tenantID, invoiceID string) error {
 	delete(m.invoices, invoiceID)
 	return nil
 }
 
-func (m *mockInvoiceRepository) GetByInvoiceNumber(ctx context.Context, tenantID, number string) (*models.Invoice, error) {
+func (m *paymentMockInvoiceRepository) GetByInvoiceNumber(ctx context.Context, tenantID, number string) (*models.Invoice, error) {
 	for _, inv := range m.invoices {
 		if inv.TenantID == tenantID && inv.InvoiceNumber == number {
 			return inv, nil
@@ -63,7 +63,7 @@ func (m *mockInvoiceRepository) GetByInvoiceNumber(ctx context.Context, tenantID
 	return nil, &errors.ErrInvoiceNotFound{InvoiceID: number}
 }
 
-func (m *mockInvoiceRepository) GetNextInvoiceNumber(ctx context.Context, tenantID, schemeID string) (string, error) {
+func (m *paymentMockInvoiceRepository) GetNextInvoiceNumber(ctx context.Context, tenantID, schemeID string) (string, error) {
 	return "INV-0001", nil
 }
 
@@ -233,18 +233,21 @@ func (m *mockPaymentRepository) GetTotalPaidForInvoice(ctx context.Context, tena
 	return total, nil
 }
 
+type paymentMockAuditLogger struct {
+	entries []*models.AuditLog
+}
 // mockAuditLogger is a mock implementation of AuditLogger
-type mockAuditLogger struct {
+type payment_matchingMockAuditLogger struct {
 	entries []*models.AuditLog
 }
 
-func newMockAuditLogger() *mockAuditLogger {
-	return &mockAuditLogger{
+func newpayment_matchingMockAuditLogger() *payment_matchingMockAuditLogger {
+	return &payment_matchingMockAuditLogger{
 		entries: make([]*models.AuditLog, 0),
 	}
 }
 
-func (m *mockAuditLogger) Log(ctx context.Context, entry *models.AuditLog) error {
+func (m *payment_matchingMockAuditLogger) Log(ctx context.Context, entry *models.AuditLog) error {
 	m.entries = append(m.entries, entry)
 	return nil
 }
@@ -309,10 +312,10 @@ func TestPaymentMatchingService_MatchTransactions(t *testing.T) {
 	now := time.Now()
 
 	// Setup
-	invoiceRepo := newMockInvoiceRepository()
+	invoiceRepo := newPaymentMockInvoiceRepository()
 	transactionRepo := newMockTransactionRepository()
 	paymentRepo := newMockPaymentRepository()
-	auditLogger := newMockAuditLogger()
+	auditLogger := newpayment_matchingMockAuditLogger()
 
 	service := NewPaymentMatchingService(
 		invoiceRepo,
@@ -514,10 +517,10 @@ func TestPaymentMatchingService_ConfirmMatch(t *testing.T) {
 	now := time.Now()
 
 	// Setup
-	invoiceRepo := newMockInvoiceRepository()
+	invoiceRepo := newPaymentMockInvoiceRepository()
 	transactionRepo := newMockTransactionRepository()
 	paymentRepo := newMockPaymentRepository()
-	auditLogger := newMockAuditLogger()
+	auditLogger := newpayment_matchingMockAuditLogger()
 
 	service := NewPaymentMatchingService(
 		invoiceRepo,
@@ -593,10 +596,10 @@ func TestPaymentMatchingService_ConfirmMatchAlreadyMatched(t *testing.T) {
 	now := time.Now()
 
 	// Setup
-	invoiceRepo := newMockInvoiceRepository()
+	invoiceRepo := newPaymentMockInvoiceRepository()
 	transactionRepo := newMockTransactionRepository()
 	paymentRepo := newMockPaymentRepository()
-	auditLogger := newMockAuditLogger()
+	auditLogger := newpayment_matchingMockAuditLogger()
 
 	service := NewPaymentMatchingService(
 		invoiceRepo,
@@ -649,7 +652,7 @@ func TestPaymentMatchingService_RejectMatch(t *testing.T) {
 
 	// Setup
 	transactionRepo := newMockTransactionRepository()
-	auditLogger := newMockAuditLogger()
+	auditLogger := newpayment_matchingMockAuditLogger()
 
 	service := NewPaymentMatchingService(nil, transactionRepo, nil, auditLogger)
 
@@ -697,10 +700,10 @@ func TestPaymentMatchingService_ConfirmMatches(t *testing.T) {
 	now := time.Now()
 
 	// Setup
-	invoiceRepo := newMockInvoiceRepository()
+	invoiceRepo := newPaymentMockInvoiceRepository()
 	transactionRepo := newMockTransactionRepository()
 	paymentRepo := newMockPaymentRepository()
-	auditLogger := newMockAuditLogger()
+	auditLogger := newpayment_matchingMockAuditLogger()
 
 	service := NewPaymentMatchingService(
 		invoiceRepo,

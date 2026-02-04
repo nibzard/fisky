@@ -52,7 +52,7 @@ func TestFallbackService_InitiateFallback(t *testing.T) {
 						Country:    "HR",
 					},
 				},
-				DueDate: timePtr(time.Now().AddDate(0, 0, 15)),
+				DueDate: fallbackTimePtr(time.Now().AddDate(0, 0, 15)),
 				Lines: []models.InvoiceLine{
 					{
 						ID:          1,
@@ -310,7 +310,7 @@ func TestFallbackService_ValidateForFallback(t *testing.T) {
 				Lines: []models.InvoiceLine{
 					{KPDCode: "123456"},
 				},
-				DueDate: timePtr(time.Now().AddDate(0, 0, 15)),
+				DueDate: fallbackTimePtr(time.Now().AddDate(0, 0, 15)),
 			},
 			wantErr: false,
 		},
@@ -381,7 +381,7 @@ func TestFallbackService_ValidateForFallback(t *testing.T) {
 				Lines: []models.InvoiceLine{
 					{KPDCode: ""}, // Missing KPD
 				},
-				DueDate: timePtr(time.Now().AddDate(0, 0, 15)),
+				DueDate: fallbackTimePtr(time.Now().AddDate(0, 0, 15)),
 			},
 			wantErr: true,
 		},
@@ -415,7 +415,7 @@ func TestFallbackService_ValidateForFallback(t *testing.T) {
 }
 
 // Helper function
-func timePtr(t time.Time) *time.Time {
+func fallbackTimePtr(t time.Time) *time.Time {
 	return &t
 }
 

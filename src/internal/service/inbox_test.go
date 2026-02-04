@@ -73,7 +73,7 @@ func TestInboxService_ListFilters(t *testing.T) {
 			Supplier:      models.Party{Name: "Alpha", OIB: "11111111111"},
 			Totals:        models.InvoiceTotals{GrossAmount: 100},
 			IssueDate:     now.AddDate(0, 0, -1),
-			DueDate:       timePtr(now.AddDate(0, 0, 10)),
+			DueDate:       inboxTimePtr(now.AddDate(0, 0, 10)),
 			Currency:      "EUR",
 		},
 		{
@@ -85,7 +85,7 @@ func TestInboxService_ListFilters(t *testing.T) {
 			Supplier:      models.Party{Name: "Beta", OIB: "22222222222"},
 			Totals:        models.InvoiceTotals{GrossAmount: 200},
 			IssueDate:     now.AddDate(0, 0, -2),
-			DueDate:       timePtr(now.AddDate(0, 0, 3)),
+			DueDate:       inboxTimePtr(now.AddDate(0, 0, 3)),
 			Currency:      "EUR",
 		},
 		{
@@ -97,7 +97,7 @@ func TestInboxService_ListFilters(t *testing.T) {
 			Supplier:      models.Party{Name: "Gamma", OIB: "33333333333"},
 			Totals:        models.InvoiceTotals{GrossAmount: 300},
 			IssueDate:     now.AddDate(0, 0, -10),
-			DueDate:       timePtr(now.AddDate(0, 0, -2)),
+			DueDate:       inboxTimePtr(now.AddDate(0, 0, -2)),
 			Currency:      "EUR",
 		},
 		{
@@ -109,7 +109,7 @@ func TestInboxService_ListFilters(t *testing.T) {
 			Supplier:      models.Party{Name: "Delta", OIB: "44444444444"},
 			Totals:        models.InvoiceTotals{GrossAmount: 400},
 			IssueDate:     now.AddDate(0, 0, -5),
-			DueDate:       timePtr(now.AddDate(0, 0, -1)),
+			DueDate:       inboxTimePtr(now.AddDate(0, 0, -1)),
 			Currency:      "EUR",
 		},
 		{
@@ -121,7 +121,7 @@ func TestInboxService_ListFilters(t *testing.T) {
 			Supplier:      models.Party{Name: "Epsilon", OIB: "55555555555"},
 			Totals:        models.InvoiceTotals{GrossAmount: 500},
 			IssueDate:     now.AddDate(0, 0, -6),
-			DueDate:       timePtr(now.AddDate(0, 0, -1)),
+			DueDate:       inboxTimePtr(now.AddDate(0, 0, -1)),
 			Currency:      "EUR",
 		},
 		{
@@ -182,7 +182,7 @@ func TestInboxService_ListSearch(t *testing.T) {
 			Supplier:      models.Party{Name: "Acme Supplies", OIB: "12345678901"},
 			Totals:        models.InvoiceTotals{GrossAmount: 150.5},
 			IssueDate:     now.AddDate(0, 0, -1),
-			DueDate:       timePtr(now.AddDate(0, 0, 5)),
+			DueDate:       inboxTimePtr(now.AddDate(0, 0, 5)),
 			Currency:      "EUR",
 		},
 		{
@@ -194,7 +194,7 @@ func TestInboxService_ListSearch(t *testing.T) {
 			Supplier:      models.Party{Name: "Beta Group", OIB: "55500011122"},
 			Totals:        models.InvoiceTotals{GrossAmount: 75},
 			IssueDate:     now.AddDate(0, 0, -2),
-			DueDate:       timePtr(now.AddDate(0, 0, 8)),
+			DueDate:       inboxTimePtr(now.AddDate(0, 0, 8)),
 			Currency:      "EUR",
 		},
 	}
@@ -231,7 +231,7 @@ func TestInboxService_ListSearch(t *testing.T) {
 	}
 }
 
-func timePtr(t time.Time) *time.Time {
+func inboxTimePtr(t time.Time) *time.Time {
 	return &t
 }
 

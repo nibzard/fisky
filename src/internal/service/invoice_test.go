@@ -336,10 +336,10 @@ func TestCalculateTotals_VATRoundingPerCategory(t *testing.T) {
 
 	totals := service.CalculateTotals(invoice)
 
-	if !amountsEqual(totals.LineTotal, 0.03) {
+	if !invoiceAmountsEqual(totals.LineTotal, 0.03) {
 		t.Errorf("expected line total 0.03, got %.4f", totals.LineTotal)
 	}
-	if !amountsEqual(totals.TaxTotal, 0.01) {
+	if !invoiceAmountsEqual(totals.TaxTotal, 0.01) {
 		t.Errorf("expected tax total 0.01, got %.4f", totals.TaxTotal)
 	}
 
@@ -347,10 +347,10 @@ func TestCalculateTotals_VATRoundingPerCategory(t *testing.T) {
 		t.Fatalf("expected 1 tax breakdown entry, got %d", len(invoice.TaxBreakdown))
 	}
 	breakdown := invoice.TaxBreakdown[0]
-	if !amountsEqual(breakdown.TaxableAmount, 0.03) {
+	if !invoiceAmountsEqual(breakdown.TaxableAmount, 0.03) {
 		t.Errorf("expected taxable amount 0.03, got %.4f", breakdown.TaxableAmount)
 	}
-	if !amountsEqual(breakdown.TaxAmount, 0.01) {
+	if !invoiceAmountsEqual(breakdown.TaxAmount, 0.01) {
 		t.Errorf("expected tax amount 0.01, got %.4f", breakdown.TaxAmount)
 	}
 
@@ -358,7 +358,7 @@ func TestCalculateTotals_VATRoundingPerCategory(t *testing.T) {
 	for _, line := range invoice.Lines {
 		perLineTax += roundCurrency(line.NetAmount * (line.VATRate / 100))
 	}
-	if amountsEqual(perLineTax, totals.TaxTotal) {
+	if invoiceAmountsEqual(perLineTax, totals.TaxTotal) {
 		t.Errorf("expected per-line VAT %.2f to differ from total VAT %.2f", perLineTax, totals.TaxTotal)
 	}
 }
@@ -529,7 +529,7 @@ func TestCheckSendReadiness_MissingCustomerOIB(t *testing.T) {
 	if readiness.CanSendER {
 		t.Error("expected eRačun to be disabled")
 	}
-	if !contains(readiness.Missing, "customer.oib") {
+	if !invoiceContains(readiness.Missing, "customer.oib") {
 		t.Errorf("expected customer.oib in missing fields, got: %v", readiness.Missing)
 	}
 }
@@ -547,7 +547,7 @@ func TestCheckSendReadiness_NotDiscoverableInAMS(t *testing.T) {
 	if readiness.CanSendER {
 		t.Error("expected eRačun to be disabled when not discoverable")
 	}
-	if !contains(readiness.Warnings, "customer not discoverable in AMS") {
+	if !invoiceContains(readiness.Warnings, "customer not discoverable in AMS") {
 		t.Errorf("expected AMS warning, got: %v", readiness.Warnings)
 	}
 }
@@ -563,7 +563,7 @@ func TestCheckSendReadiness_MissingDueDate(t *testing.T) {
 	if readiness.Ready {
 		t.Error("expected invoice to not be ready")
 	}
-	if !contains(readiness.Missing, "due_date") {
+	if !invoiceContains(readiness.Missing, "due_date") {
 		t.Errorf("expected due_date in missing fields, got: %v", readiness.Missing)
 	}
 }
@@ -579,7 +579,7 @@ func TestCheckSendReadiness_NoLines(t *testing.T) {
 	if readiness.Ready {
 		t.Error("expected invoice to not be ready")
 	}
-	if !contains(readiness.Missing, "lines") {
+	if !invoiceContains(readiness.Missing, "lines") {
 		t.Errorf("expected lines in missing fields, got: %v", readiness.Missing)
 	}
 }
@@ -595,7 +595,7 @@ func TestCheckSendReadiness_InvalidTotals(t *testing.T) {
 	if readiness.Ready {
 		t.Error("expected invoice to not be ready")
 	}
-	if !contains(readiness.Invalid, "totals") {
+	if !invoiceContains(readiness.Invalid, "totals") {
 		t.Errorf("expected totals in invalid fields, got: %v", readiness.Invalid)
 	}
 }
@@ -618,7 +618,7 @@ func TestCheckSendReadiness_InvalidTaxBreakdown(t *testing.T) {
 	if readiness.Ready {
 		t.Error("expected invoice to not be ready")
 	}
-	if !contains(readiness.Invalid, "tax_breakdown") {
+	if !invoiceContains(readiness.Invalid, "tax_breakdown") {
 		t.Errorf("expected tax_breakdown in invalid fields, got: %v", readiness.Invalid)
 	}
 }
@@ -873,7 +873,7 @@ func TestSendReadiness_NextAction(t *testing.T) {
 }
 
 // Helper function to check if a string slice contains a value
-func contains(slice []string, item string) bool {
+func invoiceContains(slice []string, item string) bool {
 	for _, s := range slice {
 		if s == item {
 			return true
@@ -882,7 +882,7 @@ func contains(slice []string, item string) bool {
 	return false
 }
 
-func amountsEqual(expected, actual float64) bool {
+func invoiceAmountsEqual(expected, actual float64) bool {
 	return math.Abs(expected-actual) < 0.00001
 }
 
@@ -906,7 +906,7 @@ func TestDate_IssueDateRequired(t *testing.T) {
 
 	// Check the error mentions issue_date
 	for _, err := range errs {
-		if contains(err.Error(), "issue_date") {
+		if invoiceContains(err.Error(), "issue_date") {
 			return
 		}
 	}
@@ -926,7 +926,7 @@ func TestDate_DueDateRequiredForSend(t *testing.T) {
 
 	// Check the error mentions due_date
 	for _, err := range errs {
-		if contains(err.Error(), "due_date") {
+		if invoiceContains(err.Error(), "due_date") {
 			return
 		}
 	}
@@ -944,7 +944,7 @@ func TestDate_DueDateRequiredForFiscalization(t *testing.T) {
 		t.Error("expected fiscalization validation error for nil due date")
 	}
 
-	if !contains(err.Error(), "due_date") {
+	if !invoiceContains(err.Error(), "due_date") {
 		t.Errorf("expected due_date in fiscalization error, got: %v", err)
 	}
 }

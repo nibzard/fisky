@@ -112,10 +112,10 @@ func TestValidator_CompleteValidInvoice(t *testing.T) {
 				Email: "customer@test.hr",
 			},
 		},
-		Payment: models.Payment{
+		PaymentTerms: models.PaymentTerms{
 			Means: "bank_transfer",
 			Terms: "NET 30",
-			BankAccount: models.BankAccount{
+			BankAccount: models.PaymentBankAccount{
 				IBAN:     "HR1223400000000010001",
 				BIC:      "PBZGHR2X",
 				BankName: "Privredna banka Zagreb",

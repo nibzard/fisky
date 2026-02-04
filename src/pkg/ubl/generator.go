@@ -216,7 +216,7 @@ func (g *Generator) mapAddress(addr models.Address) Address {
 // mapPaymentMeans converts Payment information to UBL PaymentMeans
 func (g *Generator) mapPaymentMeans(inv *models.Invoice) []PaymentMeans {
 	pm := PaymentMeans{
-		Code: paymentMeansCode(inv.PaymentTerms.Means),
+		PaymentMeansCode: paymentMeansCode(inv.PaymentTerms.Means),
 	}
 
 	if inv.PaymentTerms.Reference != "" {
@@ -224,8 +224,9 @@ func (g *Generator) mapPaymentMeans(inv *models.Invoice) []PaymentMeans {
 	}
 
 	// Payment means channel (bank transfer)
+	// PaymentMeansCode is already set above; no need to set again
 	if inv.PaymentTerms.BankAccount.IBAN != "" || inv.PaymentTerms.BankAccount.AccountNumber != "" {
-		pm.PaymentMeansCode = paymentMeansCode(inv.PaymentTerms.Means)
+		// PaymentMeansCode already set from payment means
 	}
 
 	// Payee financial account (bank account)

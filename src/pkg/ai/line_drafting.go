@@ -290,7 +290,7 @@ var quantityUnitPattern = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)\s*(h|hr|hrs|
 var quantityXPattern = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)\s*x\b`)
 var priceAtPattern = regexp.MustCompile(`(?i)(?:@| at )\s*([0-9]+(?:[.,][0-9]+)?)\s*([a-z]{3}|eur|euro|usd|hrk|kn)?`)
 var priceCurrencyPattern = regexp.MustCompile(`(?i)\b([0-9]+(?:[.,][0-9]+)?)\s*(eur|euro|usd|hrk|kn)\b`)
-var vatPattern = regexp.MustCompile(`(?i)\b(?:vat|pdv)?\s*([0-9]+(?:[.,][0-9]+)?)\s*%\b`)
+var vatPattern = regexp.MustCompile(`(?i)\b(?:vat|pdv)\s+([0-9]+(?:[.,][0-9]+)?)\s*%`)
 
 func parseQuantityUnit(text string) (float64, string, string, bool) {
 	if match := quantityUnitPattern.FindStringSubmatchIndex(text); match != nil {
